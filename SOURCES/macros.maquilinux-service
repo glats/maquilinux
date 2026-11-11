@@ -1,0 +1,48 @@
+# macros.maquilinux-service -- OpenRC service-management scriptlet macros.
+#
+# This is the ONLY file in Maqui Linux that knows which init system is in
+# use (OpenRC). RPM spec files call the three macros defined below instead of
+# invoking rc-update or rc-service directly, so the init system stays
+# swappable: a fork that adopts a different init system replaces this one
+# file with an equivalent that ships the same three macro names and the same
+# arguments -- no spec needs to change.
+#
+# Every expansion is guarded by `command -v` so it is a no-op when the OpenRC
+# tools are absent (for example during rootfs or chroot builds), and each
+# command ends in `|| :` so a macro can never fail the RPM transaction.
+
+# %maqui_service_enable <name> [runlevel]
+# For use in %post. Enables <name> at <runlevel> (default "default") on first
+# install only ($1 -eq 1).
+%maqui_service_enable() \
+    if [ "$1" -eq 1 ]; then \
+        if command -v rc-update >/dev/null 2>&1; then \
+            rc-update add %1 %{?2}%{!?2:default} 2>/dev/null || :; \
+        fi; \
+    fi \
+%{nil}
+
+# %maqui_service_disable <name> [runlevel]
+# For use in %preun. Stops <name> and removes it from <runlevel> (default
+# "default") on final erase only ($1 -eq 0).
+%maqui_service_disable() \
+    if [ "$1" -eq 0 ]; then \
+        if command -v rc-service >/dev/null 2>&1; then \
+            rc-service %1 stop 2>/dev/null || :; \
+        fi; \
+        if command -v rc-update >/dev/null 2>&1; then \
+            rc-update del %1 %{?2}%{!?2:default} 2>/dev/null || :; \
+        fi; \
+    fi \
+%{nil}
+
+# %maqui_service_restart <name>
+# For use in %postun. Restarts <name> on upgrade only ($1 -ge 1), and only if
+# the service is currently running.
+%maqui_service_restart() \
+    if [ "$1" -ge 1 ]; then \
+        if command -v rc-service >/dev/null 2>&1; then \
+            rc-service %1 status >/dev/null 2>&1 && rc-service %1 restart 2>/dev/null || :; \
+        fi; \
+    fi \
+%{nil}
