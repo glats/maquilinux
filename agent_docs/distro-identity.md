@@ -1,14 +1,17 @@
 # Distro Identity
-<!-- stability: stable | last-reviewed: 2026-07-10 -->
+<!-- stability: stable | last-reviewed: 2026-11-11 -->
 
 Maqui Linux is an independent Linux distribution built from source, packaged
 with RPM and DNF5, initialized by OpenRC, with x86_64 and i686 multiarch
-support, and self-hosting as of April 2026.
+support.
 
-The project originated on a Linux From Scratch base and evolved into a fully
-independent distribution with its own toolchain, package repository, and
-build infrastructure. It rebuilds itself from its own repository using its
-own RPM specifications.
+The project originated on a Linux From Scratch base and evolved into a
+distribution with its own toolchain, package repository, and build
+infrastructure.
+
+Rebuilding the distribution from its own repository using its own RPM
+specifications is a goal and not a proven capability: a clean, repeatable
+bootstrap is still open work in the roadmap (EP01, see `odd/roadmap.md`).
 
 ## Characteristics
 
@@ -19,16 +22,20 @@ own RPM specifications.
 | Architectures | x86_64 with i686 multiarch |
 | Multiarch layout | `/usr/lib/x86_64-linux-gnu` and `/usr/lib/i386-linux-gnu` |
 | C library | glibc |
-| Compiler | GCC 15.2 |
-| Kernel | Linux 6.17.9 |
+| Compiler | GCC 15.2.0 (declared in `SPECS/gcc.spec`) |
+| Kernel | Linux 6.17.9 (declared in `SPECS/linux.spec`) |
 | Release model | Point releases |
 | Version format | YY.MM (26.4 = April 2026) |
 | RPM release tag | `1.m264` on all packages |
 
+The compiler and kernel versions above are the ones declared in `SPECS/`; they
+follow the specs and are not frozen for a release.
+
 ## Branding
 
-"Maqui" is the Chilean maqui berry (*Aristotelia chilensis*). Domains:
-`maquilinux.org` and `maquilinux.com`.
+"Maqui" is the Chilean maqui berry (*Aristotelia chilensis*). The project
+domain is `maquilinux.org`; other domains named by older artifacts are not
+owned by the team and are not project names.
 
 ## Related Docs
 
