@@ -79,19 +79,27 @@ dep_error() {
     exit 1
 }
 
+# check_bash_version [major] [minor]
+# Warns when the bash version is older than 5.0.
+# Without arguments the version of the running shell is checked. The
+# comparison uses the BASH_VERSINFO builtins so it needs no external tool:
+# a host without bc must not produce a false warning.
+check_bash_version() {
+    local major="${1:-${BASH_VERSINFO[0]}}" minor="${2:-0}"
+    if (( major < 5 )); then
+        log_warn "bash version ${major}.${minor} detected, >= 5.0 recommended"
+    fi
+}
+
 # Check core dependencies (always needed)
 check_core_deps() {
     if ! check_cmd bash; then
         log_error "bash is required but not found"
         exit 1
     fi
-    
+
     # Check bash version >= 5.0
-    local bash_version
-    bash_version=$(bash --version | head -1 | grep -oP '\d+\.\d+' | head -1)
-    if [[ $(echo "$bash_version < 5.0" | bc -l 2>/dev/null || echo "1") -eq 1 ]]; then
-        log_warn "bash version $bash_version detected, >= 5.0 recommended"
-    fi
+    check_bash_version "${BASH_VERSINFO[0]}" "${BASH_VERSINFO[1]}"
 }
 
 # Check dependencies for chroot operations
