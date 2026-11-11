@@ -4,7 +4,7 @@
 # Pattern follows publish-rootfs.yml: validate -> rsync -> archive -> verify.
 #
 # PUSH-VS-READ BOUNDARY:
-#   Push (internal): SSH + rsync to rog.local (thinkcentre.local only)
+#   Push (internal): SSH + rsync to the publisher (builder runner only)
 #   Read (public):   HTTPS via maquiroot.glats.org/iso/
 #   Artifacts:       GitHub Actions artifact storage (internal to GitHub)
 #
@@ -58,6 +58,16 @@ jobs:
         uses: actions/checkout@v4
         with:
           fetch-depth: 1
+
+      - name: Resolve publisher
+        run: |
+          source "$GITHUB_WORKSPACE/mql.conf" 2>/dev/null || true
+          source "$GITHUB_WORKSPACE/mql.local" 2>/dev/null || true
+          PUBLISHER_HOST="${MQL_REPO_SYNC_HOST:-${MQL_PUBLISHER_HOST:-}}"
+          if [ -z "$PUBLISHER_HOST" ]; then
+            PUBLISHER_HOST="${{ vars.MQL_PUBLISHER_HOST }}"
+          fi
+          echo "PUBLISHER_HOST=${PUBLISHER_HOST}" >> $GITHUB_ENV
 
       - name: Download ISO artifact
         uses: actions/download-artifact@v4
@@ -148,8 +158,8 @@ jobs:
           echo "  Version: $VERSION"
           echo ""
           echo "  Destinations:"
-          echo "    rog.local:/srv/glats/nginx/maquiroot/iso/latest/maquilinux-latest.iso"
-          echo "    rog.local:/srv/glats/nginx/maquiroot/iso/history/maquilinux-${VERSION}.iso"
+          echo "    ${PUBLISHER_HOST:-<publisher not set>}:/srv/glats/nginx/maquiroot/iso/latest/maquilinux-latest.iso"
+          echo "    ${PUBLISHER_HOST:-<publisher not set>}:/srv/glats/nginx/maquiroot/iso/history/maquilinux-${VERSION}.iso"
           echo ""
           echo "Dry run complete. Run without dry_run to publish."
 
@@ -159,10 +169,14 @@ jobs:
       - name: Setup SSH
         if: ${{ !inputs.dry_run }}
         run: |
+          if [ -z "$PUBLISHER_HOST" ]; then
+            echo "ERROR: PUBLISHER_HOST is empty — set MQL_PUBLISHER_HOST (or MQL_REPO_SYNC_HOST) in mql.local or as a GitHub Actions variable"
+            exit 1
+          fi
           mkdir -p ~/.ssh
           chmod 700 ~/.ssh
-          if ! grep -q "rog.local" ~/.ssh/known_hosts 2>/dev/null; then
-            ssh-keyscan -H rog.local >> ~/.ssh/known_hosts 2>/dev/null || true
+          if ! grep -q "$PUBLISHER_HOST" ~/.ssh/known_hosts 2>/dev/null; then
+            ssh-keyscan -H "$PUBLISHER_HOST" >> ~/.ssh/known_hosts 2>/dev/null || true
           fi
           if [ -f ~/.ssh/id_ed25519 ] || [ -f ~/.ssh/id_rsa ]; then
             echo "SSH key found"
@@ -173,32 +187,36 @@ jobs:
       - name: Sync ISO to maquiroot.glats.org
         if: ${{ !inputs.dry_run }}
         run: |
+          if [ -z "$PUBLISHER_HOST" ]; then
+            echo "ERROR: PUBLISHER_HOST is empty — set MQL_PUBLISHER_HOST (or MQL_REPO_SYNC_HOST) in mql.local or as a GitHub Actions variable"
+            exit 1
+          fi
           ISO_PATH="${{ steps.files.outputs.iso_path }}"
           VERSION="${{ inputs.version }}"
           REMOTE_BASE="/srv/glats/nginx/maquiroot/iso"
 
           # Ensure remote directories exist
-          ssh rog.local "mkdir -p ${REMOTE_BASE}/latest ${REMOTE_BASE}/history"
+          ssh "$PUBLISHER_HOST" "mkdir -p ${REMOTE_BASE}/latest ${REMOTE_BASE}/history"
 
           # Sync to latest/ (overwrites)
           echo "Syncing to latest/..."
           rsync -avz --progress \
             "$ISO_PATH" \
-            rog.local:${REMOTE_BASE}/latest/maquilinux-latest.iso
+            "$PUBLISHER_HOST:${REMOTE_BASE}/latest/maquilinux-latest.iso"
 
           # Sync checksum
           SHA256_PATH="${{ steps.files.outputs.sha256_path }}"
           if [ -n "$SHA256_PATH" ] && [ -f "$SHA256_PATH" ]; then
             rsync -avz "$SHA256_PATH" \
-              rog.local:${REMOTE_BASE}/latest/maquilinux-latest.iso.sha256
+              "$PUBLISHER_HOST:${REMOTE_BASE}/latest/maquilinux-latest.iso.sha256"
           fi
 
           # Archive to history/ with version name
           echo "Archiving to history/..."
-          ssh rog.local "cp ${REMOTE_BASE}/latest/maquilinux-latest.iso \
+          ssh "$PUBLISHER_HOST" "cp ${REMOTE_BASE}/latest/maquilinux-latest.iso \
             ${REMOTE_BASE}/history/maquilinux-${VERSION}.iso"
           if [ -n "$SHA256_PATH" ] && [ -f "$SHA256_PATH" ]; then
-            ssh rog.local "cp ${REMOTE_BASE}/latest/maquilinux-latest.iso.sha256 \
+            ssh "$PUBLISHER_HOST" "cp ${REMOTE_BASE}/latest/maquilinux-latest.iso.sha256 \
               ${REMOTE_BASE}/history/maquilinux-${VERSION}.iso.sha256"
           fi
 
@@ -211,7 +229,7 @@ jobs:
           REMOTE_BASE="/srv/glats/nginx/maquiroot/iso"
 
           # Check latest ISO size
-          LATEST_SIZE=$(ssh rog.local "stat -c%s ${REMOTE_BASE}/latest/maquilinux-latest.iso" 2>/dev/null || echo 0)
+          LATEST_SIZE=$(ssh "$PUBLISHER_HOST" "stat -c%s ${REMOTE_BASE}/latest/maquilinux-latest.iso" 2>/dev/null || echo 0)
           if [ "$LATEST_SIZE" -lt 524288000 ]; then
             echo "ERROR: Published ISO seems too small (${LATEST_SIZE} bytes)"
             exit 1
@@ -219,7 +237,7 @@ jobs:
           echo "Published ISO verified: $(numfmt --to=iec $LATEST_SIZE)"
 
           # Update index.json
-          ssh rog.local "cd /srv/glats/nginx/maquiroot && \
+          ssh "$PUBLISHER_HOST" "cd /srv/glats/nginx/maquiroot && \
             ls -1 iso/latest/*.iso iso/history/*.iso 2>/dev/null | \
             jq -R '[inputs | {file: ., type: (if contains(\"latest/\") then \"latest\" else \"history\" end)}]' \
             > index.json.tmp 2>/dev/null && mv index.json.tmp index.json || echo '[]' > index.json"

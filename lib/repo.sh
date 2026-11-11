@@ -81,8 +81,8 @@ mql_repo_sync() {
     local dest
     dest="$(get_repo_sync_target)"
 
-    if [[ -z "${MQL_REPO_SYNC_HOST:-}" ]]; then
-        log_warn "MQL_REPO_SYNC_HOST not set — syncing to default: $dest"
+    if [[ -z "${MQL_REPO_SYNC_HOST:-}" && -z "${MQL_PUBLISHER_HOST:-}" ]]; then
+        log_warn "MQL_REPO_SYNC_HOST / MQL_PUBLISHER_HOST not set — syncing locally: $dest"
     fi
 
     log_step "Syncing to $dest"

@@ -71,8 +71,12 @@ jobs:
         run: |
           source "$GITHUB_WORKSPACE/mql.conf" 2>/dev/null || true
           source "$GITHUB_WORKSPACE/mql.local" 2>/dev/null || true
+          PUBLISHER_HOST="${MQL_REPO_SYNC_HOST:-${MQL_PUBLISHER_HOST:-}}"
+          if [ -z "$PUBLISHER_HOST" ]; then
+            PUBLISHER_HOST="${{ vars.MQL_PUBLISHER_HOST }}"
+          fi
           echo "MQL_ROOTFS=${MQL_ROOTFS:-/mnt/maquilinux}" >> $GITHUB_ENV
-          echo "MQL_REPO_SYNC_HOST=${MQL_REPO_SYNC_HOST:-rog.local}" >> $GITHUB_ENV
+          echo "PUBLISHER_HOST=${PUBLISHER_HOST}" >> $GITHUB_ENV
           echo "MQL_REPO_SYNC_PATH=${MQL_REPO_SYNC_PATH:-/srv/glats/nginx/repo/linux/maquilinux}" >> $GITHUB_ENV
           echo "MQL_RELEASEVER=${MQL_RELEASEVER:-26.4}" >> $GITHUB_ENV
           echo "USER=$(whoami)" >> $GITHUB_ENV
@@ -244,32 +248,41 @@ jobs:
           # Ensure SSH directory and known_hosts
           mkdir -p ~/.ssh
           chmod 700 ~/.ssh
-          
-          # Add rog.local to known_hosts if not present
-          if ! grep -q "rog.local" ~/.ssh/known_hosts 2>/dev/null; then
-            ssh-keyscan -H rog.local >> ~/.ssh/known_hosts 2>/dev/null || echo "Could not get rog.local host key"
+
+          if [ -z "$PUBLISHER_HOST" ]; then
+            echo "ERROR: PUBLISHER_HOST is empty — set MQL_PUBLISHER_HOST (or MQL_REPO_SYNC_HOST) in mql.local or as a GitHub Actions variable"
+            exit 1
           fi
-          
+
+          # Add the publisher to known_hosts if not present
+          if ! grep -q "$PUBLISHER_HOST" ~/.ssh/known_hosts 2>/dev/null; then
+            ssh-keyscan -H "$PUBLISHER_HOST" >> ~/.ssh/known_hosts 2>/dev/null || echo "Could not get the publisher host key"
+          fi
+
           # Check SSH key exists
           if [ -f ~/.ssh/id_ed25519 ] || [ -f ~/.ssh/id_rsa ]; then
             echo "SSH key found for sync"
-            # Also verify rog.local key works
-            if ssh -o BatchMode=yes -o ConnectTimeout=5 rog.local 'echo SSH OK' 2>/dev/null; then
-              echo "SSH to rog.local works"
+            # Also verify the publisher key works
+            if ssh -o BatchMode=yes -o ConnectTimeout=5 "$PUBLISHER_HOST" 'echo SSH OK' 2>/dev/null; then
+              echo "SSH to the publisher works"
             else
-              echo "SSH to rog.local not working yet. Run: ssh-copy-id -i ~/.ssh/id_ed25519 rog.local"
+              echo "SSH to the publisher not working yet. Run: ssh-copy-id -i ~/.ssh/id_ed25519 $PUBLISHER_HOST"
             fi
           else
-            echo "No SSH key found. Sync may fail. Run: ssh-keygen -t ed25519 && ssh-copy-id rog.local"
+            echo "No SSH key found. Sync may fail. Run: ssh-keygen -t ed25519 && ssh-copy-id $PUBLISHER_HOST"
           fi
-       
+
       - name: Sync to repo.glats.org
         if: steps.list.outputs.specs != '' && always() && github.event_name == 'push'
         run: |
+          if [ -z "$PUBLISHER_HOST" ]; then
+            echo "ERROR: PUBLISHER_HOST is empty — set MQL_PUBLISHER_HOST (or MQL_REPO_SYNC_HOST) in mql.local or as a GitHub Actions variable"
+            exit 1
+          fi
           echo "[$(date +%H:%M:%S)] Step: Syncing to repo.glats.org..."
           # Note: no --delete flag — additive sync only, preserves existing packages
-          rsync -rlDvz --no-times --omit-dir-times "$MQL_REPO_SYNC_PATH/$MQL_RELEASEVER/x86_64/stable/" "$MQL_REPO_SYNC_HOST:$MQL_REPO_SYNC_PATH/$MQL_RELEASEVER/x86_64/stable/" 2>&1 || echo "::warning::x86_64 sync had issues"
-          rsync -rlDvz --no-times --omit-dir-times "$MQL_REPO_SYNC_PATH/$MQL_RELEASEVER/i686/stable/" "$MQL_REPO_SYNC_HOST:$MQL_REPO_SYNC_PATH/$MQL_RELEASEVER/i686/stable/" 2>&1 || echo "::warning::i686 sync had issues"
+          rsync -rlDvz --no-times --omit-dir-times "$MQL_REPO_SYNC_PATH/$MQL_RELEASEVER/x86_64/stable/" "$PUBLISHER_HOST:$MQL_REPO_SYNC_PATH/$MQL_RELEASEVER/x86_64/stable/" 2>&1 || echo "::warning::x86_64 sync had issues"
+          rsync -rlDvz --no-times --omit-dir-times "$MQL_REPO_SYNC_PATH/$MQL_RELEASEVER/i686/stable/" "$PUBLISHER_HOST:$MQL_REPO_SYNC_PATH/$MQL_RELEASEVER/i686/stable/" 2>&1 || echo "::warning::i686 sync had issues"
           echo "[$(date +%H:%M:%S)] Step: Sync to repo.glats.org complete"
       
       - name: Success backup

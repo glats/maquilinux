@@ -53,7 +53,7 @@ Design notes:
 | Aspect | Phase 2 (maintainer) | Phase 3 (external) |
 |--------|---------------------|-------------------|
 | Overlay | Shared `$MQL_ROOTFS/merged` | Per-PR isolated overlay |
-| Repo sync | rsync to rog.local for push/merge | No sync from PR builds |
+| Repo sync | rsync to the publisher for push/merge | No sync from PR builds |
 | GPG signing | Signs RPMs for release | No signing for PR builds |
 | PR gate | None (maintainer pushes) | `allowed_pr_authors` check |
 | Backup | Pre/post-build backups | No backup needed (throwaway overlay) |
@@ -74,7 +74,7 @@ Design notes:
   overlay that cannot affect the main chroot state.
 - **No GPG key exposure**: The signing key lives on the runner and is only used
   for push/merge builds. PR builds never sign RPMs.
-- **No LAN access**: The runner has LAN access (to rog.local for sync). PR builds
+- **No LAN access**: The runner has LAN access (to the publisher for sync). PR builds
   run in a context where sync steps are skipped. The workflow must ensure sync
   steps are guarded by a condition that PR builds cannot bypass.
 - **Resource limits**: Multiple concurrent PR builds must not exhaust disk space.
@@ -87,12 +87,12 @@ Design notes:
 
 | Direction | Mechanism | From | To | Who |
 |-----------|-----------|------|----|-----|
-| Push (internal) | SSH + rsync | runner | rog.local | Maintainer builds only |
+| Push (internal) | SSH + rsync | runner | the publisher | Maintainer builds only |
 | Push (internal) | bind-mount | Host workspace | Chroot | All builds |
-| Read (public) | HTTPS (nginx) | rog.local | Internet | All users |
+| Read (public) | HTTPS (nginx) | the publisher | Internet | All users |
 | Read (public) | GitHub artifacts | GitHub | PR viewer | PR participants |
 
-The key difference from Phase 2: external PR builds never push to rog.local.
+The key difference from Phase 2: external PR builds never push to the publisher.
 The only outward-facing result is GitHub Actions artifacts (logs + RPMs).
 
 ### Prerequisites for Implementation

@@ -72,14 +72,15 @@ After CI validates a build, rootfs tarballs are promoted to:
 
 | Direction | Mechanism | From | To | Who |
 |-----------|-----------|------|----|-----|
-| Push (internal) | SSH + rsync | thinkcentre.local | rog.local | CI runner |
-| Push (internal) | SSH + rsync | thinkcentre.local | rog.local (maquiroot) | CI runner |
+| Push (internal) | SSH + rsync | the builder runner | the publisher | CI runner |
+| Push (internal) | SSH + rsync | the builder runner | the publisher (maquiroot) | CI runner |
 | Push (internal) | bind-mount | Host workspace | Chroot /mnt/repo | CI runner |
-| Read (public) | HTTPS (nginx) | rog.local | Internet | Developers, DNF5 clients |
+| Read (public) | HTTPS (nginx) | the publisher | Internet | Developers, DNF5 clients |
 
-The boundary is `rog.local`'s nginx. Everything behind it is internal push.
+The boundary is the publisher's nginx. Everything behind it is internal push.
 Everything in front is public HTTPS read. Agents must never propose pushing
-directly to a public URL.
+directly to a public URL. The publisher host is configured per runner via
+`MQL_PUBLISHER_HOST` (or the legacy `MQL_REPO_SYNC_HOST`) in `mql.local`.
 
 ## Related Docs
 
