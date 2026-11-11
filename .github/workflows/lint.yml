@@ -2,9 +2,9 @@
 #
 # Runs on a GitHub-hosted runner with read-only permissions and no secrets,
 # so it is safe for pull requests from forks and independent of any machine.
-# `lint spec` and `lint endpoints` run in --report mode until their baselines
-# are clean (ODD distro-quality-stack T2, T16/T17); then drop --report to make
-# them blocking.
+# `lint spec` is blocking: its baseline is clean, so a violation fails the job
+# (ODD distro-quality-stack T19). `lint endpoints` stays in --report mode until
+# its baseline is clean (T17), then drop --report to make it blocking.
 
 name: lint
 
@@ -36,8 +36,8 @@ jobs:
       - name: Documentation paths
         run: ./mql lint docs
 
-      - name: Spec conventions (report only)
-        run: ./mql lint spec --report
+      - name: Spec conventions
+        run: ./mql lint spec
 
       - name: Endpoint portability (report only)
         run: ./mql lint endpoints --report

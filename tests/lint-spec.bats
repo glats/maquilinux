@@ -99,3 +99,10 @@ EOF
     [ "$status" -eq 1 ]
     [[ "$output" == *"dup.spec: SPEC-RELEASE: duplicate Release headers"* ]]
 }
+
+@test "the repository specs pass the default scan" {
+    # No file arguments: `lint spec` scans SPECS/ of the project root.
+    run "$ROOT/mql" lint spec
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"spec(s), 0 violation(s)"* ]]
+}

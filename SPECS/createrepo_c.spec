@@ -4,7 +4,7 @@
 Summary:        Creates a common metadata repository
 Name:           createrepo_c
 Version:        1.2.3
-Release:        1%{?dist}
+Release:        1.m264%{?dist}
 License:        GPLv2+
 Group:          System/PackageManager
 URL:            https://github.com/rpm-software-management/createrepo_c
@@ -71,5 +71,8 @@ make install DESTDIR=%{buildroot}
 /sbin/ldconfig
 
 %changelog
+* Wed Nov 11 2026 Maqui Linux <info@maquilinux.org> - 1.2.3-1.m264
+- Add the .m264 distribution tag to Release (T19); no payload change.
+
 * Mon Mar 24 2025 Maqui Linux Team <team@maqui-linux.org> - 1.2.1-1
 - Initial package for Maqui Linux

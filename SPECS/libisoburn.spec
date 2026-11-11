@@ -4,7 +4,7 @@
 Summary:        Library for creating ISO 9660 images
 Name:           libisoburn
 Version:        1.5.6
-Release:        1%{?dist}
+Release:        1.m264%{?dist}
 License:        GPLv2+
 Group:          System/Base
 URL:            https://dev.lovelyhq.com/libburnia/libisoburn
@@ -85,6 +85,9 @@ ln -s xorrisofs %{buildroot}/usr/bin/mkisofs
 /sbin/ldconfig
 
 %changelog
+* Wed Nov 11 2026 Maqui Linux <info@maquilinux.org> - 1.5.6-1.m264
+- Add the .m264 distribution tag to Release (T19); no payload change.
+
 * Mon Mar 24 2025 Maqui Linux Team <team@maqui-linux.org> - 1.5.6-1
 - Initial package for Maqui Linux
 - Includes xorriso for ISO creation
