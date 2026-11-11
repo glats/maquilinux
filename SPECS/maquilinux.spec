@@ -4,7 +4,7 @@ Version: 2
 Release: 1.m264%{?dist}
 License: BSD-3-Clause
 Group: Maquilinux/Base
-URL: https://maquilinux.com
+URL: https://maquilinux.org
 BuildArch: noarch
 Source0: maquilinux.repo
 
