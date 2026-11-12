@@ -15,7 +15,7 @@
 
 Name:           curl
 Version:        %{curl_version}
-Release:        1.m264%{?dist}
+Release:        2.m264%{?dist}
 Summary:        Command line tool and library for transferring data with URLs
 
 %if "%{_target_cpu}" == "x86_64"
@@ -31,6 +31,9 @@ BuildRequires:  make
 BuildRequires:  pkgconf
 BuildRequires:  openssl
 BuildRequires:  zlib
+
+# libcurl ships in the main package, so it carries the TLS trust store.
+Requires:       ca-certificates
 
 %description
 curl is a command line tool and library for transferring data with URLs.
@@ -71,6 +74,7 @@ CONFIG_LIBDIR=--libdir=/usr/lib/x86_64-linux-gnu
     ${CONFIG_HOST} \
     --disable-static \
     --with-openssl \
+    --with-ca-bundle=/etc/ssl/certs/ca-certificates.crt \
     --with-zlib \
     --without-libpsl \
     --disable-manual
@@ -162,5 +166,9 @@ cp %{_builddir}/curl-all.list %{_builddir}/curl-runtime.list
 %{_sbindir}/ldconfig
 
 %changelog
+* Thu Nov 12 2026 Maqui Linux <info@maquilinux.org> - 8.17.0-2.m264
+- Build libcurl against the system CA bundle and require ca-certificates,
+  so TLS verification never depends on a build host default.
+
 * Tue Dec 23 2025 Juan Cuzmar <juan.cuzmar.s@gmail.com> - 8.17.0-1.m264
 - Initial curl packaging with runtime and -devel split.
