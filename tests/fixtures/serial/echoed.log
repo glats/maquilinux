@@ -1,0 +1,4 @@
+echo MAQUI_PROBE_1_EXIT:$?
+MAQUI_PROBE_1_EXIT:0
+MAQUI_PROBE_2_EXIT:0
+reboot: Power down
