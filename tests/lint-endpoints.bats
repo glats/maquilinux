@@ -98,3 +98,9 @@ setup() {
     [ "$status" -eq 1 ]
     [[ "$output" == *"e.md:1: EP-LEGACY: x.old.example.com"* ]]
 }
+
+@test "the repository default scan has no EP-HOST violations" {
+    run "$ROOT/mql" lint endpoints
+    # EP-LEGACY violations remain by design, so overall success is not asserted.
+    [[ "$output" != *"EP-HOST"* ]]
+}

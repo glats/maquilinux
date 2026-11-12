@@ -69,10 +69,10 @@ the chroot. The workspace is at `/mnt/workspace`, the local RPM repo at
 | Read | Download rootfs from `maquiroot.glats.org` | -- |
 | Read | Install RPMs from `repo.glats.org` via DNF5 | -- |
 | Push | Build RPMs in your local chroot | Push RPMs to production repos |
-| Push | Push spec changes to GitHub | SSH to thinkcentre.local or rog.local |
+| Push | Push spec changes to GitHub | SSH to the builder runner or the publisher |
 
 As a standalone developer, you operate on the READ side of the boundary. Your
-builds are local pre-checks only. Canonical builds happen on thinkcentre.local
+builds are local pre-checks only. Canonical builds happen on the builder runner
 and are synced to production repositories.
 
 ## Related Docs

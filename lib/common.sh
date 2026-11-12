@@ -177,11 +177,17 @@ get_repo_dest() {
 }
 
 # get_repo_sync_target - returns [user@]host:path for rsync
-# Uses MQL_REPO_SYNC_HOST + MQL_REPO_SYNC_PATH (with MQL_RELEASEVER appended)
+# The publisher host comes from runner-local config: MQL_REPO_SYNC_HOST (legacy,
+# wins when set), else MQL_PUBLISHER_HOST. With neither set, the local path only
+# is returned so `mql repo sync` keeps working as a local copy.
 get_repo_sync_target() {
-    local host="${MQL_REPO_SYNC_HOST:-rog.local}"
+    local host="${MQL_REPO_SYNC_HOST:-${MQL_PUBLISHER_HOST:-}}"
     local path="${MQL_REPO_SYNC_PATH:-/srv/glats/nginx/repo/linux/maquilinux}/${MQL_RELEASEVER:-26.4}"
-    echo "${host}:${path}"
+    if [[ -n "$host" ]]; then
+        echo "${host}:${path}"
+    else
+        echo "$path"
+    fi
 }
 
 get_repo_url() {

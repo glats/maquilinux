@@ -30,7 +30,7 @@ If `publish: true`, calls `publish-iso.yml` which:
 
 1. Downloads the `iso` artifact
 2. Validates size (>500 MB), structure, and checksum
-3. Rsyncs to `rog.local:/srv/glats/nginx/maquiroot/iso/latest/`
+3. Rsyncs to the publisher at `/srv/glats/nginx/maquiroot/iso/latest/`
 4. Archives to `iso/history/` with version name
 5. Updates `index.json`
 6. Verifies published file size
@@ -52,7 +52,7 @@ Validates backup integrity and critical files before syncing. See `agent_docs/ba
 
 ## Push vs Read Boundary
 
-- **Push (internal)**: SSH + rsync to `rog.local` (thinkcentre.local only)
+- **Push (internal)**: SSH + rsync to the publisher (from the builder runner only)
 - **Read (public)**: HTTPS via `repo.glats.org` (RPMs), `maquiroot.glats.org` (rootfs, ISO)
 
 ## Trigger Summary
