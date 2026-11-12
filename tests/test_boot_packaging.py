@@ -107,7 +107,7 @@ class BootPackagingTests(unittest.TestCase):
         self.assertRegex(release, r"(?m)^Requires:\s+ca-certificates$")
         self.assertRegex(release, r"(?m)^Requires:\s+dhcpcd$")
         self.assertRegex(release, r"(?m)^Requires:\s+udev$")
-        self.assertIn("rc-update add dhcpcd default", release)
+        self.assertIn("%maqui_service_enable dhcpcd", release)
         self.assertIn("cacert = /etc/ssl/certs/ca-certificates.crt", release)
         self.assertNotRegex(release, r"ln\s+-s[fv]*.*\s/etc/ssl/cert\.pem")
 

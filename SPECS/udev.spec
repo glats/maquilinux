@@ -1,6 +1,6 @@
 Name:           udev
 Version:        258.1
-Release:        2.m264%{?dist}
+Release:        3.m264%{?dist}
 Summary:        Userspace device management from systemd (standalone build)
 
 %define debug_package        %{nil}
@@ -28,6 +28,7 @@ BuildRequires:  libcap
 BuildRequires:  elfutils
 BuildRequires:  util-linux
 BuildRequires:  python3
+BuildRequires:  maquilinux-macros
 Requires:       openrc
 
 %description
@@ -176,15 +177,27 @@ stop()
 }
 EOF
 chmod 755 %{buildroot}/etc/init.d/udev
+
+# This runlevel link is the OpenRC-specific packaging that a fork with
+# another init system replaces. It is kept because udev must start at boot
+# in images, and the %maqui_service_* macros are no-ops in chroot and rootfs
+# builds, where the OpenRC tools are absent.
 ln -sv ../../init.d/udev %{buildroot}/etc/runlevels/sysinit/udev
 
 cd %{buildroot}
 find . -type f -o -type l | sed 's|^\.||' > %{_builddir}/udev-files.list
 
+# Restart udev on upgrade so a running system picks up the new build.
+%postun
+%maqui_service_restart udev
+
 %files -f %{_builddir}/udev-files.list
 %defattr(-,root,root)
 
 %changelog
+* Thu Nov 12 2026 Maqui Linux <info@maquilinux.org> - 258.1-3.m264
+- Restart the udev service through the %maqui_service_restart macro.
+
 * Fri Oct 23 2026 Maqui Linux <info@maquilinux.org> - 258.1-2.m264
 - Initialize and settle devices in the OpenRC sysinit runlevel.
 
