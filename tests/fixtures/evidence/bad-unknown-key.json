@@ -1,0 +1,21 @@
+{
+  "schema": "maquilinux-evidence/1",
+  "kind": "test",
+  "stage": "R1",
+  "role": "builder",
+  "arch": "x86_64",
+  "git_revision": "0123456789abcdef0123456789abcdef01234567",
+  "started_at": "2026-11-11T19:00:00Z",
+  "finished_at": "2026-11-11T19:05:00Z",
+  "inputs": [],
+  "artifacts": [],
+  "checks": [
+    {
+      "id": "boot",
+      "command": "true",
+      "exit": 0
+    }
+  ],
+  "result": "pass",
+  "secret": "typo-that-must-not-hide"
+}
