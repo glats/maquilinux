@@ -3,7 +3,7 @@
 
 Name:           dhcpcd
 Version:        10.0.6
-Release:        1.m264%{?dist}
+Release:        2.m264%{?dist}
 Summary:        DHCP client daemon
 License:        BSD-2-Clause
 URL:            https://github.com/NetworkConfiguration/dhcpcd
@@ -13,6 +13,7 @@ BuildRequires:  gcc
 BuildRequires:  make
 BuildRequires:  openssl-devel
 BuildRequires: udev
+BuildRequires:  maquilinux-macros
 Requires:       openrc
 
 %description
@@ -41,6 +42,15 @@ used on Maqui Linux for dynamic IP address configuration on network interfaces.
 %pre
 getent passwd dhcpcd >/dev/null || useradd -r -s /usr/sbin/nologin dhcpcd
 
+# The dhcpcd service is enabled by maquilinux-release, which owns the
+# first-install enable. This package only owns the erase and upgrade
+# side of the service lifecycle.
+%preun
+%maqui_service_disable dhcpcd
+
+%postun
+%maqui_service_restart dhcpcd
+
 %files
 %attr(0755, root, root) %dir /var/lib/dhcpcd
 %config(noreplace) /etc/conf.d/dhcpcd
@@ -56,5 +66,8 @@ getent passwd dhcpcd >/dev/null || useradd -r -s /usr/sbin/nologin dhcpcd
 /usr/share/man/man8/dhcpcd.8.gz
 
 %changelog
+* Thu Nov 12 2026 Maqui Linux <info@maquilinux.org> - 10.0.6-2.m264
+- Manage the dhcpcd service through the %maqui_service_* macros.
+
 * Mon May 04 2026 Maqui Linux <info@maquilinux.org> - 10.0.6-1.m264
 - Initial Maqui Linux release with m264 tag

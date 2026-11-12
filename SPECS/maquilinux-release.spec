@@ -6,7 +6,7 @@
 
 Name:           maquilinux-release
 Version:        26.4
-Release:        2.m264%{?dist}
+Release:        3.m264%{?dist}
 Summary:        Maqui Linux release configuration
 BuildArch:      noarch
 License:        MIT
@@ -15,6 +15,7 @@ Source0:        maquilinux.repo
 Source1:        RPM-GPG-KEY-maquilinux
 Source2:        maquilinux-resolv.conf
 
+BuildRequires:  maquilinux-macros
 Requires:       ca-certificates
 Requires:       dhcpcd
 Requires:       udev
@@ -55,9 +56,7 @@ EOF
 rpm --import /etc/pki/rpm-gpg/RPM-GPG-KEY-maquilinux 2>/dev/null || true
 
 # Enable dhcpcd at boot (OpenRC)
-if command -v rc-update >/dev/null 2>&1; then
-    rc-update add dhcpcd default 2>/dev/null || true
-fi
+%maqui_service_enable dhcpcd
 
 # Create .curlrc symlink so curl finds CA certs
 ln -sf /etc/curlrc /root/.curlrc 2>/dev/null || true
@@ -71,6 +70,9 @@ ln -sf /etc/curlrc /root/.curlrc 2>/dev/null || true
 /etc/profile.d/ssl-cert.sh
 
 %changelog
+* Thu Nov 12 2026 Maqui Linux <info@maquilinux.org> - 26.4-3.m264
+- Enable dhcpcd at boot through the %maqui_service_enable macro.
+
 * Fri Oct 23 2026 Maqui Linux <info@maquilinux.org> - 26.4-2.m264
 - Require device initialization and use the CA-owned OpenSSL trust link.
 
