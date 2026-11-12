@@ -23,6 +23,7 @@ _load_config() {
     local pre_repo_dest="${MQL_REPO_DEST:-}"
     local pre_repo_url="${MQL_REPO_URL:-}"
     local pre_kernel="${MQL_KERNEL_VERSION:-}"
+    local pre_init="${MQL_INIT:-}"
 
     # Load project defaults
     if [[ -f "$MQL_PROJECT_ROOT/mql.conf" ]]; then
@@ -42,6 +43,7 @@ _load_config() {
     [[ -n "$pre_repo_dest" ]]  && MQL_REPO_DEST="$pre_repo_dest"
     [[ -n "$pre_repo_url" ]]   && MQL_REPO_URL="$pre_repo_url"
     [[ -n "$pre_kernel" ]]     && MQL_KERNEL_VERSION="$pre_kernel"
+    [[ -n "$pre_init" ]]       && MQL_INIT="$pre_init"
 
     # Backward compat: MQL_LFS deprecated in favour of MQL_ROOTFS
     if [[ -z "${MQL_ROOTFS:-}" && -n "${MQL_LFS:-}" ]]; then
@@ -55,7 +57,7 @@ _load_config() {
 
     # Export all MQL_ variables so child processes see them
     export MQL_ROOTFS="${MQL_ROOTFS:-/mnt/maquilinux}"
-    export MQL_RELEASEVER MQL_REPO_DEST MQL_REPO_URL MQL_JOBS MQL_KERNEL_VERSION
+    export MQL_RELEASEVER MQL_REPO_DEST MQL_REPO_URL MQL_JOBS MQL_KERNEL_VERSION MQL_INIT
 }
 
 # Auto-detect mount point if MQL_ROOTFS is not mounted but disk is accessible

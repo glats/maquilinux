@@ -1,0 +1,15 @@
+# Maqui Linux image boot services (OpenRC backend).
+#
+# Format: one "<runlevel> <service>" pair per line.
+# Blank lines and lines whose first non-blank character is '#' are ignored.
+# Each listed service must exist as etc/init.d/<service> in the image rootfs;
+# it is enabled by creating the relative symlink
+#   etc/runlevels/<runlevel>/<service> -> ../../init.d/<service>
+# in the image rootfs. See docs/image-services.md.
+#
+# A fork that targets a different init system adds images/services/<init>.list
+# plus an image_services_apply_<init> backend in lib/image-services.sh, and sets
+# MQL_INIT=<init> in mql.conf.
+
+sysinit udev
+default dhcpcd
