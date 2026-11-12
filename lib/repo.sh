@@ -12,36 +12,56 @@ readonly MQL_REPO_SOURCED=1
 # Load common functions
 source "$MQL_PROJECT_ROOT/lib/common.sh"
 
+# Load the architecture table: the repositories of the project follow it
+source "$MQL_PROJECT_ROOT/lib/arch.sh"
+
 # ============================================================================
 # Repo Functions
 # ============================================================================
 
 # mql_repo_update [arch]
-# Regenerate repo metadata for x86_64 and/or i686.
-# arch: x86_64 | i686 | both (default: both)
+# Regenerate the repository metadata of the architectures of the table.
+# arch: one architecture of lib/arch.sh, "all" or "both" (default: all)
 mql_repo_update() {
-    local arch="${1:-both}"
+    local arch="${1:-all}"
 
     check_repo_deps
 
     local rpms_dir="$MQL_PROJECT_ROOT/RPMS"
 
+    # The repository directory of an architecture comes from the table:
+    # update_arch x86_64 refreshes RPMS/x86_64, update_arch i686 refreshes
+    # RPMS/i686. A fork architecture gets its own directory the same way.
     update_arch() {
         local a="$1"
-        local dir="$rpms_dir/$a"
+        local name dir
+        name="$(arch_repo_dir "$a")" || return 1
+        dir="$rpms_dir/$name"
         if [[ ! -d "$dir" ]]; then
-            log_warn "RPMS/$a not found — skipping"
+            log_warn "RPMS/$name not found — skipping"
             return 0
         fi
         log_step "Updating repo metadata: $dir"
         createrepo_c --update "$dir"
-        log_ok "Metadata updated: $a"
+        log_ok "Metadata updated: $name"
     }
 
     case "$arch" in
-        x86_64) update_arch x86_64 ;;
-        i686)   update_arch i686   ;;
-        both|*) update_arch x86_64; update_arch i686 ;;
+        all|both)
+            local a
+            while IFS= read -r a; do
+                [[ -n "$a" ]] || continue
+                update_arch "$a"
+            done < <(arch_list)
+            ;;
+        *)
+            if ! arch_is_known "$arch" 2>/dev/null; then
+                log_error "Unknown architecture: $arch"
+                log_info "Known architectures: $(arch_list | tr '\n' ' ')"
+                return 1
+            fi
+            update_arch "$(arch_canonical "$arch")"
+            ;;
     esac
 }
 
@@ -124,9 +144,11 @@ mql_repo() {
             mql_repo_sync "$@"
             ;;
         --help|-h|"")
+            local archs
+            archs="$(arch_list | tr '\n' '|')"
             echo "Usage: mql repo {update|list|sync}"
             echo ""
-            echo "  update [arch]  Regenerate createrepo_c metadata (x86_64|i686|both)"
+            echo "  update [arch]  Regenerate createrepo_c metadata (${archs%|}|all|both)"
             echo "  list           List all RPMs in RPMS/"
             echo "  sync           Update metadata and rsync to MQL_REPO_DEST"
             return 1

@@ -12,21 +12,51 @@ readonly MQL_VM_SOURCED=1
 # Load common functions
 source "$MQL_PROJECT_ROOT/lib/common.sh"
 
+# Load the architecture table: the emulator follows it
+source "$MQL_PROJECT_ROOT/lib/arch.sh"
+
 # ============================================================================
 # Test Functions
 # ============================================================================
 
+# vm_target_arch
+# The architecture the VM test boots. MQL_ARCH selects it, the first
+# architecture of the table is the default.
+vm_target_arch() {
+    local arch="${MQL_ARCH:-}"
+    if [[ -z "$arch" ]]; then
+        local list
+        list="$(arch_list)"
+        arch="${list%%$'\n'*}"
+    fi
+    if ! arch_is_known "$arch" 2>/dev/null; then
+        log_error "Unknown architecture: $arch"
+        log_info "Known architectures: $(arch_list | tr '\n' ' ')"
+        return 1
+    fi
+    arch_canonical "$arch"
+}
+
 # mql_test_vm [memory] [cpus]
 # Boot the latest ISO in QEMU with KVM acceleration.
+# The emulator is the one of the target architecture, not the one of the
+# host: qemu-system-x86_64 for the default architecture of the table.
 mql_test_vm() {
     local memory="${1:-2G}"
     local cpus="${2:-2}"
 
-    check_vm_deps
+    local arch
+    arch="$(vm_target_arch)" || return 1
+
+    # The emulator of the target architecture. check_vm_deps of lib/common.sh
+    # knows the emulator of the host only, so the lookup happens here.
+    local qemu_system
+    qemu_system="$(arch_qemu_system "$arch")" || return 1
 
     local qemu_cmd
-    qemu_cmd="$(find_tool qemu-system-x86_64 /run/current-system/sw/bin/qemu-system-x86_64)" || {
-        log_error "qemu-system-x86_64 not found"
+    qemu_cmd="$(find_tool "$qemu_system" /run/current-system/sw/bin/"$qemu_system")" || {
+        log_error "$qemu_system not found (target architecture: $arch)"
+        log_info "Install QEMU for $arch with your distribution's package manager"
         return 1
     }
 

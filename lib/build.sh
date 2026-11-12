@@ -7,6 +7,20 @@ set -euo pipefail
 # Load common library (MQL_PROJECT_ROOT exported by mql)
 source "$MQL_PROJECT_ROOT/lib/common.sh"
 
+# Load the architecture table: the default build target follows it
+source "$MQL_PROJECT_ROOT/lib/arch.sh"
+
+# build_default_arch
+# The architecture a build targets when the spec names none: the first
+# architecture of the table.
+build_default_arch() {
+    local list arch
+    list="$(arch_list)"
+    arch="${list%%$'\n'*}"
+    [[ -n "$arch" ]] || return 1
+    arch_canonical "$arch"
+}
+
 # Show spec info (placeholder)
 show_spec_info() {
     local spec_name="$1"
@@ -23,10 +37,13 @@ show_spec_info() {
     echo "Version: $(grep '^Version:' "$spec_file" | awk '{print $2}' || echo 'N/A')"
     echo "Release: $(grep '^Release:' "$spec_file" | awk '{print $2}' || echo 'N/A')"
     echo "License: $(grep '^License:' "$spec_file" | cut -d: -f2- | sed 's/^[[:space:]]*//' || echo 'N/A')"
-    echo "BuildArch: $(grep '^BuildArch:' "$spec_file" | awk '{print $2}' || echo 'x86_64')"
+    local build_arch
+    build_arch="$(grep '^BuildArch:' "$spec_file" | awk '{print $2}' || true)"
+    [[ -n "$build_arch" ]] || build_arch="$(build_default_arch)"
+    echo "BuildArch: $build_arch"
     echo ""
     echo "Sources:"
-    grep '^Source[0-9]*:' "$spec_file" | head -5
+    grep '^Source[0-9]*:' "$spec_file" | head -5 || true
 }
 
 # Main build function
@@ -38,8 +55,11 @@ mql_build() {
     while [[ $# -gt 0 ]]; do
         case "$1" in
             --help|-h)
+                local archs
+                archs="$(arch_list | tr '\n' '|')"
                 echo "Usage: mql build <spec> [--both] [--arch=<arch>]"
                 echo "       mql build info <spec>"
+                echo "       --arch=<arch>  Target architecture (${archs%|})"
                 exit 0
                 ;;
             *)
@@ -80,7 +100,10 @@ mql_install() {
     while [[ $# -gt 0 ]]; do
         case "$1" in
             --help|-h)
+                local archs
+                archs="$(arch_list | tr '\n' '|')"
                 echo "Usage: mql install <spec> [--both] [--arch=<arch>]"
+                echo "       --arch=<arch>  Target architecture (${archs%|})"
                 exit 0
                 ;;
             *)
