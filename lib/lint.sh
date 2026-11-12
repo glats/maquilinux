@@ -136,7 +136,16 @@ lint_parse_args() {
 #   SPEC-DEBUG      debug packages disabled: %define|%global debug_package %{nil}
 #   SPEC-LICENSE    License: field present
 #   SPEC-CHANGELOG  %changelog section present
+#   SPEC-SERVICE    raw rc-update/rc-service in a scriptlet; use %maqui_service_*
 # ============================================================================
+
+# RPM section headers. The name must be followed by the end of the line or by
+# a space, so %post does not match %postun and %maqui_service_enable is not
+# mistaken for a header.
+readonly LINT_SPEC_SECTIONS='^%(description|prep|build|install|check|clean|pretrans|posttrans|preun|postun|triggerin|triggerun|triggerpostun|verifyscript|pre|post|files|changelog|package|sepolicy|setup|conf)([^a-zA-Z_]|$)'
+
+# Scriptlet sections: the only places where a service command may run.
+readonly LINT_SPEC_SCRIPTLETS='^%(pretrans|posttrans|triggerin|triggerun|triggerpostun|verifyscript|preun|postun|pre|post)([^a-zA-Z_]|$)'
 
 # spec_violations <spec> <tag>
 spec_violations() {
@@ -152,6 +161,35 @@ spec_violations() {
         || echo "SPEC-DEBUG: missing '%global debug_package %{nil}'"
     grep -qE '^License:' "$spec" || echo "SPEC-LICENSE: missing License field"
     grep -qE '^%changelog' "$spec" || echo "SPEC-CHANGELOG: missing %changelog"
+
+    # A raw rc-update/rc-service call in a scriptlet locks the spec to one
+    # init system. Specs must call the %maqui_service_* macros instead
+    # (SOURCES/macros.maquilinux-service). Text outside a scriptlet
+    # (%description, %changelog, %install) only describes the package and is
+    # left alone.
+    awk -v sections="$LINT_SPEC_SECTIONS" -v scriptlets="$LINT_SPEC_SCRIPTLETS" '
+        $0 ~ sections {
+            inside = ($0 ~ scriptlets)
+            if (inside) {
+                match($0, /^%[a-zA-Z_]+/)
+                section = substr($0, RSTART + 1, RLENGTH - 1)
+                reported = 0
+            }
+            next
+        }
+        inside && !reported {
+            line = $0
+            sub(/^[[:space:]]+/, "", line)
+            if (line == "" || line ~ /^#/) next
+            cmd = ""
+            if (line ~ /(^|[^a-zA-Z0-9_-])rc-update([^a-zA-Z0-9_-]|$)/) cmd = "rc-update"
+            else if (line ~ /(^|[^a-zA-Z0-9_-])rc-service([^a-zA-Z0-9_-]|$)/) cmd = "rc-service"
+            if (cmd != "") {
+                reported = 1
+                printf "SPEC-SERVICE: raw %s in %%%s (use %%maqui_service_*)\n", cmd, section
+            }
+        }
+    ' "$spec"
 }
 
 # lint_spec [--report] [spec...]

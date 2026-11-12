@@ -95,6 +95,10 @@ ExclusiveArch: x86_64 i686
 `mql lint spec` checks the Release tag, the debug package disable, the License
 field, and `%changelog`. It runs on every pull request.
 
+`mql lint spec` also rejects raw `rc-update`/`rc-service` calls in scriptlets.
+Specs must use the `%maqui_service_enable`, `%maqui_service_disable` and
+`%maqui_service_restart` macros instead, so the init system stays swappable.
+
 ## Related Docs
 
 - [Build Workflow](build-workflow.md) -- the build pipeline

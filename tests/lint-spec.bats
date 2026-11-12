@@ -25,6 +25,23 @@ x
 EOF
 }
 
+# spec_with_sections <file>
+# Builds a conforming spec whose extra sections (read from stdin) are placed
+# before %changelog, so the scriptlets keep their real position in the file.
+spec_with_sections() {
+    local file="$1" sections="$BATS_TEST_TMPDIR/sections"
+    cat > "$sections"
+    good_spec "$file"
+    awk -v sections="$sections" '
+        /^%changelog$/ && !done {
+            while ((getline line < sections) > 0) print line
+            done = 1
+        }
+        { print }
+    ' "$file" > "$file.tmp"
+    mv "$file.tmp" "$file"
+}
+
 @test "conforming spec passes" {
     good_spec "$W/foo.spec"
     run "$ROOT/mql" lint spec "$W/foo.spec"
@@ -105,4 +122,83 @@ EOF
     run "$ROOT/mql" lint spec
     [ "$status" -eq 0 ]
     [[ "$output" == *"spec(s), 0 violation(s)"* ]]
+}
+
+@test "raw rc-update in %post is rejected" {
+    spec_with_sections "$W/x.spec" <<'EOF'
+%post
+rc-update add foo default
+EOF
+    run "$ROOT/mql" lint spec "$W/x.spec"
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"x.spec: SPEC-SERVICE"* ]]
+    [[ "$output" == *"rc-update"* ]]
+    [[ "$output" == *"%post"* ]]
+}
+
+@test "raw rc-service in %preun is rejected" {
+    spec_with_sections "$W/y.spec" <<'EOF'
+%preun
+rc-service foo stop
+EOF
+    run "$ROOT/mql" lint spec "$W/y.spec"
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"y.spec: SPEC-SERVICE"* ]]
+    [[ "$output" == *"rc-service"* ]]
+    [[ "$output" == *"%preun"* ]]
+}
+
+@test "a scriptlet header with a subpackage is rejected too" {
+    spec_with_sections "$W/sub.spec" <<'EOF'
+%post -n sub
+rc-update add foo default
+EOF
+    run "$ROOT/mql" lint spec "$W/sub.spec"
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"sub.spec: SPEC-SERVICE"* ]]
+    [[ "$output" == *"rc-update"* ]]
+    [[ "$output" == *"%post"* ]]
+}
+
+@test "a commented rc-update in %post passes" {
+    spec_with_sections "$W/c.spec" <<'EOF'
+%post
+# rc-update add foo default
+EOF
+    run "$ROOT/mql" lint spec "$W/c.spec"
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"0 violation(s)"* ]]
+}
+
+@test "rc-update in %description and %changelog passes" {
+    good_spec "$W/d.spec"
+    sed -i '/^%description/a rc-update is never called directly' "$W/d.spec"
+    sed -i '/^%changelog/a - do not call rc-update by hand' "$W/d.spec"
+    run "$ROOT/mql" lint spec "$W/d.spec"
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"0 violation(s)"* ]]
+}
+
+@test "rc-update inside %install passes" {
+    spec_with_sections "$W/i.spec" <<'EOF'
+%install
+cat > %{buildroot}/etc/init.d/foo <<'EOS'
+rc-update add foo default
+EOS
+EOF
+    run "$ROOT/mql" lint spec "$W/i.spec"
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"0 violation(s)"* ]]
+}
+
+@test "the service macros in scriptlets pass" {
+    spec_with_sections "$W/m.spec" <<'EOF'
+%post
+%maqui_service_enable foo
+%postun
+%maqui_service_restart foo
+EOF
+    run "$ROOT/mql" lint spec "$W/m.spec"
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"0 violation(s)"* ]]
 }
