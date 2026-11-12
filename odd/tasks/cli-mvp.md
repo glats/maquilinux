@@ -167,6 +167,8 @@ Refine only selected upcoming work: outcome, prerequisites, files/resource owner
 
 ### Authoritative task ledger
 
+Execution state for these tasks lives in beads per the [ledger bridge](../../docs/ledger-bridge.md): a bead carries `ODD: cli-mvp/<ID>`. The table below keeps scope, acceptance and evidence, not a copy of the bead ledger.
+
 | ID | Specs | Milestone | Route and trigger | Dependencies | Status | Bounded outcome and evidence/commit |
 |---|---|---|---|---|---|---|
 | T1 | S1-S4, S6, S7 | M1 | inline orchestration; independent build/guest command workers | D1 target; L19/L21 authorization | verified | E9 identifies the isolated qualification ISO and observed BIOS/KVM boot to login. Baseline only: unchanged mql builder, provenance and M1 command/network/shutdown acceptance are not certified. Demo-package/trust decisions remain separate. Commit: none; Git delivery not authorized |
