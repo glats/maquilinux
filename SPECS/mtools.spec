@@ -4,7 +4,7 @@
 Summary:        Tools for accessing MS-DOS disks
 Name:           mtools
 Version:        4.0.43
-Release:        2%{?dist}
+Release:        2.m264%{?dist}
 License:        GPLv3+
 Group:          System/Base
 URL:            https://www.gnu.org/software/mtools/
@@ -97,6 +97,9 @@ rm -rf %{buildroot}/usr/share/info
 # Update mtools configuration if needed
 
 %changelog
+* Wed Nov 11 2026 Maqui Linux <info@maquilinux.org> - 4.0.43-2.m264
+- Add the .m264 distribution tag to Release (T19); no payload change.
+
 * Wed Apr 02 2026 Maqui Linux Team <team@maqui-linux.org> - 4.0.43-2
 - Rebuild for self-hosting validation (dnf update test)
 

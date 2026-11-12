@@ -4,7 +4,7 @@
 Summary:        Library to create ISO 9660 images
 Name:           libisofs
 Version:        1.5.6
-Release:        1%{?dist}
+Release:        1.m264%{?dist}
 License:        GPLv2+
 Group:          System/Libraries
 URL:            https://dev.lovelyhq.com/libburnia/libisofs
@@ -53,6 +53,9 @@ find %{buildroot} -name '*.la' -delete
 /sbin/ldconfig
 
 %changelog
+* Wed Nov 11 2026 Maqui Linux <info@maquilinux.org> - 1.5.6-1.m264
+- Add the .m264 distribution tag to Release (T19); no payload change.
+
 * Wed Apr 02 2025 Maqui Linux Team <team@maqui-linux.org> - 1.5.6-1
 - Initial package for Maqui Linux
 - Dependency for libisoburn/xorriso

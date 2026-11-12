@@ -10,7 +10,7 @@
 Summary:        Initramfs generator for live ISO and installed systems
 Name:           dracut
 Version:        110
-Release:        1%{?dist}
+Release:        1.m264%{?dist}
 License:        GPL-2.0-or-later AND LGPL-2.1-or-later
 Group:          System/Base
 URL:            https://dracut-ng.github.io
@@ -129,6 +129,9 @@ fi
 ldconfig || true
 
 %changelog
+* Wed Nov 11 2026 Maqui Linux <info@maquilinux.org> - 110-1.m264
+- Add the .m264 distribution tag to Release (T19); no payload change.
+
 * Wed Mar 25 2026 Maqui Linux Team <team@maqui-linux.org> - 110-1
 - Upgrade to dracut-ng 110 (active fork of dracut)
 - dracut 059 was the last release of the original project (Dec 2022)
