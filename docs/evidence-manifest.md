@@ -3,7 +3,8 @@
 Maqui Linux records every stage exit as a JSON **evidence manifest**. A test,
 build and ship stage each ends with a manifest describing exactly what was run,
 what bytes went in, what bytes came out, and whether the checks passed.
-Promotion (a later step) refuses bytes that do not match a passing manifest.
+Promotion (a later step) refuses bytes that do not match a passing manifest;
+see [Promotion](promotion.md).
 
 This document defines the format (schema version 1) and the CLI that writes and
 checks it. The tool only defines and tests the format; it does not run builds,
