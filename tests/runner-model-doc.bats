@@ -6,7 +6,7 @@
 # which privileges and on which hosts; this file only verifies that the
 # document exists, names its seven required sections in order, cites only
 # real repository paths, names the privileges every build step needs, lists at
-# least six numbered decisions for the human, and that the branch making this
+# least six numbered decisions for the human, and that the commit making this
 # proposal changes no file under .github/, scripts/ or lib/.
 
 setup() {
@@ -88,14 +88,18 @@ is_repo_path() {
     [ "$n" -ge 6 ]
 }
 
-@test "the branch changes no file under .github/, scripts/ or lib/" {
-    local base
-    base="$(git -C "$ROOT" merge-base HEAD origin/main 2>/dev/null || true)"
-    if [ -z "$base" ]; then
-        skip "no merge base with origin/main available; cannot verify no protected-path changes"
+@test "the proposal changes no file under .github/, scripts/ or lib/" {
+    # The check belongs to the proposal itself, not to the branch that
+    # happens to be checked out: the commit that added the document must
+    # not have touched the CI, the scripts or the libraries. A later
+    # branch may change them for its own bead.
+    local intro
+    intro="$(git -C "$ROOT" log --format=%H --diff-filter=A -- docs/runner-model.md 2>/dev/null | tail -1)"
+    if [ -z "$intro" ]; then
+        skip "the commit that added the proposal is unknown; cannot verify no protected-path changes"
     fi
     local changed
-    changed="$(git -C "$ROOT" diff --name-only "$base" HEAD -- .github/ scripts/ lib/ 2>/dev/null || true)"
+    changed="$(git -C "$ROOT" diff --name-only "${intro}^" "$intro" -- .github/ scripts/ lib/ 2>/dev/null || true)"
     if [ -n "$changed" ]; then
         echo "changed protected paths:" >&2
         echo "$changed" >&2

@@ -44,7 +44,7 @@ is small and testable in isolation.
 | Proposed package | Owns | Replaces today |
 |------------------|------|----------------|
 | `cmd/<name>` (proposed) | CLI entry point, subcommand dispatch, config loading (`mql.conf` then `mql.local`, environment wins), help and usage | the `mql` dispatcher |
-| `internal/arch` (proposed) | the architecture table and its getters (triplet, multilib partner, repo dir, QEMU binary, firmware), plus the `MQL_ARCH_EXTRA_ROWS` extension hook | `lib/arch.sh` |
+| `internal/arch` (proposed) | the architecture table and its getters (triplet, multilib partner, repo dir, QEMU binary, firmware, library directory, dynamic linker), plus the `MQL_ARCH_EXTRA_ROWS` extension hook | `lib/arch.sh` |
 | `internal/manifest` (proposed) | the evidence-manifest schema, writer, validator and verifier (`init` / `add-input` / `add-artifact` / `add-check` / `finalize` / `validate` / `verify`) | `scripts/evidence-manifest.sh` |
 | `internal/lint` (proposed) | the policy lints: FHS, spec conventions, docs paths, endpoint portability | `lib/lint.sh` |
 | `internal/role` (proposed) | runner-local role resolution (`builder`, `signer`, `publisher`, `qualifier`) and role-specific config read from `mql.local` / `mql.conf` (for example `MQL_PUBLISHER_HOST`, `MQL_REPO_SYNC_PATH`) | the config-loading and `get_repo_sync_target` logic in `mql` and `lib/common.sh` |
@@ -132,7 +132,8 @@ output matches the bash output over the same fixtures or inputs.
 2. **The architecture table** — `internal/arch` (proposed) replacing `lib/arch.sh`. It is
    pure data with a small getter surface. Parity test: every getter
    (`arch_list`, `arch_triplet`, `arch_multilib_partner`, `arch_repo_dir`,
-   `arch_qemu_system`, `arch_firmware`, `arch_canonical`) returns the same
+   `arch_qemu_system`, `arch_firmware`, `arch_lib_dir`, `arch_loader`,
+   `arch_multilib_lib_dir`, `arch_canonical`) returns the same
    value for the official rows and for a fork-supplied `MQL_ARCH_EXTRA_ROWS`.
 3. **Lint** — `internal/lint` (proposed) replacing `lib/lint.sh`. Parity test: the same
    fixture files produce the same `FHS-*`, `SPEC-*`, `DOC-PATH` and `EP-*`

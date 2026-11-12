@@ -8,37 +8,71 @@
 #   FHS-TRIPLET    a package installs only into its own architecture triplet
 #   FHS-LIB32      no files under /lib32 or /usr/lib32 (Maqui uses the i386 triplet)
 # /usr/libexec is permitted by FHS 3.0 and is not flagged.
+#
+# The rules follow the architecture table of lib/arch.sh: the library
+# directories, the dynamic linker and the triplets come from it. A fork
+# that adds a row to the table gets the rules of its architecture without
+# a change in this file.
 
 source "$MQL_PROJECT_ROOT/lib/common.sh"
 
-readonly LINT_LOADER_X86_64="/lib64/ld-linux-x86-64.so.2"
+# Load the architecture table: the filesystem rules follow it
+source "$MQL_PROJECT_ROOT/lib/arch.sh"
+
+# lint_loaders
+# The dynamic loaders of the table: the only files allowed to live in the
+# 64 bit library directory.
+lint_loaders() {
+    local a loader
+    while IFS= read -r a; do
+        [[ -n "$a" ]] || continue
+        loader="$(arch_loader "$a" 2>/dev/null || true)"
+        [[ -n "$loader" ]] || continue
+        printf '%s\n' "$loader"
+    done < <(arch_list)
+}
+
+# lint_foreign_triplets <arch>
+# The GNU triplets an architecture must not install into: the triplets of
+# the other architectures of the table. An architecture that is not in the
+# table (noarch, an architecture of another distribution) has none.
+lint_foreign_triplets() {
+    local arch="${1-}" own other
+    own="$(arch_canonical "$arch" 2>/dev/null)" || return 0
+    while IFS= read -r other; do
+        [[ -n "$other" ]] || continue
+        if [[ "$other" == "$own" ]]; then
+            continue
+        fi
+        arch_triplet "$other" 2>/dev/null || true
+    done < <(arch_list)
+}
 
 # fhs_violations <arch>
 # Reads one path per line on stdin; prints "<RULE>: <path>" per violation.
 fhs_violations() {
-    local arch="$1" foreign=""
-    case "$arch" in
-        x86_64) foreign="i386-linux-gnu" ;;
-        i686|i386) foreign="x86_64-linux-gnu" ;;
-    esac
+    local arch="$1" dir64 dir32 loaders foreign path triplet
+    dir64="$(arch_multilib_lib_dir 64)"
+    dir32="$(arch_multilib_lib_dir 32)"
+    loaders=" $(lint_loaders | tr '\n' ' ')"
+    foreign="$(lint_foreign_triplets "$arch")"
 
-    local path
     while IFS= read -r path; do
         [[ -n "$path" && "$path" != "(contains no files)" ]] || continue
         case "$path" in
-            /usr/lib64/*)
+            "/usr/$dir64"/*)
                 echo "FHS-USR-LIB64: $path" ;;
-            /lib64/*)
-                [[ "$path" == "$LINT_LOADER_X86_64" ]] || echo "FHS-LIB64: $path" ;;
-            /lib32/*|/usr/lib32/*)
+            "/$dir64"/*)
+                [[ "$loaders" == *" $path "* ]] || echo "FHS-LIB64: $path" ;;
+            "/$dir32"/*|"/usr/$dir32"/*)
                 echo "FHS-LIB32: $path" ;;
         esac
-        if [[ -n "$foreign" ]]; then
+        for triplet in $foreign; do
             case "$path" in
-                "/usr/lib/$foreign"|"/usr/lib/$foreign/"*|"/lib/$foreign"|"/lib/$foreign/"*)
+                "/usr/lib/$triplet"|"/usr/lib/$triplet/"*|"/lib/$triplet"|"/lib/$triplet/"*)
                     echo "FHS-TRIPLET: $path" ;;
             esac
-        fi
+        done
     done
 }
 

@@ -22,21 +22,12 @@ setup() {
     source "$ROOT/lib/arch.sh"
 }
 
-# lint_foreign_triplet <arch>
-# The triplet lib/lint.sh treats as foreign for <arch>, read from the case
-# arm of lib/lint.sh instead of a second hard-coded copy.
-lint_foreign_triplet() {
-    local arch="$1" line pat trip
-    while IFS= read -r line; do
-        pat="${line%%)*}"
-        pat="${pat#"${pat%%[![:space:]]*}"}"
-        trip="${line#*foreign=\"}"
-        trip="${trip%%\"*}"
-        case "|$pat|" in
-            *"|$arch|"*) printf '%s\n' "$trip"; return 0 ;;
-        esac
-    done < <(grep -E 'foreign=' "$ROOT/lib/lint.sh")
-    return 1
+# lint_foreign_triplets <arch>
+# The triplets lib/lint.sh treats as foreign for <arch>. The lint takes
+# them from the table of lib/arch.sh, so they are read from the lint
+# itself and not from a second hard-coded copy.
+lint_foreign_triplets() {
+    MQL_PROJECT_ROOT="$ROOT" bash -c 'source "$1"; lint_foreign_triplets "$2"' _ "$ROOT/lib/lint.sh" "$1"
 }
 
 # repo_dirs_from_repo_sh: the repository directories lib/repo.sh updates.
@@ -109,6 +100,39 @@ table_repo_dirs() {
     run arch_firmware i686
     [ "$status" -eq 0 ]
     [ "$output" = "bios" ]
+}
+
+@test "the x86_64 row holds the library directory and the loader" {
+    run arch_lib_dir x86_64
+    [ "$status" -eq 0 ]
+    [ "$output" = "lib64" ]
+
+    run arch_loader x86_64
+    [ "$status" -eq 0 ]
+    [ "$output" = "/lib64/ld-linux-x86-64.so.2" ]
+}
+
+@test "the i686 row holds the library directory and the loader" {
+    run arch_lib_dir i686
+    [ "$status" -eq 0 ]
+    [ "$output" = "lib" ]
+
+    run arch_loader i686
+    [ "$status" -eq 0 ]
+    [ "$output" = "/lib/ld-linux.so.2" ]
+}
+
+@test "the multilib library directories are the ones of the distribution" {
+    run arch_multilib_lib_dir 64
+    [ "$status" -eq 0 ]
+    [ "$output" = "lib64" ]
+
+    run arch_multilib_lib_dir 32
+    [ "$status" -eq 0 ]
+    [ "$output" = "lib32" ]
+
+    run arch_multilib_lib_dir 16
+    [ "$status" -eq 2 ]
 }
 
 # ---------------------------------------------------------------------------
@@ -260,12 +284,15 @@ if [[ $- == *u* ]]; then echo "nounset on"; else echo "nounset off"; fi' _ "$ROO
 }
 
 @test "the triplets agree with the foreign-triplet map of lib/lint.sh" {
-    local a p
+    local a p foreign
     while IFS= read -r a; do
         p="$(arch_multilib_partner "$a")"
         [ -n "$p" ] || continue
-        [ "$(arch_triplet "$p")" = "$(lint_foreign_triplet "$a")" ]
-        [ "$(arch_triplet "$a")" != "$(lint_foreign_triplet "$a")" ]
+        foreign="$(lint_foreign_triplets "$a")"
+        # the triplet of the multilib partner is a foreign one
+        printf '%s\n' "$foreign" | grep -qxF "$(arch_triplet "$p")"
+        # the triplet of the architecture itself is not
+        ! printf '%s\n' "$foreign" | grep -qxF "$(arch_triplet "$a")"
     done < <(arch_list)
 }
 
@@ -355,4 +382,28 @@ if [[ $- == *u* ]]; then echo "nounset on"; else echo "nounset off"; fi' _ "$ROO
     run arch_triplet i686
     [ "$status" -eq 0 ]
     [ "$output" = "i386-linux-gnu" ]
+}
+
+@test "a fork architecture has its own library directory and loader" {
+    export MQL_ARCH_EXTRA_ROWS='aarch64|aarch64-linux-gnu||aarch64|qemu-system-aarch64|bios uefi|lib64|/lib/ld-linux-aarch64.so.1'
+
+    run arch_lib_dir aarch64
+    [ "$status" -eq 0 ]
+    [ "$output" = "lib64" ]
+
+    run arch_loader aarch64
+    [ "$status" -eq 0 ]
+    [ "$output" = "/lib/ld-linux-aarch64.so.1" ]
+}
+
+@test "a row without a library directory and loader has none" {
+    export MQL_ARCH_EXTRA_ROWS='aarch64|aarch64-linux-gnu||aarch64|qemu-system-aarch64|bios uefi'
+
+    run arch_lib_dir aarch64
+    [ "$status" -eq 0 ]
+    [ -z "$output" ]
+
+    run arch_loader aarch64
+    [ "$status" -eq 0 ]
+    [ -z "$output" ]
 }

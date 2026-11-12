@@ -21,14 +21,25 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(dirname "$SCRIPT_DIR")"
 
+# Load the architecture table: the target architecture and the library
+# directories of the check follow it.
+# shellcheck source=/dev/null
+source "$PROJECT_ROOT/lib/arch.sh"
+
+# The architectures the test accepts and the one it targets by default: the
+# first architecture of the table.
+ARCHES="$(arch_list)"
+DEFAULT_ARCH="${ARCHES%%$'\n'*}"
+ARCH_LIST="$(printf '%s\n' "$ARCHES" | tr '\n' ' ' | sed 's/ $//')"
+
 # Defaults
 SPEC=""
-ARCH="x86_64"
+ARCH="$DEFAULT_ARCH"
 JSON_MODE=false
 
 show_help() {
-    cat << 'EOF'
-Usage: ./acceptance-test.sh <spec> [--arch=x86_64|i686] [--json]
+    cat << EOF
+Usage: ./acceptance-test.sh <spec> [--arch=<arch>] [--json]
 
 Run acceptance tests for a built RPM package inside the Maqui Linux chroot.
 
@@ -36,10 +47,12 @@ Arguments:
   <spec>            Package spec name (e.g., bash, zlib, glibc)
 
 Options:
-  --arch=x86_64     Target architecture for multiarch check (default: x86_64)
-  --arch i686       Short form
+  --arch=<arch>     Target architecture for multiarch check (default: ${DEFAULT_ARCH})
+  --arch <arch>     Short form
   --json            Output JSON to stdout (always enabled, flag is a no-op)
   --help, -h        Show this help
+
+Architectures: ${ARCH_LIST}
 
 Exit codes:
   0  All required tests pass
@@ -50,7 +63,7 @@ Exit codes:
 Output JSON format:
 {
   "spec": "bash",
-  "arch": "x86_64",
+  "arch": "${DEFAULT_ARCH}",
   "timestamp": "2026-07-10T12:00:00Z",
   "status": "pass",
   "checks": [
@@ -271,13 +284,17 @@ if [[ -z "$SO_FILES" ]]; then
     # No shared libs = skip multiarch check
     add_check "multiarch" "skip" "no shared libraries, multiarch check skipped"
 else
-    # Determine expected lib path based on arch
-    if [[ "$ARCH" == "x86_64" ]]; then
-        MULTIARCH_LIBDIRS="/usr/lib64 /usr/lib/x86_64-linux-gnu"
-    elif [[ "$ARCH" == "i686" ]]; then
-        MULTIARCH_LIBDIRS="/usr/lib /usr/lib/i386-linux-gnu"
-    else
-        MULTIARCH_LIBDIRS="/usr/lib"
+    # Determine expected lib path based on arch. The library directory and
+    # the triplet of the architecture come from the table, so a fork
+    # architecture is checked against its own directories.
+    MULTIARCH_LIBDIRS="/usr/lib"
+    if arch_is_known "$ARCH" 2>/dev/null; then
+        ARCH_LIB_DIR="$(arch_lib_dir "$ARCH")"
+        ARCH_TRIPLET="$(arch_triplet "$ARCH")"
+        MULTIARCH_LIBDIRS="/usr/lib/${ARCH_TRIPLET}"
+        if [[ -n "$ARCH_LIB_DIR" ]]; then
+            MULTIARCH_LIBDIRS="/usr/${ARCH_LIB_DIR} ${MULTIARCH_LIBDIRS}"
+        fi
     fi
 
     MULTIARCH_MISSING=false
