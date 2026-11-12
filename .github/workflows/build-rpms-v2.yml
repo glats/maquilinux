@@ -1,8 +1,9 @@
-# build-rpms-v2.yml - Refactored CI pipeline using build-chain.sh for orchestration
+# build-rpms-v2.yml - The RPM build pipeline, using build-chain.sh for orchestration
 #
-# This workflow replaces the inline build loop of build-rpms.yml with delegation
-# to scripts/build-chain.sh --json for structured per-spec status tracking,
-# acceptance test verification, and artifact upload.
+# The v1 workflow build-rpms.yml was retired in T15; this workflow is now the
+# only RPM build workflow. It delegates to scripts/build-chain.sh --json for
+# structured per-spec status tracking, acceptance test verification, and
+# artifact upload.
 #
 # PUSH-VS-READ BOUNDARY:
 #   Push (internal): SSH + rsync to the publisher (builder runner only)
@@ -40,9 +41,11 @@ on:
     branches: [main]
     paths:
       - 'SPECS/*.spec'
+      - 'SOURCES/*'
   pull_request:
     paths:
       - 'SPECS/*.spec'
+      - 'SOURCES/*'
 
 jobs:
   build:
