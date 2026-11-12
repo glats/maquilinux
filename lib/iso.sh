@@ -36,6 +36,13 @@ mql_release_rootfs() {
         return 1
     }
 
+    # Enable boot services declared in images/services/<init>.list.
+    source "$MQL_PROJECT_ROOT/lib/image-services.sh"
+    if ! image_services_apply "$disk/merged"; then
+        log_error "Failed to apply image boot services"
+        return 1
+    fi
+
     log_ok "Rootfs generation complete"
 }
 
