@@ -14,6 +14,10 @@ readonly MQL_AUDIT_SOURCED=1
 # Load common library
 source "$MQL_PROJECT_ROOT/lib/common.sh"
 
+# Load the architecture table: the paths and the file names of the audit
+# follow it
+source "$MQL_PROJECT_ROOT/lib/arch.sh"
+
 # ============================================================================
 # Audit Data Structures
 # ============================================================================
@@ -66,13 +70,40 @@ parse_spec_version() {
     echo "${name}|${version}|${release}"
 }
 
+# audit_rpm_arches
+# The architecture names an RPM file name may end with: every architecture
+# of the table and the architecture independent "noarch".
+audit_rpm_arches() {
+    local a
+    while IFS= read -r a; do
+        [[ -n "$a" ]] || continue
+        printf '%s\n' "$a"
+    done < <(arch_list)
+    printf 'noarch\n'
+}
+
+# audit_primary_repo_dir
+# The repository directory of the first architecture of the table: the
+# directory the production repository and the freshness check use.
+audit_primary_repo_dir() {
+    local arches arch
+    arches="$(arch_list)"
+    [[ -n "$arches" ]] || return 1
+    arch="${arches%%$'\n'*}"
+    arch_repo_dir "$arch"
+}
+
 # rpm_name_to_spec_name <rpm_name>
 # Converts an RPM filename to its likely spec name (remove arch, release, version)
 rpm_name_to_spec_name() {
     local rpm="$1"
-    local name
-    # rpm格式: name-version-release.arch.rpm
-    name=$(basename "$rpm" | sed 's/\.rpm$//' | sed 's/-[0-9].*//' | sed 's/\.x86_64$//' | sed 's/\.i686$//' | sed 's/\.noarch$//')
+    local name arch
+    # rpm file name: name-version-release.arch.rpm
+    name=$(basename "$rpm" | sed 's/\.rpm$//' | sed 's/-[0-9].*//')
+    while IFS= read -r arch; do
+        [[ -n "$arch" ]] || continue
+        name="${name%".$arch"}"
+    done < <(audit_rpm_arches)
     echo "$name"
 }
 
@@ -88,18 +119,20 @@ find_rpm_in_dir() {
     fi
 
     # Fast lookup using glob (avoid expensive find)
-    local match
+    local match pattern arch
 
-    # Try exact name with various extensions (version can have dots like 5.3)
-    for pattern in \
-        "${spec_name}-[0-9.]*.x86_64.rpm" \
-        "${spec_name}-[0-9.]*.i686.rpm" \
-        "${spec_name}-[0-9.]*.noarch.rpm" \
-        "${spec_name}-[0-9.]*.rpm"
-    do
-        match=$(ls -1 "$rpm_dir"/$pattern 2>/dev/null | head -1)
+    # The architectures of the table come first, the architecture
+    # independent package last, a package without an architecture in its
+    # name at the end.
+    for arch in $(audit_rpm_arches); do
+        pattern="${spec_name}-[0-9.]*.${arch}.rpm"
+        match=$(ls -1 "$rpm_dir"/$pattern 2>/dev/null | head -1 || true)
         [[ -n "$match" ]] && break
     done
+    if [[ -z "$match" ]]; then
+        pattern="${spec_name}-[0-9.]*.rpm"
+        match=$(ls -1 "$rpm_dir"/$pattern 2>/dev/null | head -1 || true)
+    fi
 
     echo "$match"
 }
@@ -114,9 +147,11 @@ get_rpm_version() {
     # Remove spec name prefix
     local ver_rel="${basename_rpm#${spec_name}-}"
     # Remove arch suffix
-    ver_rel="${ver_rel%.x86_64.rpm}"
-    ver_rel="${ver_rel%.i686.rpm}"
-    ver_rel="${ver_rel%.noarch.rpm}"
+    local arch
+    while IFS= read -r arch; do
+        [[ -n "$arch" ]] || continue
+        ver_rel="${ver_rel%".${arch}.rpm"}"
+    done < <(audit_rpm_arches)
     ver_rel="${ver_rel%.rpm}"
     echo "$ver_rel"
 }
@@ -204,8 +239,11 @@ audit_specs() {
     local local_rpms_dir="$MQL_PROJECT_ROOT/RPMS"
     local prod_rpms_dir
     # Production repo: /srv/glats/nginx/repo/linux/maquilinux/26.4/x86_64/stable/
+    # The architecture of the path comes from the table.
     local releasever="${MQL_RELEASEVER:-26.4}"
-    prod_rpms_dir="${MQL_REPO_PROD:-/srv/glats/nginx/repo/linux/maquilinux/${releasever}/x86_64/stable}"
+    local primary_repo
+    primary_repo="$(audit_primary_repo_dir)"
+    prod_rpms_dir="${MQL_REPO_PROD:-/srv/glats/nginx/repo/linux/maquilinux/${releasever}/${primary_repo}/stable}"
 
     # Detect arch subdirs in local RPMS (including noarch)
     local archs=()
@@ -379,7 +417,9 @@ audit_rpm_sequoia_chain() {
 audit_repo_freshness() {
     log_step "Checking repo metadata freshness ..."
 
-    local local_rpms_dir="$MQL_PROJECT_ROOT/RPMS/x86_64"
+    local primary_repo
+    primary_repo="$(audit_primary_repo_dir)"
+    local local_rpms_dir="$MQL_PROJECT_ROOT/RPMS/$primary_repo"
     local repodata_ts newest_rpm_ts
 
     repodata_ts=$(get_repodata_timestamp "$local_rpms_dir")
