@@ -7,8 +7,11 @@ ownership model, and a place to encode distribution-specific policy. The result
 is a 64-bit x86_64 system with i686 multilib support, managed entirely by
 RPM + DNF5, and initialized by OpenRC.
 
-The project is self-hosting as of 2026-04-02: Maqui Linux can rebuild itself
-and produce a bootable live ISO without relying on any external distribution.
+Rebuilding Maqui Linux from its own repository, and producing a bootable live
+ISO without relying on any external distribution, is a goal and not a proven
+capability yet: a clean, repeatable base build is still open work in the
+roadmap (EP01, see `odd/roadmap.md`).
+
 The `mql` CLI is the single entry point for all development tasks — building
 packages, managing the overlay chroot, generating ISOs, and publishing to the
 production RPM repository at `repo.glats.org`.
