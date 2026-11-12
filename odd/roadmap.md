@@ -22,6 +22,7 @@ R3 needs a trusted base, not all R2 hardware work. Security, packagers, docs and
 | Product scope, capability coverage, delivery routes and current checkpoint | This roadmap; epics are coverage, not separate work queues |
 | R1 decisions, dependencies, acceptance, tasks and evidence | [cli-mvp](tasks/cli-mvp.md); start at D1, then refine the next dependent task |
 | Original intent and current documented identity | [Distro.md](../Distro.md) and [DISTRO-IDENTITY.md](../docs/DISTRO-IDENTITY.md); historical/context inputs, not additional task ledgers |
+| Execution state of ODD work: open/in-progress/closed, assignee, branch, dispatch | Beads; the mapping to ODD task IDs and the conflict rules are in the [ledger bridge](../docs/ledger-bridge.md) |
 
 Qualify the first slice. Refine only upcoming tasks: decisions, outcomes, surfaces, resources and checks; no launch-ready parallel writers yet. Future children remain named, unexpanded until selected.
 
@@ -160,6 +161,7 @@ After each increment, evaluate what worked, update the same evidence and refine 
 - Save the full parent to the same mirror topic after checkpoint changes, and save a child only when it changed. Read back both relevant mirrors before claiming a synchronized handoff. If synchronization fails, report it and mark it pending; never claim recovery is complete. On resume, reconcile changes since the checkpoint and rerun only invalidated or missing proof, not the whole exploration by default.
 - The user authorized autonomous routine progress after CP02; see child L10 for the exact instruction. Reversible implementation and isolated checks within the agreed feature may proceed without repeated approval. Stop for consequential product/stack decisions, destructive operations, credentials, production or publication. Do not infer staging, commit, push, shared-rootfs mutation, deployment or service-restart permission. Preserve historical documents and repository policy.
 - When implementation is later authorized, preserve repository policy, deterministic test-first checks where applicable, bounded delegation and independent verification for security/data/delivery risk. A passing isolated VM test does not authorize physical installation or release. No new workflow tooling is required to use this map.
+- Execution state lives in beads, not in this document or in its mirrors. A bead that implements ODD work carries its qualified ODD task ID (`ODD: <feature>/<ID>`); beads own dispatch, assignee, branch and the open/in-progress/closed state, while this document and the children keep specs, acceptance criteria and evidence. The [ledger bridge](../docs/ledger-bridge.md) states the mapping and the conflict rules. Do not mirror bead status into ODD tables or Engram mirrors.
 
 ### Asynchronous execution for future sessions
 
