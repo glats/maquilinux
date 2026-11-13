@@ -143,4 +143,5 @@ See `SPECS/SPEC_TEMPLATE.md` for the full Gen3 spec template.
 | `agent_docs/mql-cli-reference.md` | Full `mql` CLI reference |
 | `CONTRIBUTING.md` | Contribution workflow |
 | `SPECS/SPEC_TEMPLATE.md` | Distro health requirements (REQ-01..16) |
+| `docs/PORTING.md` | Fork scope: architecture and init extension points, and what is out of scope |
 
