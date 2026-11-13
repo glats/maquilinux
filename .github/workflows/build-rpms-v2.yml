@@ -5,6 +5,21 @@
 # structured per-spec status tracking, acceptance test verification, and
 # artifact upload.
 #
+# THIN CALLER:
+#   This workflow is a thin caller. It checks out the repository and calls
+#   `./mql ci build-rpms`, which owns the whole job: the workspace cleanup,
+#   the chroot, the build, the acceptance tests, the publish and the comment
+#   of the pull request. The same command runs by hand, from a systemd unit,
+#   over ssh or in any CI (see docs/runner-model.md, option (a)).
+#
+#   The inputs of the job travel in the env map of the job, the outputs come
+#   back as key=value lines in the file of --output. The workflow itself reads
+#   no GITHUB_* variable of the builder: lib/ci.sh does not know the CI.
+#
+#   The checkout runs with clean: false, because the workspace holds the
+#   root-owned artifacts of the previous chroot build. The cleanup that used
+#   to run before the checkout now runs inside `mql ci build-rpms`.
+#
 # PUSH-VS-READ BOUNDARY:
 #   Push (internal): SSH + rsync to the publisher (builder runner only)
 #   Push (internal): bind-mount host workspace into chroot
@@ -56,211 +71,40 @@ jobs:
     outputs:
       chain_exit_code:
         description: 'build-chain.sh exit code (0 = all specs passed)'
-        value: ${{ steps.build.outputs.chain_exit_code }}
+        value: ${{ steps.ci.outputs.chain_exit_code }}
       tag:
         description: 'Build tag from step output'
-        value: ${{ steps.list.outputs.tag }}
+        value: ${{ steps.ci.outputs.tag }}
 
     env:
       # NixOS: ensure wrappers bin is first for sudo with setuid
       PATH: "/run/wrappers/bin:/run/current-system/sw/bin:/usr/bin:/bin"
+      # The inputs of the job. They are plain values: lib/ci.sh never reads a
+      # GITHUB_* variable itself.
+      MQL_CI_EVENT: ${{ github.event_name }}
+      MQL_CI_SPECS: ${{ inputs.specs }}
+      MQL_CI_TAG: ${{ inputs.tag }}
+      MQL_CI_MODE: ${{ inputs.mode }}
+      MQL_CI_PUBLISHER_HOST: ${{ vars.MQL_PUBLISHER_HOST }}
+      MQL_CI_ARTIFACT_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
 
     steps:
-      - name: Verify runner environment
-        run: |
-          # Verify sudo works (required for chroot)
-          if ! sudo -n true 2>/dev/null; then
-            echo "ERROR: Sudo requires password - configure passwordless sudo for runner user"
-            exit 1
-          fi
-          echo "SUCCESS: Sudo ready"
-
-          # Verify chroot command available
-          if ! command -v chroot &> /dev/null; then
-            echo "ERROR: chroot not found - install util-linux"
-            exit 1
-          fi
-          echo "SUCCESS: chroot: $(which chroot)"
-
-      - name: Cleanup previous artifacts
-        run: |
-          # Remove ALL files owned by root from previous chroot builds
-          sudo rm -rf "$GITHUB_WORKSPACE/BUILD" || true
-          sudo rm -rf "$GITHUB_WORKSPACE/BUILDROOT" || true
-          sudo rm -rf "$GITHUB_WORKSPACE/RPMS" || true
-          sudo rm -rf "$GITHUB_WORKSPACE/SRPMS" || true
-          sudo rm -rf "$GITHUB_WORKSPACE/SOURCES"/*.tar.* || true
-          rm -rf "$GITHUB_WORKSPACE/.git/config.lock" || true
-          echo "SUCCESS: Cleanup complete"
-
       - name: Checkout
         uses: actions/checkout@v4
         with:
           fetch-depth: 2
+          clean: false
 
-      - name: Load configuration
-        run: |
-          source "$GITHUB_WORKSPACE/mql.conf" 2>/dev/null || true
-          source "$GITHUB_WORKSPACE/mql.local" 2>/dev/null || true
-          PUBLISHER_HOST="${MQL_REPO_SYNC_HOST:-${MQL_PUBLISHER_HOST:-}}"
-          if [ -z "$PUBLISHER_HOST" ]; then
-            PUBLISHER_HOST="${{ vars.MQL_PUBLISHER_HOST }}"
-          fi
-          echo "MQL_ROOTFS=${MQL_ROOTFS:-/mnt/maquilinux}" >> $GITHUB_ENV
-          echo "PUBLISHER_HOST=${PUBLISHER_HOST}" >> $GITHUB_ENV
-          echo "MQL_REPO_SYNC_PATH=${MQL_REPO_SYNC_PATH:-/srv/glats/nginx/repo/linux/maquilinux}" >> $GITHUB_ENV
-
-      - name: Verify overlay and setup chroot
-        run: |
-          # Verify overlay mounted
-          if ! mountpoint -q "$MQL_ROOTFS/merged" 2>/dev/null; then
-            echo "Overlay not mounted at $MQL_ROOTFS/merged"
-            echo "Mount with: sudo mount -t overlay overlay -o lowerdir=$MQL_ROOTFS/base,upperdir=$MQL_ROOTFS/layers/upper,workdir=$MQL_ROOTFS/layers/work $MQL_ROOTFS/merged"
-            exit 1
-          fi
-          echo "Overlay mounted"
-
-          # Verify rpmbuild in chroot (rootfs must have it)
-          if [[ ! -x "$MQL_ROOTFS/merged/usr/bin/rpmbuild" ]]; then
-            echo "rpmbuild not found in chroot - rootfs must have rpm package installed"
-            exit 1
-          fi
-          echo "rpmbuild available in chroot"
-
-          # Bind mount workspace into chroot
-          sudo mkdir -p "$MQL_ROOTFS/merged/workspace"
-          if ! mountpoint -q "$MQL_ROOTFS/merged/workspace" 2>/dev/null; then
-            sudo mount --bind "$GITHUB_WORKSPACE" "$MQL_ROOTFS/merged/workspace"
-            echo "Workspace bind-mounted"
-          fi
-
-          # Mount virtual filesystems for chroot
-          if ! mountpoint -q "$MQL_ROOTFS/merged/proc" 2>/dev/null; then
-            sudo mount -t proc proc "$MQL_ROOTFS/merged/proc" || true
-          fi
-          if ! mountpoint -q "$MQL_ROOTFS/merged/dev" 2>/dev/null; then
-            sudo mount --bind /dev "$MQL_ROOTFS/merged/dev" || true
-          fi
-
-          echo "Chroot environment ready"
-
-      - name: Determine build list
-        id: list
-        run: |
-          if [ -n "${{ github.event.inputs.specs }}" ]; then
-            SPECS="${{ github.event.inputs.specs }}"
-            TAG="${{ github.event.inputs.tag }}"
-          else
-            CHANGED=$(git diff --name-only HEAD~1 HEAD -- 'SPECS/*.spec' | sed 's|SPECS/||; s|\.spec$||' | tr '\n' ',' | sed 's/,$//')
-            if [ -n "$CHANGED" ]; then
-              SPECS="$CHANGED"
-            else
-              echo "No specs changed"
-              exit 0
-            fi
-            TAG="auto-$(date +%Y%m%d-%H%M%S)"
-          fi
-          echo "specs=$SPECS" >> $GITHUB_OUTPUT
-          echo "tag=$TAG" >> $GITHUB_OUTPUT
-          echo "Build order: $SPECS"
-
-      # PUSH: Pre-build backup writes to local hot storage (internal boundary)
-      - name: Backup before build
-        if: steps.list.outputs.specs != '' && github.event_name != 'pull_request'
-        run: |
-          ./scripts/run-in-chroot.sh /workspace/mql backup create "pre-build-${{ steps.list.outputs.tag }}" || true
-
-      - name: Check disk space
-        if: steps.list.outputs.specs != ''
-        run: |
-          FREE_GB=$(df -BG "$MQL_ROOTFS" | tail -1 | awk '{print $4}' | sed 's/G//')
-          [[ "$FREE_GB" -lt 10 ]] && { echo "Need 10GB free, have ${FREE_GB}GB"; exit 1; }
-          echo "Disk: ${FREE_GB}GB free"
-
-      - name: Validate spec syntax (PR mode)
-        if: steps.list.outputs.specs != '' && github.event_name == 'pull_request'
-        run: |
-          IFS=',' read -ra SPECS <<< "${{ steps.list.outputs.specs }}"
-          for spec in "${SPECS[@]}"; do
-            spec=$(echo "$spec" | xargs)
-            [ -z "$spec" ] && continue
-            echo "Validating $spec..."
-            rpmspec --parse "SPECS/${spec}.spec" > /dev/null 2>&1 && \
-              echo "OK: $spec" || \
-              { echo "FAIL: $spec has syntax errors"; exit 1; }
-          done
-          echo "All specs valid"
-
-      # ======================================================================
-      # Build phase: delegate to build-chain.sh with structured JSON output
-      # Build-chain.sh handles: source fetching, build, install, repo update
-      # ======================================================================
-      - name: Build specs via build-chain.sh
-        if: steps.list.outputs.specs != '' && github.event_name != 'pull_request'
-        id: build
-        run: |
-          mkdir -p logs
-
-          # Build with structured output for CI consumption
-          # --json-file writes structured results to .ci-build-state.json
-          # --state-file tracks individual spec states
-          # --continue-on-failure builds remaining specs even if one fails
-          ./scripts/build-chain.sh \
-            "${{ steps.list.outputs.specs }}" \
-            --json-file "$GITHUB_WORKSPACE/.ci-build-state.json" \
-            --state-file "$GITHUB_WORKSPACE/.ci-build-state" \
-            --continue-on-failure \
-            2>&1 | tee logs/build-chain-output.log
-
-          # Capture exit code from build-chain.sh
-          echo "chain_exit_code=${PIPESTATUS[0]}" >> $GITHUB_OUTPUT
-
-          # Save JSON state for later steps
-          if [ -f "$GITHUB_WORKSPACE/.ci-build-state.json" ]; then
-            echo "Build state JSON:"
-            cat "$GITHUB_WORKSPACE/.ci-build-state.json"
-          fi
-
-      # READ: acceptance tests run inside chroot, results stored locally
-      - name: Run acceptance tests
-        if: steps.list.outputs.specs != '' && github.event_name != 'pull_request'
-        run: |
-          mkdir -p acceptance-results
-
-          # Parse JSON state to find specs that built successfully
-          if [ -f "$GITHUB_WORKSPACE/.ci-build-state.json" ]; then
-            SUCCESSFUL_SPECS=$(jq -r '.specs[] | select(.status == "SUCCESS") | .name' "$GITHUB_WORKSPACE/.ci-build-state.json" 2>/dev/null || echo "")
-            if [ -z "$SUCCESSFUL_SPECS" ]; then
-              echo "WARNING: No successful builds to test"
-            else
-              echo "$SUCCESSFUL_SPECS" | while IFS= read -r spec; do
-                [ -z "$spec" ] && continue
-                echo ""
-                echo "Running acceptance tests for: $spec"
-                echo "---"
-                if ./scripts/acceptance-test.sh "$spec" --json > "acceptance-results/${spec}.json" 2>&1; then
-                  echo "PASS: $spec"
-                else
-                  echo "FAIL: $spec"
-                fi
-                cat "acceptance-results/${spec}.json"
-              done
-
-              # Summary
-              echo ""
-              echo "Acceptance test summary:"
-              ls -la acceptance-results/
-            fi
-          else
-            echo "No build state file found. Skipping acceptance tests."
-          fi
+      - name: Build RPM packages
+        id: ci
+        run: ./mql ci build-rpms --output "$GITHUB_OUTPUT"
 
       # PUSH: Build artifacts and logs uploaded to GitHub Actions (internal)
       - name: Upload build logs
-        if: always() && steps.list.outputs.specs != ''
+        if: always() && steps.ci.outputs.specs != ''
         uses: actions/upload-artifact@v4
         with:
-          name: build-logs-${{ steps.list.outputs.tag }}
+          name: build-logs-${{ steps.ci.outputs.tag }}
           path: |
             logs/
             acceptance-results/
@@ -268,97 +112,9 @@ jobs:
             .ci-build-state
           if-no-files-found: warn
 
-      # ======================================================================
-      # Publish phase (push and workflow_dispatch publish mode only)
-      # Steps below require internal network access (SSH to the publisher)
-      # ======================================================================
-
-      - name: Collect RPMs
-        if: steps.list.outputs.specs != '' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'publish'))
-        run: |
-          # Copy RPMs from chroot workspace to host
-          sudo mkdir -p RPMS/x86_64 RPMS/i686
-          sudo cp /workspace/RPMS/x86_64/*.rpm RPMS/x86_64/ 2>/dev/null || true
-          sudo cp /workspace/RPMS/i686/*.rpm RPMS/i686/ 2>/dev/null || true
-          ls -la RPMS/x86_64/ 2>/dev/null || echo "No x86_64 RPMs"
-
-      - name: Sign RPMs
-        if: steps.list.outputs.specs != '' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'publish'))
-        run: |
-          # Fix permissions: RPMs created inside chroot as root, need access for signing
-          sudo chown -R $(id -u):$(id -g) RPMS/ 2>/dev/null || true
-
-          # Sign RPMs with GPG (graceful fallback if rpmsign unavailable)
-          for rpm in RPMS/x86_64/*.rpm; do
-            [ -f "$rpm" ] && nix shell nixpkgs#rpm -c rpmsign \
-              --define '_gpg_name Maqui Linux <security@maqui-linux.org>' \
-              --addsign "$rpm" 2>&1 || echo "WARNING: Signing failed or skipped for $(basename "$rpm")"
-          done
-
-      - name: Update local repo
-        if: steps.list.outputs.specs != '' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'publish'))
-        run: |
-          # Use local staging directory
-          STAGING="$GITHUB_WORKSPACE/repo-staging/$MQL_RELEASEVER"
-          sudo mkdir -p "$STAGING/x86_64/stable/"
-          sudo mkdir -p "$STAGING/i686/stable/"
-
-          # Copy RPMs to staging
-          sudo cp RPMS/x86_64/*.rpm "$STAGING/x86_64/stable/" 2>/dev/null || true
-          sudo cp RPMS/i686/*.rpm "$STAGING/i686/stable/" 2>/dev/null || true
-
-          # Regenerate repo metadata
-          nix shell nixpkgs#createrepo_c -c createrepo_c "$STAGING/x86_64/stable/"
-          nix shell nixpkgs#createrepo_c -c createrepo_c "$STAGING/i686/stable/"
-
-      - name: Setup SSH for sync
-        if: steps.list.outputs.specs != '' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'publish'))
-        run: |
-          # Ensure SSH directory and known_hosts
-          mkdir -p ~/.ssh
-          chmod 700 ~/.ssh
-
-          if [ -z "$PUBLISHER_HOST" ]; then
-            echo "ERROR: PUBLISHER_HOST is empty — set MQL_PUBLISHER_HOST (or MQL_REPO_SYNC_HOST) in mql.local or as a GitHub Actions variable"
-            exit 1
-          fi
-
-          # Add the publisher to known_hosts if not present
-          if ! grep -q "$PUBLISHER_HOST" ~/.ssh/known_hosts 2>/dev/null; then
-            ssh-keyscan -H "$PUBLISHER_HOST" >> ~/.ssh/known_hosts 2>/dev/null || echo "Could not get the publisher host key"
-          fi
-
-          # Check SSH key exists
-          if [ -f ~/.ssh/id_ed25519 ] || [ -f ~/.ssh/id_rsa ]; then
-            echo "SSH key found for sync"
-            if ssh -o BatchMode=yes -o ConnectTimeout=5 "$PUBLISHER_HOST" 'echo SSH OK' 2>/dev/null; then
-              echo "SSH to the publisher works"
-            else
-              echo "SSH to the publisher not working yet. Run: ssh-copy-id -i ~/.ssh/id_ed25519 $PUBLISHER_HOST"
-            fi
-          else
-            echo "No SSH key found. Sync may fail. Run: ssh-keygen -t ed25519 && ssh-copy-id $PUBLISHER_HOST"
-          fi
-
-      # PUSH (internal): SSH + rsync to the publisher (builder runner only)
-      - name: Sync to repo.glats.org
-        if: steps.list.outputs.specs != '' && always() && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'publish'))
-        run: |
-          if [ -z "$PUBLISHER_HOST" ]; then
-            echo "ERROR: PUBLISHER_HOST is empty — set MQL_PUBLISHER_HOST (or MQL_REPO_SYNC_HOST) in mql.local or as a GitHub Actions variable"
-            exit 1
-          fi
-          STAGING="$GITHUB_WORKSPACE/repo-staging/$MQL_RELEASEVER"
-          REMOTE_BASE="$MQL_REPO_SYNC_PATH/$MQL_RELEASEVER"
-          # Note: --ignore-existing prevents overwriting already-signed RPMs
-          # Note: no --delete flag -- additive sync only, preserves existing packages
-          rsync -rlDvz --no-times --omit-dir-times --ignore-existing "$STAGING/x86_64/stable/" "$PUBLISHER_HOST:$REMOTE_BASE/x86_64/stable/"
-          rsync -rlDvz --no-times --omit-dir-times --ignore-existing "$STAGING/i686/stable/" "$PUBLISHER_HOST:$REMOTE_BASE/i686/stable/"
-          echo "Synced to repo.glats.org"
-
       # PUSH: Upload RPMs as artifact for downstream ISO workflow
       - name: Upload RPMs for ISO build
-        if: steps.list.outputs.specs != '' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'publish'))
+        if: steps.ci.outputs.specs != '' && steps.ci.outputs.publish == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: rpms
@@ -367,91 +123,20 @@ jobs:
             RPMS/i686/*.rpm
           if-no-files-found: warn
 
-      # ======================================================================
-      # Post-build backup and cleanup
-      # ======================================================================
-
-      # PUSH: Post-build backup writes to local hot storage (internal boundary)
-      - name: Success backup
-        if: success() && steps.list.outputs.specs != '' && github.event_name != 'pull_request'
-        run: |
-          ./scripts/run-in-chroot.sh /workspace/mql backup create "post-build-${{ steps.list.outputs.tag }}" || true
-          echo "Build complete!"
-
-      # PUSH: On failure, restore pre-build backup to leave chroot clean
-      # The restore reverts the overlay upper layer to its pre-build state
-      - name: Restore on failure
-        if: failure() && steps.list.outputs.specs != '' && github.event_name != 'pull_request'
-        run: |
-          echo "Build failed. Restoring pre-build backup..."
-          ./scripts/run-in-chroot.sh /workspace/mql backup restore "pre-build-${{ steps.list.outputs.tag }}" || \
-            echo "WARNING: Restore failed. You may need to reset the chroot manually."
-
-      # ======================================================================
-      # PR comment with per-spec status
-      # ======================================================================
-
+      # PR comment with per-spec status. The body is written by the job, the
+      # step only posts it.
       - name: Post PR comment with build results
-        if: always() && steps.list.outputs.specs != '' && github.event_name == 'pull_request'
+        if: always() && steps.ci.outputs.specs != '' && github.event_name == 'pull_request'
         uses: actions/github-script@v6
         with:
           script: |
             const fs = require('fs');
-            const stateFile = '${{ github.workspace }}/.ci-build-state.json';
-            const resultsFile = '${{ github.workspace }}/.ci-build-state';
-
-            let commentBody = '## Build RPMs v2 Results\n\n';
-
-            if (fs.existsSync(stateFile)) {
-              const state = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
-              const specs = state.specs || [];
-              const summary = state.summary || {};
-
-              commentBody += '| Spec | Status | Duration |\n';
-              commentBody += '|------|--------|----------|\n';
-
-              for (const spec of specs) {
-                const statusIcon = spec.status === 'SUCCESS' ? 'PASS' : (spec.status === 'FAILED' ? 'FAIL' : spec.status);
-                const duration = spec.duration_s ? spec.duration_s + 's' : '-';
-                commentBody += `| ${spec.name} | ${statusIcon} | ${duration} |\n`;
-              }
-
-              commentBody += '\n**Summary**: ';
-              commentBody += `${summary.success || 0} passed, `;
-              commentBody += `${summary.failed || 0} failed, `;
-              commentBody += `${summary.skipped || 0} skipped`;
-              commentBody += ` (${summary.total || 0} total)\n`;
-
-              // Add acceptance test results if available
-              const resultsDir = '${{ github.workspace }}/acceptance-results';
-              if (fs.existsSync(resultsDir)) {
-                const resultFiles = fs.readdirSync(resultsDir).filter(f => f.endsWith('.json'));
-                if (resultFiles.length > 0) {
-                  commentBody += '\n### Acceptance Tests\n\n';
-                  commentBody += '| Spec | Status |\n';
-                  commentBody += '|------|--------|\n';
-                  for (const file of resultFiles) {
-                    const content = JSON.parse(fs.readFileSync(`${resultsDir}/${file}`, 'utf8'));
-                    const specName = content.spec || file.replace('.json', '');
-                    const status = content.status === 'pass' ? 'PASS' : 'FAIL';
-                    commentBody += `| ${specName} | ${status} |\n`;
-                  }
-                }
-              }
-
-              // Add artifact download link
-              commentBody += '\n### Artifacts\n\n';
-              commentBody += 'Build logs and acceptance test results are available as [GitHub Actions artifacts](https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}).\n';
-            } else {
-              commentBody += 'No build state file found. The build may have been skipped.\n';
-            }
-
-            // Post the comment
-            github.rest.issues.createComment({
+            const body = fs.readFileSync('.ci-pr-comment.md', 'utf8');
+            await github.rest.issues.createComment({
               owner: context.repo.owner,
               repo: context.repo.repo,
               issue_number: context.issue.number,
-              body: commentBody
+              body
             });
 
   # ======================================================================

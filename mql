@@ -166,6 +166,9 @@ COMMANDS:
     endpoints [--report] [file...]
                         Machine names / legacy domains in versioned files
 
+  ci <job>              Run one CI job (build-rpms, iso, merge-overlay,
+                        publish-iso, publish-rootfs). See 'mql ci --help'
+
   status                Show development environment status
   config                Show active configuration
   help                  Show this help message
@@ -363,6 +366,11 @@ main() {
         lint)
             source "$MQL_PROJECT_ROOT/lib/lint.sh"
             mql_lint "$@"
+            ;;
+
+        ci)
+            source "$MQL_PROJECT_ROOT/lib/ci.sh"
+            mql_ci "$@"
             ;;
 
         init)

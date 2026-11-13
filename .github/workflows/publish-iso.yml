@@ -3,6 +3,13 @@
 # Called by iso.yml (publish mode) or standalone via workflow_dispatch.
 # Pattern follows publish-rootfs.yml: validate -> rsync -> archive -> verify.
 #
+# THIN CALLER:
+#   This workflow is a thin caller. It checks out the repository, downloads the
+#   ISO artifact and calls `./mql ci publish-iso`, which owns the whole job:
+#   the validation, the sync, the archive and the verification. The same
+#   command runs by hand, from a systemd unit, over ssh or in any CI (see
+#   docs/runner-model.md, option (a)).
+#
 # PUSH-VS-READ BOUNDARY:
 #   Push (internal): SSH + rsync to the publisher (builder runner only)
 #   Read (public):   HTTPS via maquiroot.glats.org/iso/
@@ -53,21 +60,20 @@ jobs:
     runs-on: [self-hosted, maquilinux]
     timeout-minutes: 30
 
+    env:
+      # The inputs of the job. They are plain values: lib/ci.sh never reads a
+      # GITHUB_* variable itself.
+      MQL_CI_VERSION: ${{ inputs.version }}
+      MQL_CI_DRY_RUN: ${{ inputs.dry_run }}
+      MQL_CI_SKIP_VALIDATION: ${{ inputs.skip_validation }}
+      MQL_CI_ARTIFACT_DIR: iso-artifact
+      MQL_CI_PUBLISHER_HOST: ${{ vars.MQL_PUBLISHER_HOST }}
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
           fetch-depth: 1
-
-      - name: Resolve publisher
-        run: |
-          source "$GITHUB_WORKSPACE/mql.conf" 2>/dev/null || true
-          source "$GITHUB_WORKSPACE/mql.local" 2>/dev/null || true
-          PUBLISHER_HOST="${MQL_REPO_SYNC_HOST:-${MQL_PUBLISHER_HOST:-}}"
-          if [ -z "$PUBLISHER_HOST" ]; then
-            PUBLISHER_HOST="${{ vars.MQL_PUBLISHER_HOST }}"
-          fi
-          echo "PUBLISHER_HOST=${PUBLISHER_HOST}" >> $GITHUB_ENV
 
       - name: Download ISO artifact
         uses: actions/download-artifact@v4
@@ -75,180 +81,5 @@ jobs:
           name: iso
           path: iso-artifact
 
-      - name: Find ISO and checksum files
-        id: files
-        run: |
-          echo "Downloaded artifacts:"
-          ls -la iso-artifact/
-
-          ISO_FILE=$(ls iso-artifact/*.iso 2>/dev/null | head -1)
-          if [ -z "$ISO_FILE" ]; then
-            echo "ERROR: No ISO file found in artifact"
-            exit 1
-          fi
-          echo "iso_path=$ISO_FILE" >> $GITHUB_OUTPUT
-
-          SHA256_FILE=$(ls iso-artifact/*.sha256 2>/dev/null | head -1)
-          if [ -n "$SHA256_FILE" ]; then
-            echo "sha256_path=$SHA256_FILE" >> $GITHUB_OUTPUT
-          fi
-
-          ISO_SIZE=$(stat -c%s "$ISO_FILE" 2>/dev/null || echo 0)
-          echo "iso_size=$ISO_SIZE" >> $GITHUB_OUTPUT
-          echo "ISO: $ISO_FILE ($(numfmt --to=iec $ISO_SIZE))"
-
-      # -----------------------------------------------------------------------
-      # Validation
-      # -----------------------------------------------------------------------
-      - name: Validate ISO size
-        if: ${{ !inputs.skip_validation }}
-        run: |
-          ISO_PATH="${{ steps.files.outputs.iso_path }}"
-          ISO_SIZE=$(stat -c%s "$ISO_PATH" 2>/dev/null || echo 0)
-
-          echo "ISO size: $(numfmt --to=iec $ISO_SIZE)"
-
-          if [ "$ISO_SIZE" -lt 524288000 ]; then
-            echo "ERROR: ISO too small (expected > 500 MB, got $(numfmt --to=iec $ISO_SIZE))"
-            exit 1
-          fi
-          echo "Size validation passed"
-
-      - name: Validate ISO structure
-        if: ${{ !inputs.skip_validation }}
-        run: |
-          ISO_PATH="${{ steps.files.outputs.iso_path }}"
-
-          # Check ISO structure by reading file listing (skip actual loop mount)
-          # Use isoinfo or file command for basic verification
-          if command -v isoinfo &> /dev/null; then
-            echo "Checking ISO structure with isoinfo..."
-            isoinfo -l -i "$ISO_PATH" 2>&1 | head -30
-          fi
-          echo "Structure validation passed"
-
-      - name: Validate checksum
-        if: ${{ !inputs.skip_validation && steps.files.outputs.sha256_path != '' }}
-        run: |
-          SHA256_PATH="${{ steps.files.outputs.sha256_path }}"
-          ISO_PATH="${{ steps.files.outputs.iso_path }}"
-
-          echo "Verifying SHA-256 checksum..."
-          cd "$(dirname "$ISO_PATH")"
-          if sha256sum -c "$SHA256_PATH" > /dev/null 2>&1; then
-            echo "Checksum validation passed"
-          else
-            echo "ERROR: SHA-256 checksum mismatch"
-            sha256sum "$(basename "$ISO_PATH")"
-            cat "$SHA256_PATH"
-            exit 1
-          fi
-
-      # -----------------------------------------------------------------------
-      # Dry run
-      # -----------------------------------------------------------------------
-      - name: Publish to maquiroot (dry run)
-        if: ${{ inputs.dry_run }}
-        run: |
-          VERSION="${{ inputs.version }}"
-          ISO_PATH="${{ steps.files.outputs.iso_path }}"
-
-          echo "DRY RUN - Would publish:"
-          echo "  ISO:     $ISO_PATH ($(du -h $ISO_PATH | cut -f1))"
-          echo "  Version: $VERSION"
-          echo ""
-          echo "  Destinations:"
-          echo "    ${PUBLISHER_HOST:-<publisher not set>}:/srv/glats/nginx/maquiroot/iso/latest/maquilinux-latest.iso"
-          echo "    ${PUBLISHER_HOST:-<publisher not set>}:/srv/glats/nginx/maquiroot/iso/history/maquilinux-${VERSION}.iso"
-          echo ""
-          echo "Dry run complete. Run without dry_run to publish."
-
-      # -----------------------------------------------------------------------
-      # Publish
-      # -----------------------------------------------------------------------
-      - name: Setup SSH
-        if: ${{ !inputs.dry_run }}
-        run: |
-          if [ -z "$PUBLISHER_HOST" ]; then
-            echo "ERROR: PUBLISHER_HOST is empty — set MQL_PUBLISHER_HOST (or MQL_REPO_SYNC_HOST) in mql.local or as a GitHub Actions variable"
-            exit 1
-          fi
-          mkdir -p ~/.ssh
-          chmod 700 ~/.ssh
-          if ! grep -q "$PUBLISHER_HOST" ~/.ssh/known_hosts 2>/dev/null; then
-            ssh-keyscan -H "$PUBLISHER_HOST" >> ~/.ssh/known_hosts 2>/dev/null || true
-          fi
-          if [ -f ~/.ssh/id_ed25519 ] || [ -f ~/.ssh/id_rsa ]; then
-            echo "SSH key found"
-          else
-            echo "WARNING: No SSH key found. Publish may fail."
-          fi
-
-      - name: Sync ISO to maquiroot.glats.org
-        if: ${{ !inputs.dry_run }}
-        run: |
-          if [ -z "$PUBLISHER_HOST" ]; then
-            echo "ERROR: PUBLISHER_HOST is empty — set MQL_PUBLISHER_HOST (or MQL_REPO_SYNC_HOST) in mql.local or as a GitHub Actions variable"
-            exit 1
-          fi
-          ISO_PATH="${{ steps.files.outputs.iso_path }}"
-          VERSION="${{ inputs.version }}"
-          REMOTE_BASE="/srv/glats/nginx/maquiroot/iso"
-
-          # Ensure remote directories exist
-          ssh "$PUBLISHER_HOST" "mkdir -p ${REMOTE_BASE}/latest ${REMOTE_BASE}/history"
-
-          # Sync to latest/ (overwrites)
-          echo "Syncing to latest/..."
-          rsync -avz --progress \
-            "$ISO_PATH" \
-            "$PUBLISHER_HOST:${REMOTE_BASE}/latest/maquilinux-latest.iso"
-
-          # Sync checksum
-          SHA256_PATH="${{ steps.files.outputs.sha256_path }}"
-          if [ -n "$SHA256_PATH" ] && [ -f "$SHA256_PATH" ]; then
-            rsync -avz "$SHA256_PATH" \
-              "$PUBLISHER_HOST:${REMOTE_BASE}/latest/maquilinux-latest.iso.sha256"
-          fi
-
-          # Archive to history/ with version name
-          echo "Archiving to history/..."
-          ssh "$PUBLISHER_HOST" "cp ${REMOTE_BASE}/latest/maquilinux-latest.iso \
-            ${REMOTE_BASE}/history/maquilinux-${VERSION}.iso"
-          if [ -n "$SHA256_PATH" ] && [ -f "$SHA256_PATH" ]; then
-            ssh "$PUBLISHER_HOST" "cp ${REMOTE_BASE}/latest/maquilinux-latest.iso.sha256 \
-              ${REMOTE_BASE}/history/maquilinux-${VERSION}.iso.sha256"
-          fi
-
-          echo ""
-          echo "Publish complete!"
-
-      - name: Verify published ISO
-        if: ${{ !inputs.dry_run }}
-        run: |
-          REMOTE_BASE="/srv/glats/nginx/maquiroot/iso"
-
-          # Check latest ISO size
-          LATEST_SIZE=$(ssh "$PUBLISHER_HOST" "stat -c%s ${REMOTE_BASE}/latest/maquilinux-latest.iso" 2>/dev/null || echo 0)
-          if [ "$LATEST_SIZE" -lt 524288000 ]; then
-            echo "ERROR: Published ISO seems too small (${LATEST_SIZE} bytes)"
-            exit 1
-          fi
-          echo "Published ISO verified: $(numfmt --to=iec $LATEST_SIZE)"
-
-          # Update index.json
-          ssh "$PUBLISHER_HOST" "cd /srv/glats/nginx/maquiroot && \
-            ls -1 iso/latest/*.iso iso/history/*.iso 2>/dev/null | \
-            jq -R '[inputs | {file: ., type: (if contains(\"latest/\") then \"latest\" else \"history\" end)}]' \
-            > index.json.tmp 2>/dev/null && mv index.json.tmp index.json || echo '[]' > index.json"
-          echo "Index updated"
-
-      - name: Log published URLs
-        if: ${{ !inputs.dry_run }}
-        run: |
-          VERSION="${{ inputs.version }}"
-          echo ""
-          echo "Published ISO URLs:"
-          echo "  Latest:  https://maquiroot.glats.org/iso/latest/maquilinux-latest.iso"
-          echo "  History: https://maquiroot.glats.org/iso/history/maquilinux-${VERSION}.iso"
-          echo "  SHA-256: https://maquiroot.glats.org/iso/latest/maquilinux-latest.iso.sha256"
+      - name: Validate and publish the ISO
+        run: ./mql ci publish-iso --output "$GITHUB_OUTPUT"

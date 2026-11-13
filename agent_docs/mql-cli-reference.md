@@ -95,6 +95,30 @@ is set only in `mql.local` or a CI variable. `EP-HOST` and `EP-PRIVATE` never
 print the matched text because the repository is public. `--report` lists
 violations and exits 0.
 
+## CI Jobs
+
+```
+mql ci <job> [options]            Run one CI job (see `mql ci --help`)
+```
+
+The CI jobs are the commands of the self-hosted workflows. Every job of a
+workflow is a thin caller: the checkout, one `mql ci <job>` call and the
+allowed GitHub-side glue. The jobs are CI-neutral, so the same command runs by
+hand, from a systemd unit, over ssh or in any CI: the inputs arrive as flags
+or as `MQL_CI_*` variables, the outputs are written as `key=value` lines to
+the file of `--output`, and no variable of a CI vendor is read.
+
+| Job | What it does |
+|-----|--------------|
+| `build-rpms` | Build the RPM packages, run the acceptance tests, publish |
+| `iso` | Build the bootable live ISO and its checksums |
+| `merge-overlay` | Promote the overlay chroot into the base rootfs |
+| `publish-iso` | Validate and publish the ISO to the publisher |
+| `publish-rootfs` | Validate and promote a rootfs backup to the publisher |
+
+Common options: `--output <file>` writes the outputs of the step, `--plan`
+prints the plan of the job and does nothing.
+
 ## Backup
 
 ```

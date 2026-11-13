@@ -1,0 +1,17 @@
+# A job that runs a command of its own instead of calling the builder.
+name: Foreign run
+
+on:
+  workflow_dispatch:
+
+jobs:
+  publish:
+    name: Publish
+    runs-on: [self-hosted, maquilinux]
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Sync the packages
+        run: rsync -rlDvz RPMS/ publisher:/srv/repo/
