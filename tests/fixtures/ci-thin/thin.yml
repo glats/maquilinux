@@ -1,0 +1,29 @@
+# A thin workflow: the job checks out the repository, calls the builder once
+# and adds the allowed GitHub-side glue.
+name: Thin
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Build
+    runs-on: [self-hosted, maquilinux]
+    timeout-minutes: 10
+
+    env:
+      MQL_CI_MODE: ${{ inputs.mode }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build
+        id: ci
+        run: ./mql ci build-rpms --output "$GITHUB_OUTPUT"
+
+      - name: Upload the logs
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs
+          path: logs/

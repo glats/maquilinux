@@ -1,0 +1,20 @@
+# A job with two run steps: a thin job calls the builder exactly once.
+name: Two run steps
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Build
+    runs-on: [self-hosted, maquilinux]
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build
+        run: ./mql ci build-rpms
+
+      - name: Publish
+        run: ./mql ci publish-iso

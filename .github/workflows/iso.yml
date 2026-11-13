@@ -5,6 +5,13 @@
 #   workflow_dispatch - Manual build (build-only by default)
 #   workflow_call     - Called from build-rpms-v2.yml after clean build
 #
+# THIN CALLER:
+#   This workflow is a thin caller. It checks out the repository, downloads the
+#   RPMs of the calling run and calls `./mql ci iso`, which owns the whole job:
+#   the chroot, the rootfs, the ISO and the checksums. The same command runs
+#   by hand, from a systemd unit, over ssh or in any CI (see
+#   docs/runner-model.md, option (a)).
+#
 # Design: openspec/changes/auto-release-iso/design.md
 # Tasks:  openspec/changes/auto-release-iso/tasks.md
 
@@ -44,81 +51,18 @@ jobs:
     runs-on: [self-hosted, maquilinux]
     timeout-minutes: 120
 
+    outputs:
+      version: ${{ steps.ci.outputs.version }}
+
     env:
       MQL_ROOTFS: /mnt/maquilinux
-
-    outputs:
-      version: ${{ steps.version.outputs.version }}
+      # The inputs of the job. They are plain values: lib/ci.sh never reads a
+      # GITHUB_* variable itself.
+      MQL_CI_VERSION: ${{ inputs.version }}
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-
-      - name: Get version
-        id: version
-        run: |
-          VERSION="${{ inputs.version }}"
-          if [ -z "$VERSION" ]; then
-            VERSION="${GITHUB_REF#refs/tags/v}"
-            if [ -z "$VERSION" ] || [ "$VERSION" = "$GITHUB_REF" ]; then
-              VERSION="26.4-$(date +%Y%m%d)"
-            fi
-          fi
-          echo "version=$VERSION" >> $GITHUB_OUTPUT
-          echo "Building ISO version: $VERSION"
-
-      - name: Load configuration
-        run: |
-          source mql.conf 2>/dev/null || true
-          echo "MQL_ROOTFS=${MQL_ROOTFS:-/mnt/maquilinux}" >> $GITHUB_ENV
-
-      - name: Setup chroot
-        run: |
-          # Verify or mount overlay
-          if ! mountpoint -q "$MQL_ROOTFS/merged" 2>/dev/null; then
-            echo "Mounting overlay..."
-            sudo mount -t overlay overlay \
-              -o lowerdir="$MQL_ROOTFS/base",upperdir="$MQL_ROOTFS/layers/upper",workdir="$MQL_ROOTFS/layers/work" \
-              "$MQL_ROOTFS/merged"
-          fi
-          echo "Overlay mounted at $MQL_ROOTFS/merged"
-
-          # Bind workspace into chroot at /mnt/workspace
-          sudo mkdir -p "$MQL_ROOTFS/merged/mnt/workspace"
-          if ! mountpoint -q "$MQL_ROOTFS/merged/mnt/workspace" 2>/dev/null; then
-            sudo mount --bind "$GITHUB_WORKSPACE" "$MQL_ROOTFS/merged/mnt/workspace"
-            echo "Workspace bind-mounted at /mnt/workspace"
-          fi
-
-          # Bind RPMS repo into chroot at /mnt/repo
-          sudo mkdir -p "$MQL_ROOTFS/merged/mnt/repo"
-          if ! mountpoint -q "$MQL_ROOTFS/merged/mnt/repo" 2>/dev/null; then
-            sudo mount --bind "$GITHUB_WORKSPACE/RPMS" "$MQL_ROOTFS/merged/mnt/repo" 2>/dev/null || true
-            echo "RPMS repo bind-mounted at /mnt/repo"
-          fi
-
-          # Mount proc and dev if needed
-          if ! mountpoint -q "$MQL_ROOTFS/merged/proc" 2>/dev/null; then
-            sudo mount -t proc proc "$MQL_ROOTFS/merged/proc" || true
-          fi
-          if ! mountpoint -q "$MQL_ROOTFS/merged/dev" 2>/dev/null; then
-            sudo mount --bind /dev "$MQL_ROOTFS/merged/dev" || true
-          fi
-
-          echo "Chroot environment ready"
-
-      - name: Verify ISO dependencies
-        run: |
-          MISSING=""
-          command -v xorriso >/dev/null 2>&1 || MISSING="$MISSING xorriso"
-          command -v mksquashfs >/dev/null 2>&1 || MISSING="$MISSING mksquashfs"
-          command -v dracut >/dev/null 2>&1 || MISSING="$MISSING dracut"
-          if [ -n "$MISSING" ]; then
-            echo "ERROR: Missing ISO dependencies:$MISSING"
-            echo "Install: xorriso squashfs-tools dracut"
-            exit 1
-          fi
-          echo "All ISO dependencies present"
 
       - name: Download built RPMs (when triggered from CI pipeline)
         if: inputs.caller_run_id != ''
@@ -129,52 +73,17 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: RPMS
 
-      - name: Verify RPMs available
-        run: |
-          if [ -d "RPMS/x86_64" ] && [ -n "$(ls RPMS/x86_64/*.rpm 2>/dev/null)" ]; then
-            RPM_COUNT=$(ls RPMS/x86_64/*.rpm | wc -l)
-            echo "RPMs available: $RPM_COUNT packages in RPMS/x86_64/"
-          else
-            echo "WARNING: No RPMs found in RPMS/x86_64/"
-            echo "Continuing with existing chroot state..."
-          fi
-
-      - name: Release rootfs
-        run: |
-          echo "Installing all RPMs into chroot..."
-          ./mql release rootfs
-
       - name: Build ISO
-        run: |
-          ./mql release iso
-          VERSION="${{ steps.version.outputs.version }}"
-          TIMESTAMP=$(date +%Y%m%d)
-          if [ -f "maquilinux-${TIMESTAMP}.iso" ]; then
-            mv "maquilinux-${TIMESTAMP}.iso" "maquilinux-${VERSION}.iso"
-          fi
-          ISO_SIZE=$(stat -c%s "maquilinux-${VERSION}.iso" 2>/dev/null || echo 0)
-          if [ "$ISO_SIZE" -lt 100000000 ]; then
-            echo "ERROR: ISO too small (${ISO_SIZE} bytes). Build may have failed."
-            exit 1
-          fi
-          echo "ISO built: maquilinux-${VERSION}.iso ($(du -h maquilinux-${VERSION}.iso | cut -f1))"
-
-      - name: Generate checksums
-        run: |
-          VERSION="${{ steps.version.outputs.version }}"
-          cd "$GITHUB_WORKSPACE"
-          sha256sum "maquilinux-${VERSION}.iso" > "maquilinux-${VERSION}.iso.sha256"
-          sha512sum "maquilinux-${VERSION}.iso" > "maquilinux-${VERSION}.iso.sha512"
-          sha256sum "maquilinux-${VERSION}.iso"
-          sha512sum "maquilinux-${VERSION}.iso"
+        id: ci
+        run: ./mql ci iso --output "$GITHUB_OUTPUT"
 
       - name: Upload ISO artifact
         uses: actions/upload-artifact@v4
         with:
           name: iso
           path: |
-            maquilinux-${{ steps.version.outputs.version }}.iso
-            maquilinux-${{ steps.version.outputs.version }}.iso.sha*
+            maquilinux-${{ steps.ci.outputs.version }}.iso
+            maquilinux-${{ steps.ci.outputs.version }}.iso.sha*
           retention-days: 90
 
       - name: Create GitHub Release
@@ -182,8 +91,8 @@ jobs:
         uses: softprops/action-gh-release@v1
         with:
           files: |
-            maquilinux-${{ steps.version.outputs.version }}.iso
-            maquilinux-${{ steps.version.outputs.version }}.iso.sha*
+            maquilinux-${{ steps.ci.outputs.version }}.iso
+            maquilinux-${{ steps.ci.outputs.version }}.iso.sha*
           generate_release_notes: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

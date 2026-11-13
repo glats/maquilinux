@@ -20,7 +20,15 @@ setup() {
 
     # Marker of the RPM publish path: the repository sync flags of the RPM
     # tree push. The ISO and rootfs publishers use "rsync -avz" instead.
+    #
+    # The marker moved out of the workflow into the builder when the workflow
+    # became a thin caller: the publish of the RPM tree now lives in
+    # lib/ci.sh. The search therefore covers the workflows and the builder,
+    # so that there is still exactly one RPM publish path.
     RPM_PUBLISH_MARKER="rsync -rlDvz"
+
+    # The builder that holds the publish path.
+    BUILDER="lib/ci.sh"
 }
 
 # All workflow files, sorted by name.
@@ -83,7 +91,7 @@ header_of() {
     [ "${hits[0]}" = "$CURRENT" ]
 }
 
-@test "exactly one workflow publishes RPMs, and it is build-rpms-v2.yml" {
+@test "exactly one RPM publish path exists, and it belongs to the build-rpms job" {
     local f
     local hits=()
     while IFS= read -r f; do
@@ -91,9 +99,22 @@ header_of() {
             hits+=("$(basename "$f")")
         fi
     done < <(workflow_files)
-    echo "workflows with the RPM publish marker: ${#hits[@]} [${hits[*]}]"
+
+    if [ -f "$ROOT/$BUILDER" ] && grep -qF "$RPM_PUBLISH_MARKER" "$ROOT/$BUILDER"; then
+        hits+=("$BUILDER")
+    fi
+
+    echo "files with the RPM publish marker: ${#hits[@]} [${hits[*]}]"
     [ "${#hits[@]}" -eq 1 ]
-    [ "${hits[0]}" = "$CURRENT" ]
+    [ "${hits[0]}" = "$BUILDER" ]
+
+    # The publish path must be the one of the build-rpms job.
+    awk '
+        /^ci_publish_rpms\(\)/ { in_job = 1 }
+        in_job && /rsync -rlDvz/ { found = 1 }
+        in_job && /^}/ { in_job = 0 }
+        END { exit(found ? 0 : 1) }
+    ' "$ROOT/$BUILDER"
 }
 
 @test "build-rpms-v2.yml triggers on source-only changes too" {

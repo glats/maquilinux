@@ -1,0 +1,39 @@
+# A github-script step with a script that is too long: the builder writes the
+# body of the comment, the step only posts it.
+name: Long script
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Build
+    runs-on: [self-hosted, maquilinux]
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build
+        run: ./mql ci build-rpms
+
+      - name: Comment
+        uses: actions/github-script@v6
+        with:
+          script: |
+            const fs = require('fs');
+            const state = fs.readFileSync('.ci-build-state.json', 'utf8');
+            const parsed = JSON.parse(state);
+            let body = '## Build RPMs v2 Results\n\n';
+            body += '| Spec | Status | Duration |\n';
+            body += '|------|--------|----------|\n';
+            for (const spec of parsed.specs) {
+              body += `| ${spec.name} | ${spec.status} | ${spec.duration_s}s |\n`;
+            }
+            body += `\n**Summary**: ${parsed.summary.success} passed\n`;
+            await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+              body
+            });
