@@ -1205,9 +1205,9 @@ ci_log_published_iso_urls() {
 
     log_info ""
     log_info "Published ISO URLs:"
-    log_info "  Latest:  https://maquiroot.glats.org/iso/latest/maquilinux-latest.iso"
-    log_info "  History: https://maquiroot.glats.org/iso/history/maquilinux-${version}.iso"
-    log_info "  SHA-256: https://maquiroot.glats.org/iso/latest/maquilinux-latest.iso.sha256"
+    log_info "  Latest:  https://download.maquilinux.org/iso/latest/maquilinux-latest.iso"
+    log_info "  History: https://download.maquilinux.org/iso/history/maquilinux-${version}.iso"
+    log_info "  SHA-256: https://download.maquilinux.org/iso/latest/maquilinux-latest.iso.sha256"
 }
 
 # ============================================================================
@@ -1397,8 +1397,8 @@ ci_promote_backup() {
     log_ok "Promotion complete!"
     log_info ""
     log_info "URLs:"
-    log_info "  Latest: https://maquiroot.glats.org/latest/maquilinux-rootfs-latest.tar.xz"
-    log_info "  History: https://maquiroot.glats.org/history/${hist_name}"
+    log_info "  Latest: https://download.maquilinux.org/latest/maquilinux-rootfs-latest.tar.xz"
+    log_info "  History: https://download.maquilinux.org/history/${hist_name}"
 }
 
 # ci_verify_promoted_backup
@@ -1443,7 +1443,7 @@ ci_log_promoted_backup() {
     log_info "Backup '${tag:-<no tag>}' has been promoted to the publisher."
     log_info ""
     log_info "Developers can now download:"
-    log_info "  curl -O https://maquiroot.glats.org/latest/maquilinux-rootfs-latest.tar.xz"
+    log_info "  curl -O https://download.maquilinux.org/latest/maquilinux-rootfs-latest.tar.xz"
     log_info ""
     log_info "The next CI builds will use this as base."
 }

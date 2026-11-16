@@ -24,9 +24,9 @@ If you have a rootfs tarball:
 mql init --from-file /path/to/maquilinux-rootfs.tar.gz
 ```
 
-Or download one from maquiroot.glats.org:
+Or download one from download.maquilinux.org:
 ```bash
-curl -O https://maquiroot.glats.org/latest/maquilinux-rootfs-latest.tar.gz
+curl -O https://download.maquilinux.org/latest/maquilinux-rootfs-latest.tar.gz
 mql init --from-file maquilinux-rootfs-latest.tar.gz
 ```
 
@@ -140,7 +140,7 @@ Every push to `main` that changes `SPECS/*.spec` or `SOURCES/*` triggers:
 3. **Sign** — GPG sign RPMs with `rpmsign --addsign`
 4. **Install** — Install built RPMs in chroot
 5. **Repo Update** — Regenerate repodata with `createrepo_c`
-6. **Sync** — Push to `repo.glats.org` via `rsync`
+6. **Sync** — Push to `repo.maquilinux.org` via `rsync`
 7. **Backup** — Post-build snapshot
 
 ### Monitoring the Pipeline

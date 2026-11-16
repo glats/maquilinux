@@ -30,7 +30,7 @@ on:
         required: false
         default: ''
       publish:
-        description: 'Publish ISO to maquiroot.glats.org after build'
+        description: 'Publish ISO to download.maquilinux.org after build'
         type: boolean
         required: false
         default: false

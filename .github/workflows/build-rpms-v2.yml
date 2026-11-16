@@ -23,7 +23,7 @@
 # PUSH-VS-READ BOUNDARY:
 #   Push (internal): SSH + rsync to the publisher (builder runner only)
 #   Push (internal): bind-mount host workspace into chroot
-#   Read (public):   HTTPS via repo.glats.org
+#   Read (public):   HTTPS via repo.maquilinux.org
 #   Artifacts:       GitHub Actions artifact storage (internal to GitHub)
 #
 # Design: openspec/changes/remote-spec-build-pipeline/design.md

@@ -65,8 +65,8 @@ After CI validates a build, rootfs tarballs are promoted to:
 
 | URL | Description |
 |-----|-------------|
-| `https://maquiroot.glats.org/latest/maquilinux-rootfs-latest.tar.xz` | Latest rootfs |
-| `https://maquiroot.glats.org/history/<name>.tar.xz` | Historical versions |
+| `https://download.maquilinux.org/latest/maquilinux-rootfs-latest.tar.xz` | Latest rootfs |
+| `https://download.maquilinux.org/history/<name>.tar.xz` | Historical versions |
 
 ## Push vs Read Boundary
 

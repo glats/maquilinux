@@ -24,7 +24,7 @@ if [[ $# -lt 1 ]]; then
     echo "  bootstrap - Minimal bootstrap rootfs"
     echo ""
     echo "Environment:"
-    echo "  MAQUIROOT_HOST    - SSH host (default: maquiroot.glats.org)"
+    echo "  MAQUIROOT_HOST    - SSH host (default: download.maquilinux.org)"
     echo "  MAQUIROOT_USER    - SSH user (default: root)"
     echo "  MAQUIROOT_DIR     - Server directory (default: /var/www/maquiroot)"
     exit 1

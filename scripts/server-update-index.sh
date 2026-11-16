@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Server-side script: Update index.json for maquiroot.glats.org
+# Server-side script: Update index.json for download.maquilinux.org
 # This runs on the web server, not the developer machine
 
 set -euo pipefail
