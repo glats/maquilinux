@@ -82,7 +82,6 @@ key so existing installations keep verifying during the transition:
 - `F2008A80753F302A`: identity `security@maqui-linux.org`;
   signs 138 published RPMs.
 
-`F073E9165315F765` (`packages@glats.org`) is not the official release key.
 The decision to revoke the old keys is separate and remains OPEN.
 
 ## Re-signing order
