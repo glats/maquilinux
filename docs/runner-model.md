@@ -175,14 +175,15 @@ The signer and the publisher never run on the build runner.
 
 ## Decisions for the human
 
-Each item lists its options and a recommendation, and each is **undecided**
-until the human chooses.
+Each item lists its options and a recommendation; decisions are recorded below
+when the human chooses. No runner is registered on `rog`.
 
 1. **Runner option.** Options: (a) GitHub self-hosted runner as a thin caller,
    (b) the builder run directly by hand/`systemd`/`ssh`, (c) a later Forgejo or
    Woodpecker runner. Recommendation: (b) for the build itself, with (a) kept
    only for the things that genuinely need GitHub, because (b) has the lowest
-   risk and the cleanest stop/start. **Undecided.**
+   risk and the cleanest stop/start. **Decided by the user on 2026-11-14:**
+   (b) build directly on the build host, with GitHub only where needed.
 2. **Privilege option.** Options: a narrow sudoers helper, rootless user
    namespaces, or a VM per build. Recommendation: the narrow sudoers helper for
    now, because rootless namespaces corrupt ownership in RPM payloads and a VM
@@ -191,7 +192,8 @@ until the human chooses.
 3. **Whether pull requests from forks may run on the self-hosted runner at
    all.** Options: never (forks are lint-only, matching today's `lint.yml`), or
    yes with a review gate. Recommendation: never — a self-hosted runner is a
-   public RCE surface, and fork code must not reach it. **Undecided.**
+   public RCE surface, and fork code must not reach it.
+   **Decided by the user on 2026-11-14:** never; forks are lint-only.
 4. **Where the signer runs.** Options: on `rog`, on a dedicated always-off
    host, or on the maintainer's own machine. Recommendation: a dedicated host
    (or `rog` if it is not the build runner), kept off the build runner.

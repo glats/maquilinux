@@ -65,6 +65,8 @@ on:
 jobs:
   build:
     name: Build RPM packages (v2)
+    # Forks are lint-only per docs/runner-model.md.
+    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
     runs-on: [self-hosted, maquilinux]
     timeout-minutes: 360
 
