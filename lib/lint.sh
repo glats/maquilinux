@@ -226,6 +226,111 @@ spec_violations() {
     ' "$spec"
 }
 
+# ============================================================================
+# lint spec: architecture portability (a warning, never a violation)
+#   SPEC-ARCH  a literal architecture name, triplet or library directory
+#              where the macros of the architecture apply (%{_arch},
+#              %{_target_cpu}, %{_libdir}). A spec that names them is
+#              portable only by accident: a fork that adds an architecture
+#              has to edit it.
+#
+# The rule is a warning: `lint spec` is blocking in CI, so the rule never
+# changes its exit status and never counts as a violation.
+# ============================================================================
+
+# spec_arch_patterns
+# The names the rule looks for, taken from the architecture table: the
+# triplets first (the most specific name), then the architecture names and
+# the library directories of every row (except plain lib). Every pattern
+# carries the macro that replaces it; duplicates keep their first hint.
+spec_arch_patterns() {
+    local a triplet dir
+    {
+        while IFS= read -r a; do
+            [[ -n "$a" ]] || continue
+            triplet="$(arch_triplet "$a" 2>/dev/null || true)"
+            [[ -n "$triplet" ]] || continue
+            printf '%s|take the triplet from the macros of the architecture (%%{_arch}, %%{_target_cpu})\n' \
+                "$triplet"
+        done < <(arch_list)
+        while IFS= read -r a; do
+            [[ -n "$a" ]] || continue
+            printf '%s|use %%{_arch} or %%{_target_cpu}\n' "$a"
+        done < <(arch_list)
+        # Reverse order puts a directory before any prefix of it, so a fork
+        # directory is named in full instead of matching a shorter directory.
+        while IFS= read -r a; do
+            [[ -n "$a" ]] || continue
+            dir="$(arch_lib_dir "$a" 2>/dev/null || true)"
+            [[ -n "$dir" && "$dir" != lib ]] || continue
+            printf '%s\n' "$dir"
+        done < <(arch_list) | LC_ALL=C sort -ru | while IFS= read -r dir; do
+            printf '%s|use %%{_libdir}\n' "$dir"
+        done
+    } | awk -F '|' '!seen[$1]++'
+}
+
+# spec_arch_warnings <spec>
+# Prints "<line>: SPEC-ARCH: <detail>" for every literal architecture name
+# of the spec. The names a spec may spell out on purpose are left alone:
+# the comments, the changelog, the architecture restrictions and the
+# conditionals on the architecture.
+spec_arch_warnings() {
+    local spec="$1" patterns
+    patterns="$(spec_arch_patterns)"
+    [[ -n "$patterns" ]] || return 0
+    awk -v patterns="$patterns" '
+        BEGIN {
+            n = split(patterns, list, "\n")
+            for (i = 1; i <= n; i++) {
+                p = index(list[i], "|")
+                name[i] = substr(list[i], 1, p - 1)
+                hint[i] = substr(list[i], p + 1)
+            }
+            depth = 0
+            arch_depth = 0
+        }
+        # the changelog records the past, it does not build anything
+        /^[[:space:]]*%changelog/ { changelog = 1; next }
+        changelog { next }
+        {
+            line = $0
+            # a comment, the whole line or its tail
+            if (match(line, /(^|[[:space:]])#/)) {
+                line = substr(line, 1, RSTART + RLENGTH - 2)
+            }
+            trimmed = line
+            sub(/^[[:space:]]+/, "", trimmed)
+            if (trimmed == "") next
+
+            # the conditionals of the spec, and the one on the architecture
+            if (trimmed ~ /^%(if|ifdef|ifndef|ifarch|ifnarch)([[:space:]]|$)/) {
+                depth++
+                if (trimmed ~ /^%(ifarch|ifnarch)([[:space:]]|$)/ ||
+                    (trimmed ~ /^%if([[:space:]]|$)/ && trimmed ~ /%\{_(target_cpu|arch)\}/)) {
+                    arch_depth = depth
+                }
+            }
+            if (trimmed ~ /^%endif([[:space:]]|$)/) {
+                depth--
+                if (depth < arch_depth) arch_depth = 0
+            }
+            # a conditional on the architecture names it on purpose
+            if (arch_depth > 0 && depth >= arch_depth) next
+
+            # the restrictions of a spec name the architectures on purpose
+            if (trimmed ~ /^(ExclusiveArch|ExcludeArch|BuildArch)[[:space:]]*:/) next
+
+            for (i = 1; i <= n; i++) {
+                if (name[i] != "" && index(line, name[i]) > 0) {
+                    printf "%d: SPEC-ARCH: literal %s; %s\n", NR, name[i], hint[i]
+                    break
+                }
+            }
+        }
+    ' "$spec"
+}
+
 # lint_spec [--report] [spec...]
 # Defaults to SPECS/*.spec. Exit 1 on any violation unless --report.
 lint_spec() {
@@ -241,15 +346,25 @@ lint_spec() {
     local tag="m${MQL_RELEASEVER:-26.4}"
     tag="${tag//./}"
 
-    local count=0 spec line
+    local count=0 warned=0 spec line
     for spec in "${specs[@]}"; do
         while IFS= read -r line; do
             echo "$(basename "$spec"): $line"
             count=$((count + 1))
         done < <(spec_violations "$spec" "$tag")
+        # The warnings come after the violations of the spec: they never
+        # change the count of the violations and never the exit status.
+        while IFS= read -r line; do
+            echo "$(basename "$spec"):$line"
+            warned=$((warned + 1))
+        done < <(spec_arch_warnings "$spec")
     done
 
-    echo "lint spec: ${#specs[@]} spec(s), $count violation(s)"
+    if [[ $warned -gt 0 ]]; then
+        echo "lint spec: ${#specs[@]} spec(s), $count violation(s), $warned warning(s)"
+    else
+        echo "lint spec: ${#specs[@]} spec(s), $count violation(s)"
+    fi
     [[ $LINT_REPORT -eq 1 || $count -eq 0 ]]
 }
 

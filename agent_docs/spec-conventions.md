@@ -99,6 +99,26 @@ field, and `%changelog`. It runs on every pull request.
 Specs must use the `%maqui_service_enable`, `%maqui_service_disable` and
 `%maqui_service_restart` macros instead, so the init system stays swappable.
 
+`mql lint spec` warns (`SPEC-ARCH`) when a spec names an architecture or a
+library directory literally: a literal `x86_64`, a literal triplet such as
+`x86_64-linux-gnu`, or a literal `lib64` where the macros of the
+architecture apply (`%{_arch}`, `%{_target_cpu}`, `%{_libdir}`). A spec that
+spells them out builds on the architectures of today only, so a fork that
+adds an architecture has to edit it. The names come from the architecture
+table of `lib/arch.sh`: a fork row is flagged by its own name, triplet and
+library directory. Empty library directories and plain `lib` are skipped;
+duplicate patterns are checked only once.
+
+The rule is a warning, not a violation: it never changes the exit status of
+`lint spec`, which stays blocking for the violations above. A spec may name
+the architectures on purpose in these places, and the rule leaves them alone:
+
+- `ExclusiveArch`, `ExcludeArch` and `BuildArch` lines
+- a conditional on the architecture (`%ifarch`, `%ifnarch`, `%elifarch`, or
+  a `%if` on `%{_target_cpu}` or `%{_arch}`) and the lines of its block
+- comments
+- the `%changelog` section
+
 ## Related Docs
 
 - [Build Workflow](build-workflow.md) -- the build pipeline
