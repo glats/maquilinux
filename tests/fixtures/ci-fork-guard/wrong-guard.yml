@@ -1,0 +1,8 @@
+on:
+  pull_request:
+jobs:
+  build:
+    runs-on: [self-hosted, maquilinux]
+    if: github.event_name == 'pull_request'
+    steps:
+      - run: ./mql ci build-rpms
