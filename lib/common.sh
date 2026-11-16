@@ -191,7 +191,7 @@ get_repo_sync_target() {
 }
 
 get_repo_url() {
-    echo "${MQL_REPO_URL:-https://repo.glats.org/linux/maquilinux}"
+    echo "${MQL_REPO_URL:-https://repo.maquilinux.org/linux/maquilinux}"
 }
 
 # ============================================================================

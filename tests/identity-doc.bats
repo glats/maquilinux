@@ -54,20 +54,11 @@ section() {
         echo "document states kernel $doc_ver, SPECS/linux.spec declares $spec_ver"; return 1; }
 }
 
-@test "the legacy repository host is never presented without a transition marker" {
-    legacy="$(shipped_repo_host)"
-    [ -n "$legacy" ] || { echo "no baseurl in SOURCES/maquilinux.repo"; return 1; }
-    n=0
-    while IFS= read -r line; do
-        n=$((n + 1))
-        case "$line" in
-            *"$legacy"*) ;;
-            *) continue ;;
-        esac
-        printf '%s\n' "$line" | grep -qiE 'legacy|transition' || {
-            echo "line $n names the legacy host without a legacy/transition marker: $line"
-            return 1; }
-    done < "$DOC"
+@test "the shipped repository host is a canonical public project name" {
+    host="$(shipped_repo_host)"
+    [ -n "$host" ] || { echo "no baseurl in SOURCES/maquilinux.repo"; return 1; }
+    canonical_hosts | grep -qxF "$host" || {
+        echo "the shipped repository names a non-canonical host: $host"; return 1; }
 }
 
 @test "the update mechanism names only canonical public project names" {

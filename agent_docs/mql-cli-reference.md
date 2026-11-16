@@ -27,7 +27,7 @@ mql install <spec>               Install built RPM into chroot via DNF5
 
 ```
 mql repo update                  Regenerate DNF repository metadata
-mql repo sync                    Sync RPMs to production repo (repo.glats.org)
+mql repo sync                    Sync RPMs to production repo (repo.maquilinux.org)
 ```
 
 ## Release

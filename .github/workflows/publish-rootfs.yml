@@ -9,7 +9,7 @@
 #
 # PUSH-VS-READ BOUNDARY:
 #   Push (internal): SSH + rsync to the publisher (builder runner only)
-#   Read (public):   HTTPS via maquiroot.glats.org/latest/
+#   Read (public):   HTTPS via download.maquilinux.org/latest/
 
 name: Promote Backup to Stable
 
