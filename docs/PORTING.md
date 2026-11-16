@@ -78,6 +78,8 @@ A fork adds a row in one of two ways:
   the same format. The extra rows are appended after the official ones, so
   the official order is preserved and the fork architecture is listed last.
 
+The non-blocking `SPEC-ARCH` warning follows each added row's name, triplet and library directory; see `agent_docs/spec-conventions.md`.
+
 ### The consumers of the table
 
 | Consumer | What it takes from the table |
