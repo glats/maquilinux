@@ -35,7 +35,7 @@ Beads owns execution; the specification/evidence links are
   this is not isolation against compromise of rog itself.
 - **Hosting (questions 2/3):** nginx on rog serves
   repo.maquilinux.org/<YY.MM>/<basearch>/{testing,stable} and
-  download.maquilinux.org. The legacy glats.org names keep serving during
+  download.maquilinux.org. The legacy repository and download names keep serving during
   transition. OCI images go to GHCR under the user's organization; that push
   does not make GitHub a prerequisite for building.
 - **Roles, not machines:** role assignment and endpoints come from runner-local
@@ -190,7 +190,7 @@ scripts already implement the endpoint migration or account boundaries.
    through nginx on rog at repo.maquilinux.org/<YY.MM>/<basearch>/stable;
    testing remains at the matching testing path. Stage and verify a complete
    tree before switching the served generation. Record ship evidence and
-   verify served checksums/signatures; keep legacy glats.org names serving
+   verify served checksums/signatures; keep the legacy repository and download names serving
    during transition. Remote publication is separate from promotion.
 6. **Publish images:** qualify the final ISO/rootfs bytes, produce SHA-256
    checksums and have the signer sign the checksum files. The publisher verifies

@@ -262,7 +262,7 @@ show_config() {
     echo "  MQL_ROOTFS       = ${MQL_ROOTFS:-/mnt/maquilinux}"
     echo "  MQL_RELEASEVER   = ${MQL_RELEASEVER:-26.4}"
     echo "  MQL_REPO_DEST    = ${MQL_REPO_DEST:-/srv/glats/nginx/repo/maquilinux/26.4}"
-    echo "  MQL_REPO_URL     = ${MQL_REPO_URL:-https://repo.glats.org/linux/maquilinux}"
+    echo "  MQL_REPO_URL     = ${MQL_REPO_URL:-https://repo.maquilinux.org/linux/maquilinux}"
     echo "  MQL_JOBS         = ${MQL_JOBS:-$(nproc)}"
     echo "  MQL_KERNEL_VER   = ${MQL_KERNEL_VERSION:-6.17.9}"
     echo ""

@@ -6,7 +6,7 @@
 
 Name:           maquilinux-release
 Version:        26.4
-Release:        3.m264%{?dist}
+Release:        4.m264%{?dist}
 Summary:        Maqui Linux release configuration
 BuildArch:      noarch
 License:        MIT
@@ -70,6 +70,9 @@ ln -sf /etc/curlrc /root/.curlrc 2>/dev/null || true
 /etc/profile.d/ssl-cert.sh
 
 %changelog
+* Mon Nov 16 2026 Maqui Linux <info@maquilinux.org> - 26.4-4.m264
+- Point the repository configuration at repo.maquilinux.org.
+
 * Thu Nov 12 2026 Maqui Linux <info@maquilinux.org> - 26.4-3.m264
 - Enable dhcpcd at boot through the %maqui_service_enable macro.
 

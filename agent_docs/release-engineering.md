@@ -11,7 +11,7 @@ The Maqui Linux release pipeline has three stages: build, ISO generation, and pu
 Triggered by `push` to `main` (on `SPECS/*.spec` changes), `workflow_dispatch`, or
 `pull_request`. The `build` job runs `build-chain.sh` with `--continue-on-failure`,
 producing structured per-spec status. Each spec is built, installed, and verified
-via acceptance tests. On success, RPMs are signed and synced to `repo.glats.org`.
+via acceptance tests. On success, RPMs are signed and synced to `repo.maquilinux.org`.
 
 ### Stage 2: ISO (`iso.yml`)
 
@@ -37,23 +37,23 @@ If `publish: true`, calls `publish-iso.yml` which:
 
 ### Stage 3: Rootfs (`publish-rootfs.yml`)
 
-Standalone workflow for promoting a backup rootfs to `maquiroot.glats.org/latest/`.
+Standalone workflow for promoting a backup rootfs to `download.maquilinux.org/latest/`.
 Validates backup integrity and critical files before syncing. See `agent_docs/backup-flow.md`.
 
 ## Publish URLs
 
 | URL | Purpose | Source workflow |
 |-----|---------|-----------------|
-| `https://repo.glats.org` | Production RPM repository (DNF5) | `build-rpms-v2.yml` |
-| `https://maquiroot.glats.org/latest/` | Latest rootfs tarball | `publish-rootfs.yml` |
-| `https://maquiroot.glats.org/history/` | Rootfs archive | `publish-rootfs.yml` |
-| `https://maquiroot.glats.org/iso/latest/` | Latest live ISO | `publish-iso.yml` |
-| `https://maquiroot.glats.org/iso/history/` | ISO version archive | `publish-iso.yml` |
+| `https://repo.maquilinux.org` | Production RPM repository (DNF5) | `build-rpms-v2.yml` |
+| `https://download.maquilinux.org/latest/` | Latest rootfs tarball | `publish-rootfs.yml` |
+| `https://download.maquilinux.org/history/` | Rootfs archive | `publish-rootfs.yml` |
+| `https://download.maquilinux.org/iso/latest/` | Latest live ISO | `publish-iso.yml` |
+| `https://download.maquilinux.org/iso/history/` | ISO version archive | `publish-iso.yml` |
 
 ## Push vs Read Boundary
 
 - **Push (internal)**: SSH + rsync to the publisher (from the builder runner only)
-- **Read (public)**: HTTPS via `repo.glats.org` (RPMs), `maquiroot.glats.org` (rootfs, ISO)
+- **Read (public)**: HTTPS via `repo.maquilinux.org` (RPMs), `download.maquilinux.org` (rootfs, ISO)
 
 ## Trigger Summary
 

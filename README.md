@@ -14,7 +14,7 @@ roadmap (EP01, see `odd/roadmap.md`).
 
 The `mql` CLI is the single entry point for all development tasks — building
 packages, managing the overlay chroot, generating ISOs, and publishing to the
-production RPM repository at `repo.glats.org`.
+production RPM repository at `repo.maquilinux.org`.
 
 Development happens against a dedicated ext4 disk using an overlayfs-based
 workflow. The base rootfs is immutable; all changes happen on an overlay layer
@@ -59,7 +59,7 @@ mql build <spec>                 Build RPM
 mql build <spec> --both          Build 64+32 bit
 mql install <spec>               Install RPM in chroot
 mql repo update                  Regenerate repo metadata
-mql repo sync                    Publish to repo.glats.org
+mql repo sync                    Publish to repo.maquilinux.org
 mql release rootfs               Generate rootfs from RPMs
 mql release tarball              Package rootfs as .tar.xz
 mql release iso                  Generate bootable live ISO
@@ -144,4 +144,3 @@ See `SPECS/SPEC_TEMPLATE.md` for the full Gen3 spec template.
 | `CONTRIBUTING.md` | Contribution workflow |
 | `SPECS/SPEC_TEMPLATE.md` | Distro health requirements (REQ-01..16) |
 | `docs/PORTING.md` | Fork scope: architecture and init extension points, and what is out of scope |
-

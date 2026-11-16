@@ -39,7 +39,7 @@ sudo pacman -S rpm-tools createrepo_c dnf5 xorriso grub
 After tools are installed, download the latest rootfs tarball:
 
 ```bash
-curl -O https://maquiroot.glats.org/latest/maquilinux-rootfs-latest.tar.xz
+curl -O https://download.maquilinux.org/latest/maquilinux-rootfs-latest.tar.xz
 sudo mkdir -p /mnt/maquilinux
 sudo tar -xJf maquilinux-rootfs-latest.tar.xz -C /mnt/maquilinux
 ```
@@ -66,8 +66,8 @@ the chroot. The workspace is at `/mnt/workspace`, the local RPM repo at
 
 | Direction | You can... | You cannot... |
 |-----------|------------|---------------|
-| Read | Download rootfs from `maquiroot.glats.org` | -- |
-| Read | Install RPMs from `repo.glats.org` via DNF5 | -- |
+| Read | Download rootfs from `download.maquilinux.org` | -- |
+| Read | Install RPMs from `repo.maquilinux.org` via DNF5 | -- |
 | Push | Build RPMs in your local chroot | Push RPMs to production repos |
 | Push | Push spec changes to GitHub | SSH to the builder runner or the publisher |
 

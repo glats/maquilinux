@@ -1,6 +1,6 @@
 [maquilinux]
 name=Maqui Linux $releasever - $basearch
-baseurl=https://repo.glats.org/linux/maquilinux/$releasever/$basearch/stable
+baseurl=https://repo.maquilinux.org/linux/maquilinux/$releasever/$basearch/stable
 enabled=1
 gpgcheck=1
 gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-maquilinux
