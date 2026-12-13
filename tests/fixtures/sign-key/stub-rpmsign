@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 # Records its arguments and marks the RPM as signed by the key named in the
 # _gpg_name define ("!" suffix stripped), as seen by tests/fixtures/repo-sig/stub-rpm.
+if [[ "$*" == --version ]]; then
+    echo 'RPM version 6.1.0'
+    exit 0
+fi
 printf '%s\n' "$*" >>"${STUB_SIGN_LOG:-/dev/null}"
 [[ -z "${STUB_SIGN_FAIL:-}" ]] || exit 1
 name=""
@@ -11,6 +15,7 @@ while (($#)); do
             shift 2
             ;;
         --resign) file="$2"; shift 2 ;;
+        --rpmv4) shift ;;
         *) exit 99 ;;
     esac
 done

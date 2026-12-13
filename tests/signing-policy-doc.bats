@@ -47,10 +47,11 @@ REQUIRED_HEADINGS=(
     grep -qF 'repository signature verifier' "$DOC"
 }
 
-@test "signing policy separates custody and forbids automated key or passphrase handling" {
+@test "signing policy separates manual custody from the dedicated automation exception" {
     grep -qF 'GNUPGHOME=~/.gnupg-maqui-release' "$DOC"
-    grep -qF 'No agent, CI job or script ever creates, unlocks, exports or uses key material' "$DOC"
-    grep -qF 'or handles the passphrase.' "$DOC"
+    grep -qF '~/.gnupg-maqui-autosign' "$DOC"
+    grep -qF 'No agent, CI job or script may create, unlock or export release key material unattended' "$DOC"
+    grep -qF 'uses it unattended from its dedicated keyring' "$DOC"
 }
 
 # Globs and proposed <placeholders> are not literal repository paths.

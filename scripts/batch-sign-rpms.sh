@@ -20,7 +20,7 @@
 # set), else MQL_PUBLISHER_HOST, with MQL_REPO_SYNC_PATH/MQL_RELEASEVER.
 #
 # The passphrase is typed by the maintainer in pinentry; this script never
-# reads, stores or prints it and no automation may run it unattended.
+# reads, stores or prints it. MQL_SIGN_UNATTENDED=1 uses the dedicated automation keyring.
 
 set -euo pipefail
 
@@ -33,7 +33,7 @@ usage() {
 Usage: batch-sign-rpms.sh [--dry-run] [--channel testing|stable] [arch]
 
 Config (mql.local or the environment): MQL_SIGN_FINGERPRINT (required, full
-40-hex), MQL_SIGN_GNUPGHOME, MQL_SIGN_REPO, MQL_SIGN_STAGING.
+40-hex), MQL_SIGN_GNUPGHOME, MQL_SIGN_REPO, MQL_SIGN_STAGING, MQL_SIGN_UNATTENDED.
 EOF
 }
 
@@ -85,6 +85,11 @@ fingerprint="${fingerprint^^}"
 key_id="${fingerprint: -16}"
 
 repo="${MQL_SIGN_REPO:-}"
+unattended="${MQL_SIGN_UNATTENDED:-0}"
+if [[ "$unattended" == 1 ]]; then
+    [[ -n "$repo" ]] || die "unattended signing requires MQL_SIGN_REPO; the publisher default is disabled"
+    [[ -n "${MQL_SIGN_GNUPGHOME:-}" ]] || die "unattended signing requires MQL_SIGN_GNUPGHOME"
+fi
 if [[ -z "$repo" ]]; then
     publisher="${MQL_REPO_SYNC_HOST:-${MQL_PUBLISHER_HOST:-}}"
     if [[ -z "$publisher" ]]; then
@@ -233,11 +238,21 @@ define_args=(--define "_gpg_name ${fingerprint}!")
 if [[ -n "${MQL_SIGN_GNUPGHOME:-}" ]]; then
     define_args+=(--define "_gpg_path ${MQL_SIGN_GNUPGHOME}")
 fi
+sign_flags=()
+if [[ "$unattended" == 1 ]]; then
+    define_args+=(--define "_openpgp_sign gpg" --define "_openpgp_sign_id ${fingerprint}!"
+        --define "_gpg_sign_cmd_extra_args --batch --pinentry-mode loopback --passphrase ''")
+    rpm_version="$(rpmsign --version)"
+    if [[ "$rpm_version" =~ ^RPM[[:space:]]version[[:space:]]([0-9]+)\. ]] &&
+        ((BASH_REMATCH[1] >= 6)); then
+        sign_flags+=(--rpmv4)
+    fi
+fi
 signed=0
 for line in "${plan_lines[@]}"; do
     rpm_file="$staging/$(basename "${line##*$'\t'}")"
     echo "  Signing: $(basename "$rpm_file")"
-    rpmsign "${define_args[@]}" --resign "$rpm_file" || die "rpmsign failed on $rpm_file; staged RPMs kept in $staging, nothing was pushed"
+    rpmsign "${define_args[@]}" "${sign_flags[@]}" --resign "$rpm_file" || die "rpmsign failed on $rpm_file; staged RPMs kept in $staging, nothing was pushed"
     signed=$((signed + 1))
 done
 

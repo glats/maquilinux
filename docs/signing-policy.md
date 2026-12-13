@@ -4,11 +4,13 @@
 
 This policy records the final user decisions of 2026-11-13/14 for D3 in
 `odd/tasks/cli-mvp.md`: release signing ownership, fingerprints, rotation,
-revocation and transition. It is documentation only, not a signing script,
-key distribution change or authorization for automated signing.
+revocation and transition, including the dedicated automation subkey approved
+on 2026-12-13.
 
-No agent, CI job or script ever creates, unlocks, exports or uses key material, or handles the passphrase.
-Tests use throwaway fixture keys only, never release key material.
+No agent, CI job or script may create, unlock or export release key material unattended.
+Only the user runs the ceremony or handles a passphrase. The automation
+signing subkey is the one exception for signing: `scripts/batch-sign-rpms.sh`
+uses it unattended from its dedicated keyring. Tests use throwaway keys only.
 
 ## Keys and fingerprints
 
@@ -18,6 +20,7 @@ Release key identity: `Maqui Linux Release <release@maquilinux.org>`.
 |-----|-------------------------|-----------|-------|--------|
 | Primary | `6CB659CAC733F22436B81DB25C5012D739130755` | RSA 4096 | Certify only | No expiry |
 | Signing subkey | `BB48C18B6EC88389933F17A2EE26817981F8024A` | RSA 4096 | Signing | 2028-11-13 |
+| Automation signing subkey | Recorded after the ceremony | RSA 4096 | Signing, unattended | One year, renewed by the user |
 
 The primary stays **OFFLINE** and is used only to certify subkeys. An offline
 backup is kept on a separate disk, with its revocation certificate next to it.
@@ -31,6 +34,11 @@ machine, signing runs on `rog` in the dedicated keyring
 `GNUPGHOME=~/.gnupg-maqui-release`, apart from personal keys. That keyring
 holds only the signing subkey; strip-primary is complete. The gpg-agent cache
 is 60 s default and 300 s maximum. The passphrase is typed only by the user.
+
+The automation keyring on `rog`, `~/.gnupg-maqui-autosign`, holds only the
+dedicated subkey and no passphrase. It is not the manual or default GnuPG
+keyring. Use `MQL_SIGN_UNATTENDED=1` only with an explicit `MQL_SIGN_REPO`,
+this `MQL_SIGN_GNUPGHOME`, and the printed `MQL_SIGN_FINGERPRINT`.
 
 Signing stays off the build runner (the builder role). `rog` also holds
 publishing credentials as the publisher role. These roles are distinct even
@@ -54,6 +62,20 @@ Rotate the signing subkey 6 months before expiry, around 2028-05 (May 2028).
 The user runs the ceremony and types the passphrase; the offline primary
 certifies the new subkey. Old and new signing subkeys overlap until the old
 one expires on 2028-11-13.
+
+For the automation subkey, mount the offline disk and run this command yourself:
+
+```sh
+scripts/release-key-ceremony.sh add-autosign-subkey /run/media/stuff/maqui-release-offline
+```
+
+Type the primary passphrase only in pinentry. When prompted, set the new
+subkey's passphrase to blank in the automation keyring. The command checks
+that the new subkey signs after clearing the agent cache, keeps a new
+date-stamped offline backup, and prints the signing fingerprint. For
+rotation, set `MAQUI_AUTOSIGN_GNUPGHOME` to a new, unused path. The ceremony
+restores the latest dated backup, never replaces the previous keyring or
+backups, and refuses a second backup on the same UTC date.
 
 To keep the rotation date from being missed, the repository signature verifier
 must warn when fewer than 210 days remain before the signing subkey expires.

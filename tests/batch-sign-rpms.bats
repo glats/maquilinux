@@ -84,6 +84,30 @@ tree_state() {
     [ "$(cat "$STUB_SIGN_LOG")" = "--define _gpg_name $SUBKEY! --define _gpg_path $W/keyring --resign $STAGING/unsigned.rpm" ]
 }
 
+@test "unattended signing passes noninteractive GnuPG options" {
+    add_rpm unsigned
+    run env PATH="$W/bin:$PATH" MQL_PROJECT_ROOT="$W/cfg" MQL_SIGN_FINGERPRINT="$SUBKEY" \
+        MQL_SIGN_REPO="$W/repo/26.4" MQL_SIGN_STAGING="$STAGING" MQL_SIGN_GNUPGHOME="$W/keyring" \
+        MQL_SIGN_UNATTENDED=1 "$SCRIPT"
+    [ "$status" -eq 0 ]
+    [[ "$(cat "$STUB_SIGN_LOG")" == *"_gpg_sign_cmd_extra_args --batch --pinentry-mode loopback --passphrase ''"* ]]
+}
+
+@test "unattended signing cannot fall back to the publisher or the default keyring" {
+    add_rpm unsigned
+    run env PATH="$W/bin:$PATH" MQL_PROJECT_ROOT="$W/cfg" MQL_SIGN_FINGERPRINT="$SUBKEY" \
+        MQL_SIGN_GNUPGHOME="$W/keyring" MQL_PUBLISHER_HOST=publisher.example.invalid \
+        MQL_REPO_SYNC_PATH="$W/repo" MQL_RELEASEVER=26.4 MQL_SIGN_UNATTENDED=1 "$SCRIPT"
+    [ "$status" -ne 0 ]
+    [[ "$output" == *'unattended signing requires MQL_SIGN_REPO'* ]]
+    [ ! -s "$STUB_RSYNC_LOG" ]
+    MQL_SIGN_UNATTENDED=1 sign
+    [ "$status" -ne 0 ]
+    [[ "$output" == *'unattended signing requires MQL_SIGN_GNUPGHOME'* ]]
+    [ ! -s "$STUB_GPG_LOG" ]
+    [ ! -s "$STUB_RSYNC_LOG" ]
+}
+
 @test "the signer config is read from mql.local and the environment wins over it" {
     add_rpm unsigned
     printf 'MQL_SIGN_FINGERPRINT=%s\n' "$SUBKEY2" >"$W/cfg/mql.local"
