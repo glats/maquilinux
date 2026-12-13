@@ -37,8 +37,7 @@ LOG_DIR="$PROJECT_ROOT/logs"
 
 # shellcheck source=../lib/common.sh
 source "$SCRIPT_DIR/../lib/common.sh"
-# shellcheck source=../lib/repo.sh
-source "$SCRIPT_DIR/../lib/repo.sh"
+readonly CHAIN_PREREQUISITE_FAILURE=76
 
 # Command line arguments
 SPECS_LIST=""
@@ -153,11 +152,12 @@ Options:
   --async         Run build in detached tmux session (for long builds like Rust)
   --json          Output structured build results as JSON (implies --continue-on-failure)
   --json-file FILE Output JSON results to FILE instead of stdout
-  --continue-on-failure  Continue building remaining specs after a failure
+  --continue-on-failure  Continue after ordinary build failures; prerequisite failures stop the chain
   --help, -h      Show this help
 
 Features:
   - Automatic source fetching
+  - Install missing BuildRequires from the local x86_64 and noarch repositories
   - Resume capability (--resume)
   - Per-spec log files in logs/
   - State tracking (PENDING/BUILDING/SUCCESS/FAILED/SKIPPED)
@@ -308,7 +308,6 @@ should_skip() {
 
     if [[ "$status" == "SUCCESS" ]]; then
         log_info "Skipping $spec (already built successfully)"
-        install_built_rpms "$spec" "" || true
         return 0
     fi
 
@@ -352,86 +351,45 @@ fetch_sources() {
     fi
 }
 
-# Install built RPMs for BuildRequires chain support
-install_built_rpms() {
-    local spec="$1"
-    local log_file="$2"
+install_build_requires() {
+    local spec_path="/mnt/workspace/SPECS/$1.spec" command
+    command="$(cat <<'EOF'
+set -eu
+export LC_ALL=C
+check_requires() { rpmbuild -bd "$spec" --define "_topdir /mnt/workspace"; }
+if missing=$(check_requires 2>&1); then
+    exit 0
+else
+    status=$?
+fi
+printf '%s\n' "$missing" >&2
+[ "$status" -eq 11 ] || exit "$status"
 
-    log_info "Installing built RPMs for: $spec (BuildRequires chain)"
+set --
+tab=$(printf '\t')
+while IFS= read -r line; do
+    case "$line" in
+        "$tab"*' is needed by '*)
+            dep=${line#"$tab"}
+            dep=${dep% is needed by *}
+            case "$dep" in
+                ''|*://*|*.rpm) printf 'Invalid BuildRequires: %s\n' "$dep" >&2; exit 1 ;;
+            esac
+            set -- "$@" "$dep"
+            ;;
+    esac
+done <<EOF_REQUIRES
+$missing
+EOF_REQUIRES
+[ "$#" -gt 0 ] || exit 1
 
-    if [[ "$DRY_RUN" == true ]]; then
-        log_info "[DRY-RUN] Would install RPMs from RPMS/"
-        return 0
-    fi
-
-    local chroot_target
-    chroot_target="${MQL_ROOTFS:-${MQL_LFS:-${MQL_DISK:-/mnt/maquilinux}}}/merged"
-
-    local rpms_dir="$PROJECT_ROOT/RPMS"
-    local rpms_installed=0
-
-    for rpm_file in "$rpms_dir"/*/${spec}-[0-9]*.rpm "$rpms_dir"/*/${spec}-[a-z]*-[0-9]*.rpm; do
-        [[ -f "$rpm_file" ]] || continue
-
-        log_info "  Installing: $(basename "$rpm_file")"
-
-        if sudo chroot "$chroot_target" /usr/bin/dnf5 install -y "$rpm_file" > /dev/null 2>&1; then
-            ((rpms_installed++))
-        elif sudo chroot "$chroot_target" /usr/bin/rpm -Uvh --nodeps "$rpm_file" > /dev/null 2>&1; then
-            log_warn "  Installed with rpm --nodeps (dnf5 failed): $(basename "$rpm_file")"
-            ((rpms_installed++))
-        else
-            log_warn "  Failed to install: $(basename "$rpm_file")"
-        fi
-    done
-
-    if [[ $rpms_installed -gt 0 ]]; then
-        log_info "Installed $rpms_installed RPM(s) for $spec"
-        sudo chroot "$chroot_target" /sbin/ldconfig || true
-        return 0
-    else
-        log_warn "No RPMs found/installed for $spec"
-        return 0
-    fi
-}
-
-# Update repo metadata for the arch that just had a spec built.
-# Detects which arch (x86_64 or i686) has RPMs for the spec, then runs
-# createrepo_c on that arch dir. Called after each successful spec build
-# so the next spec in the chain can resolve BuildRequires immediately.
-update_repo_for_spec() {
-    local spec="$1"
-
-    if ! command -v createrepo_c &>/dev/null; then
-        log_warn "createrepo_c not found — run 'mql repo update' manually after the build"
-        return 0
-    fi
-
-    local rpms_dir="$PROJECT_ROOT/RPMS"
-    local detected_arch=""
-
-    for arch in x86_64 i686; do
-        local arch_dir="$rpms_dir/$arch"
-        [[ -d "$arch_dir" ]] || continue
-
-        # Check if this arch has an RPM for the just-built spec
-        if ls "$arch_dir"/${spec}-[0-9]*.rpm "$arch_dir"/${spec}-[a-z]*-[0-9]*.rpm &>/dev/null 2>&1; then
-            detected_arch="$arch"
-            break
-        fi
-    done
-
-    if [[ -z "$detected_arch" ]]; then
-        log_warn "Could not detect arch for $spec — skipping repo update"
-        return 0
-    fi
-
-    log_info "Updating repo metadata for $detected_arch..."
-    if mql_repo_update "$detected_arch" 2>/dev/null; then
-        log_ok "Repo metadata updated: $detected_arch"
-    else
-        log_warn "Failed to update repo metadata for $detected_arch"
-    fi
+dnf5 --refresh --disable-plugin='*' --repo=maquilinux-local-x86_64 \
+    --repo=maquilinux-local-noarch install -y -- "$@"
+check_requires
+EOF
+)" || return 1
+    "$PROJECT_ROOT/mql" chroot --exec "spec='${spec_path//\'/\'\\\'\'}'
+$command"
 }
 
 # Auto-heal common spec errors and return 0 if something was fixed
@@ -508,6 +466,7 @@ build_spec() {
     fi
 
     if [[ "$DRY_RUN" == true ]]; then
+        log_info "[DRY-RUN] Would resolve BuildRequires from local repositories for $spec"
         log_info "[DRY-RUN] Would execute: ${build_cmd[*]}"
         update_state "$spec" "SUCCESS" "$log_file"
         return 0
@@ -517,24 +476,30 @@ build_spec() {
     start_time="$(date +%s)"
     local build_status=0
 
+    if ! install_build_requires "$spec" > "$log_file" 2>&1; then
+        log_error "Unresolvable BuildRequires for $spec (see: $log_file)"
+        cat "$log_file" >&2
+        update_state "$spec" "FAILED" "$log_file"
+        return "$CHAIN_PREREQUISITE_FAILURE"
+    fi
+
     if [[ "$VERBOSE" == true ]]; then
-        "${build_cmd[@]}" 2>&1 | tee "$log_file" || build_status=$?
+        "${build_cmd[@]}" 2>&1 | tee -a "$log_file" || build_status=$?
     else
-        "${build_cmd[@]}" > "$log_file" 2>&1 || build_status=$?
+        "${build_cmd[@]}" >> "$log_file" 2>&1 || build_status=$?
     fi
 
     local duration=$(( $(date +%s) - start_time ))
 
     if (( build_status == 0 )); then
         log_info "$spec built successfully in ${duration}s"
+        if ! "$PROJECT_ROOT/mql" repo update all >> "$log_file" 2>&1; then
+            log_error "Failed to update repository metadata after building $spec (see: $log_file)"
+            update_state "$spec" "FAILED" "$log_file" "$duration"
+            return "$CHAIN_PREREQUISITE_FAILURE"
+        fi
         update_state "$spec" "SUCCESS" "$log_file" "$duration"
 
-        # Update repo metadata so DNF can see the new package immediately
-        # This runs after each individual spec succeeds so the next spec in the
-        # chain can resolve BuildRequires against the just-built package.
-        update_repo_for_spec "$spec"
-
-        install_built_rpms "$spec" "$log_file" || true
         if [[ "$VERBOSE" != true ]]; then
             echo "  Last 5 lines of log:" >&2
             tail -5 "$log_file" | sed 's/^/    /' >&2
@@ -798,11 +763,13 @@ main() {
         fi
         if (( build_status != 0 )); then
             exit_code=1
-            if [[ "$CONTINUE_ON_FAILURE" != true ]]; then
+            if (( build_status == CHAIN_PREREQUISITE_FAILURE )) || [[ "$CONTINUE_ON_FAILURE" != true ]]; then
                 log_error ""
                 log_error "Build chain stopped at: $spec"
                 log_error "Fix the issue and resume with: --resume"
-                log_error "Or use --continue-on-failure to skip failed specs and continue."
+                if (( build_status != CHAIN_PREREQUISITE_FAILURE )); then
+                    log_error "Or use --continue-on-failure to skip failed specs and continue."
+                fi
                 break
             else
                 log_warn "Continuing with next spec after failure (--continue-on-failure)..."
@@ -810,7 +777,7 @@ main() {
         fi
     done
 
-    print_summary
+    print_summary || exit_code=1
 
     # Generate JSON output if requested
     if [[ "$JSON_MODE" == true ]]; then

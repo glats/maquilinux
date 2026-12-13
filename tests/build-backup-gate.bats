@@ -4,8 +4,10 @@ setup() {
     local root
     root="$(cd "$BATS_TEST_DIRNAME/.." && pwd)"
     WORK="$BATS_TEST_TMPDIR"
-    mkdir -p "$WORK"/{bin,scripts,SPECS,RPMS/x86_64,rootfs/base,rootfs/layers/upper,snapshots}
-    ln -s "$root/mql" "$WORK/mql"
+    mkdir -p "$WORK"/{bin,scripts,SPECS,RPMS/x86_64,rootfs/base,rootfs/layers/upper,rootfs/layers/work,snapshots}
+    ln -s "$root/mql" "$WORK/mql-real"
+    printf '#!/usr/bin/env bash\n[[ "${1:-}" == chroot && "${2:-}" == --exec ]] && exit 0\nexec "%s/mql-real" "$@"\n' "$WORK" > "$WORK/mql"
+    chmod +x "$WORK/mql"
     ln -s "$root/lib" "$WORK/lib"
     ln -s "$root/scripts/build-chain.sh" "$WORK/scripts/build-chain.sh"
     export MQL_PROJECT_ROOT="$WORK" MQL_ROOTFS="$WORK/rootfs" MQL_SNAPSHOT_DIR="$WORK/snapshots"
