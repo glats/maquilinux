@@ -1,0 +1,21 @@
+#!/sbin/openrc-run
+# Copyright 2026 Maqui Linux <info@maquilinux.org>
+# Distributed under the terms of the GNU General Public License v2
+
+name="NetworkManager"
+description="Network connection manager"
+command="/usr/sbin/NetworkManager"
+command_args="--no-daemon"
+pidfile="/run/NetworkManager/NetworkManager.pid"
+required_files="/etc/NetworkManager/NetworkManager.conf"
+
+depend() {
+    need dbus
+    after net.lo
+    provide network
+}
+
+start_pre() {
+    checkpath --directory --mode 0755 /run/NetworkManager
+    checkpath --directory --mode 0755 /etc/NetworkManager/system-connections
+}

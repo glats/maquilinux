@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=PipeWire Launcher
+Comment=Start PipeWire and WirePlumber for the session
+Exec=sh -c 'pipewire & wireplumber &'
+OnlyShowIn=X11;Wayland;
+X-GNOME-Autostart-enabled=true

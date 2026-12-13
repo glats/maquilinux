@@ -1,0 +1,21 @@
+#!/sbin/openrc-run
+# Copyright 2026 Maqui Linux <info@maquilinux.org>
+# Distributed under the terms of the GNU General Public License v2
+
+name="elogind"
+description="Login manager (systemd-logind fork)"
+command="/usr/lib/elogind/elogind"
+command_args="--daemon"
+pidfile="/run/elogind.pid"
+required_files="/etc/elogind/logind.conf"
+
+depend() {
+    need dbus
+    after localmount
+    provide login
+}
+
+start_pre() {
+    checkpath --directory --mode 0755 /run/elogind
+    checkpath --directory --mode 0755 /run/user
+}

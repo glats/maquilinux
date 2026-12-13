@@ -1,0 +1,23 @@
+#!/sbin/openrc-run
+# Copyright 2026 Maqui Linux <info@maquilinux.org>
+# Distributed under the terms of the GNU General Public License v2
+
+name="dbus"
+description="D-Bus system message bus"
+command="/usr/bin/dbus-daemon"
+command_args="--system --nofork --nopidfile"
+pidfile="/run/dbus/dbus.pid"
+
+depend() {
+    need localmount
+    after syslog
+    provide messagebus
+}
+
+start_pre() {
+    checkpath --directory --mode 0755 --owner dbus:dbus /run/dbus
+    # Generate machine-id if missing
+    if [ ! -f /etc/machine-id ]; then
+        dbus-uuidgen --ensure=/etc/machine-id
+    fi
+}
