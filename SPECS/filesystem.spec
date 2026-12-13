@@ -180,6 +180,7 @@ ln -sv ../proc/self/mounts %{buildroot}/etc/mtab
 /var/run
 /usr/lib/lib32
 /usr/lib32
+/usr/lib64
 
 %changelog
 * Sun May 03 2026 Juan Cuzmar <juan.cuzmar.s@gmail.com> - 26.4-1.m264
