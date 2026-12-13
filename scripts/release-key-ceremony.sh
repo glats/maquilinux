@@ -206,12 +206,15 @@ cmd_add_autosign_subkey() (
     GNUPGHOME="$key_stage" gpgconf --kill gpg-agent
 
     backup_stage="$(mktemp "$offline/.maqui-primary-and-subkeys.XXXXXXXX")"
+    [[ "$(stat -c %a -- "$backup_stage")" == 600 ]] ||
+        die "offline backup media must expose files with mode 0600; check mount permissions"
     public_stage="$(mktemp "$(dirname -- "$public_out")/.maqui-public.XXXXXXXX")"
     gpgx --armor --export-secret-keys "$primary" >"$backup_stage"
     gpg --batch --armor --export "$primary" >"$public_stage"
     [[ -s "$backup_stage" && -s "$public_stage" ]] || die "GnuPG produced an empty export"
     chmod 644 "$public_stage"
-    ln -T -- "$backup_stage" "$dated" || die "could not publish the new offline backup without overwriting"
+    mv -T --no-clobber -- "$backup_stage" "$dated"
+    [[ ! -e "$backup_stage" ]] || die "could not publish the new offline backup without overwriting"
     echo "offline backup: $dated"
     mv -T --no-clobber -- "$key_stage" "$keyring"
     [[ ! -e "$key_stage" ]] || die "automation keyring destination appeared; the new backup was retained"

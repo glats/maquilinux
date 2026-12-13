@@ -21,7 +21,10 @@ teardown() {
     primary=$(gpg --batch --with-colons --list-keys | awk -F: '$1=="fpr" {print $10; exit}')
     gpg --batch --pinentry-mode loopback --passphrase '' --quick-add-key "$primary" rsa2048 sign 1y
     gpg --batch --pinentry-mode loopback --passphrase '' --armor --export-secret-keys "$primary" >"$HOME/offline/maqui-primary-and-subkeys.asc"
-    run bash -c 'source "$1"; cmd_add_autosign_subkey "$2" "$3"' _ "$SCRIPT" "$HOME/offline" "$primary"
+    mkdir "$HOME/bin"
+    printf '#!/usr/bin/env bash\nexit 1\n' >"$HOME/bin/ln"
+    chmod +x "$HOME/bin/ln"
+    run env PATH="$HOME/bin:$PATH" bash -c 'source "$1"; cmd_add_autosign_subkey "$2" "$3"' _ "$SCRIPT" "$HOME/offline" "$primary"
     [ "$status" -eq 0 ]
     fpr=$(sed -n 's/^automation signing fingerprint: //p' <<<"$output")
     [[ "$fpr" =~ ^[0-9A-F]{40}$ ]]
