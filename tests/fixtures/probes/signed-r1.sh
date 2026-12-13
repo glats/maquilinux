@@ -32,7 +32,8 @@ trusted_installs() {
 }
 
 public_installs() {
-    dnf5 install -y "$(cat "$dir/public-package")" && rpm -q "$(cat "$dir/public-package")"
+    pkg=$(cat "$dir/public-package")
+    ! rpm -q "$pkg" >/dev/null 2>&1 && dnf5 install -y "$pkg" && rpm -q "$pkg"
 }
 
 run 1 refused unsigned.rpm
