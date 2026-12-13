@@ -66,9 +66,24 @@ Validates backup integrity and critical files before syncing. See `agent_docs/ba
 
 ## ISO Generation
 
-The canonical builder is `lib/iso.sh` (`mql release iso`). It runs inside the chroot
-overlay to produce a live-bootable ISO. The ISO filename omits the architecture suffix
-(`-x86_64`) for Phase 1; multiarch ISOs would use `maquilinux-latest-x86_64.iso`.
+The canonical builder is `lib/iso.sh` (`mql release iso [profile]`, default
+`live-console`). It must run as root. `mql release compose <profile>` installs
+`images/profiles/<profile>.list` (one package or `@group` per line) with `dnf5
+--installroot` into `/var/tmp/maqui-compose/<profile>` of the build chroot from the
+candidate repository at `/mnt/repo/<arch>`, applies the image services, then
+overlays `images/live/rootfs/` (the `maqui-autorun` script itself comes from the
+`maqui-installer` package). The overlay records
+how to undo itself in `/etc/maqui-live.files` (`restore <path>` or `rm <path>`).
+Compose always passes `--setopt=candidate.gpgcheck=1` and
+`--setopt=candidate.gpgkey=` with a `file://` URL for every
+`/etc/pki/rpm-gpg/RPM-GPG-KEY-*` of the build chroot (exit 1 if there is none).
+`MQL_COMPOSE_UNSIGNED=1` passes `candidate.gpgcheck=0` instead.
+
+`mql release iso` then runs dracut in the installroot, masters
+`out/maquilinux-<releasever>-<profile>-<arch>.iso` with the volume ID
+`MAQUILINUX_<YYMM>`, and writes a `.sha256` and a `.evidence.json` manifest next to it.
+The manifest records `packages-signed` as 0 for a signed compose and 1 for an
+unsigned one. `maqui-autorun` exists for disposable QEMU qualification only.
 
 ## Related Docs
 

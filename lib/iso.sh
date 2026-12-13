@@ -69,66 +69,376 @@ mql_release_tarball() {
     log_ok "Tarball created: $output ($size)"
 }
 
-# mql_release_iso
-# Build a bootable live ISO from the base rootfs.
-# Steps:
-#   1. Copy kernel from base/boot/
-#   2. Generate initramfs via dracut inside chroot
-#   3. Compress rootfs with mksquashfs (zstd)
-#   4. Build ISO with grub-mkrescue
-mql_release_iso() {
-    check_iso_deps
+# ============================================================================
+# Compose-based live ISO
+# ============================================================================
 
+readonly MQL_COMPOSE_DIR=/var/tmp/maqui-compose
+_ISO_MOUNTED=()
+
+# iso_require_root
+# The compose and ISO steps write root-owned trees and mount filesystems.
+# MQL_RELEASE_ALLOW_NONROOT=1 lets the offline tests run without root.
+iso_require_root() {
+    if (( EUID != 0 )) && [[ "${MQL_RELEASE_ALLOW_NONROOT:-}" != 1 ]]; then
+        log_error "mql release compose/iso must run as root (use: sudo mql release ...)"
+        return 1
+    fi
+}
+
+# iso_profile_packages <profile>
+# Print the packages of images/profiles/<profile>.list, one per line. Comments
+# and blank lines are skipped. Returns 2 for a missing profile, an unsafe
+# profile name, a line with more than one word, or an empty profile.
+iso_profile_packages() {
+    local profile="${1:-}"
+    local list="$MQL_PROJECT_ROOT/images/profiles/${profile}.list"
+    local line count=0
+
+    if [[ ! "$profile" =~ ^[A-Za-z0-9._-]+$ || ! -f "$list" ]]; then
+        log_error "Unknown profile: '${profile}' (no images/profiles/${profile}.list)"
+        return 2
+    fi
+
+    while IFS= read -r line || [[ -n "$line" ]]; do
+        line="${line%%#*}"
+        line="${line#"${line%%[![:space:]]*}"}"
+        line="${line%"${line##*[![:space:]]}"}"
+        [[ -z "$line" ]] && continue
+        if [[ ! "$line" =~ ^[A-Za-z0-9@._+:-]+$ ]]; then
+            log_error "images/profiles/${profile}.list: one package or @group per line: '${line}'"
+            return 2
+        fi
+        printf '%s\n' "$line"
+        count=$((count + 1))
+    done < "$list"
+
+    if (( count == 0 )); then
+        log_error "images/profiles/${profile}.list lists no packages"
+        return 2
+    fi
+}
+
+# iso_installroot_host <profile>
+# The installroot of a profile as the host sees it.
+iso_installroot_host() {
+    printf '%s/merged%s/%s\n' "$(get_rootfs_path)" "$MQL_COMPOSE_DIR" "$1"
+}
+
+# _iso_chroot_exec <cmd>
+# Run a shell command inside the build chroot. chroot is resolved from PATH.
+_iso_chroot_exec() {
     local disk
     disk="$(get_rootfs_path)"
+    check_overlay "$disk" || return 1
+    chroot "$disk/merged" /usr/bin/env -i \
+        HOME=/root TERM="${TERM:-xterm}" LANG="${LANG:-en_US.UTF-8}" \
+        PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
+        /bin/sh -c "$1"
+}
 
-    if [[ ! -d "$disk/base" ]]; then
-        log_error "Base rootfs not found: $disk/base"
+# _iso_overlay_place <installroot> <source> <relative path> [install mode]
+# Put one overlay path into the installroot and print its record: "restore
+# /path" when the installroot already had the path (the original is kept as
+# <path>.maqui-live-orig), "rm /path" when the overlay created it.
+_iso_overlay_place() {
+    local root="$1" src="$2" rel="$3"
+    local dest="$root/$rel" record
+
+    mkdir -p "$(dirname "$dest")"
+    if [[ -e "$dest" || -L "$dest" ]]; then
+        mv -f -T "$dest" "$dest.maqui-live-orig"
+        record="restore /$rel"
+    else
+        record="rm /$rel"
+    fi
+
+    cp -a "$src" "$dest"
+    printf '%s\n' "$record"
+}
+
+# iso_live_overlay_apply <installroot>
+# Copy images/live/rootfs over the installroot and write etc/maqui-live.files,
+# the undo list the installer replays. The maqui-autorun init script itself
+# belongs to the maqui-installer package; only its runlevel link is overlaid.
+iso_live_overlay_apply() {
+    local root="$1"
+    local overlay="$MQL_PROJECT_ROOT/images/live/rootfs"
+    local records="$root/etc/maqui-live.files"
+    local rel record text=""
+
+    if [[ ! -d "$overlay" ]]; then
+        log_error "Live overlay source missing: images/live/rootfs"
         return 1
     fi
 
-    source "$MQL_PROJECT_ROOT/lib/chroot.sh"
+    rm -f "$records"
+    while IFS= read -r -d '' rel; do
+        record="$(_iso_overlay_place "$root" "$overlay/${rel#./}" "${rel#./}")" || return 1
+        text+="$record"$'\n'
+    done < <(cd "$overlay" && find . \( -type f -o -type l \) -print0 | sort -z)
 
-    local timestamp
-    timestamp="$(date +%Y%m%d)"
-    local staging="$MQL_PROJECT_ROOT/staging-iso"
-    local iso_out="$MQL_PROJECT_ROOT/maquilinux-${timestamp}.iso"
+    text+="rm /etc/maqui-live.files"$'\n'
+    printf '%s' "$text" > "$records"
+}
 
-    log_step "Preparing ISO staging directory: $staging"
+# mql_release_compose <profile>
+# Install the packages of a profile into /var/tmp/maqui-compose/<profile> of
+# the build chroot from the candidate repository, enable the image services
+# and apply the live overlay.
+mql_release_compose() {
+    local profile="${1:-}"
+    local list
+    list="$(iso_profile_packages "$profile")" || return $?
+    iso_require_root || return 1
+
+    source "$MQL_PROJECT_ROOT/lib/arch.sh"
+    source "$MQL_PROJECT_ROOT/lib/image-services.sh"
+
+    local -a packages
+    mapfile -t packages <<< "$list"
+
+    local arch repo_dir
+    read -r arch < <(arch_list)
+    repo_dir="$(arch_repo_dir "$arch")"
+
+    local installroot="$MQL_COMPOSE_DIR/$profile"
+    local host_root
+    host_root="$(iso_installroot_host "$profile")"
+
+    local -a dnf=(
+        dnf5 install -y
+        "--installroot=$installroot"
+        "--releasever=${MQL_RELEASEVER:-26.4}"
+        "--repofrompath=candidate,/mnt/repo/$repo_dir"
+        --repo=candidate
+        --setopt=install_weak_deps=False
+    )
+    if [[ "${MQL_COMPOSE_UNSIGNED:-0}" == 1 ]]; then
+        log_warn "MQL_COMPOSE_UNSIGNED=1: candidate packages are not signature-checked"
+        dnf+=(--setopt=candidate.gpgcheck=0)
+    else
+        local keydir key keys=""
+        keydir="$(get_rootfs_path)/merged/etc/pki/rpm-gpg"
+        for key in "$keydir"/RPM-GPG-KEY-*; do
+            [[ -f "$key" ]] && keys+="${keys:+,}file:///etc/pki/rpm-gpg/${key##*/}"
+        done
+        if [[ -z "$keys" ]]; then
+            log_error "No public key in /etc/pki/rpm-gpg of the build chroot (install maquilinux-release or set MQL_COMPOSE_UNSIGNED=1)"
+            return 1
+        fi
+        dnf+=(--setopt=candidate.gpgcheck=1 "--setopt=candidate.gpgkey=$keys")
+    fi
+    dnf+=("${packages[@]}")
+
+    local cmd="${dnf[*]}"
+
+    log_step "Composing profile $profile into $installroot"
+    if ! _iso_chroot_exec "rm -rf $installroot && $cmd"; then
+        log_error "dnf5 install failed for profile $profile"
+        return 1
+    fi
+
+    if ! image_services_apply "$host_root"; then
+        log_error "Failed to apply image boot services"
+        return 1
+    fi
+    iso_live_overlay_apply "$host_root" || return 1
+
+    log_ok "Composed $profile at $host_root"
+}
+
+# iso_volume_id <releasever>
+# MAQUILINUX_<YYMM> from MAJOR.MINOR (26.4 -> MAQUILINUX_2604).
+iso_volume_id() {
+    local version="${1:-}"
+    if [[ ! "$version" =~ ^([0-9]+)\.([0-9]+)$ ]]; then
+        log_error "Cannot derive a volume ID from release version '${version}'"
+        return 2
+    fi
+    printf 'MAQUILINUX_%02d%02d\n' "$((10#${BASH_REMATCH[1]}))" "$((10#${BASH_REMATCH[2]}))"
+}
+
+# iso_grub_cfg <volume ID> <version>
+# The grub.cfg of the live ISO, on stdout.
+iso_grub_cfg() {
+    local volid="$1" version="$2"
+    local args="root=live:CDLABEL=${volid} rd.live.image console=tty0 console=ttyS0,115200"
+
+    cat <<CFG
+serial --unit=0 --speed=115200
+terminal_input console serial
+terminal_output console serial
+set timeout=5
+set default=0
+
+menuentry "Maqui Linux ${version} Live" {
+  linux /boot/vmlinuz ${args}
+  initrd /boot/initramfs.img
+}
+
+menuentry "Maqui Linux ${version} Live (safe graphics)" {
+  linux /boot/vmlinuz ${args} nomodeset
+  initrd /boot/initramfs.img
+}
+
+menuentry "Maqui Linux ${version} Live (debug)" {
+  linux /boot/vmlinuz ${args} rd.debug rd.shell
+  initrd /boot/initramfs.img
+}
+CFG
+}
+
+# iso_kernel_release <installroot>
+# The single kernel release under usr/lib/modules; zero or several is an error.
+iso_kernel_release() {
+    local root="$1" dir
+    local -a releases=()
+    for dir in "$root"/usr/lib/modules/*; do
+        [[ -d "$dir" ]] && releases+=("${dir##*/}")
+    done
+    if (( ${#releases[@]} != 1 )); then
+        log_error "Expected exactly one kernel in $root/usr/lib/modules, found ${#releases[@]}"
+        return 1
+    fi
+    printf '%s\n' "${releases[0]}"
+}
+
+_iso_virtual_mount() {
+    local root="$1" fs
+    for fs in dev proc sys; do
+        mkdir -p "$root/$fs"
+        mount --bind "/$fs" "$root/$fs" || return 1
+        _ISO_MOUNTED+=("$root/$fs")
+    done
+}
+
+_iso_virtual_umount() {
+    local i
+    for (( i = ${#_ISO_MOUNTED[@]} - 1; i >= 0; i-- )); do
+        umount -l "${_ISO_MOUNTED[i]}" || true
+    done
+    _ISO_MOUNTED=()
+}
+
+# iso_run_dracut <installroot> <kernel release>
+# Build the live initramfs inside the installroot with /dev /proc /sys bound.
+# The bind mounts are removed on every exit path.
+iso_run_dracut() {
+    local root="$1" krel="$2" rc=0 chroot_bin
+    chroot_bin="$(command -v chroot)"
+
+    trap '_iso_virtual_umount' EXIT
+    trap 'exit 130' INT
+    trap 'exit 143' TERM
+    _iso_virtual_mount "$root" &&
+        PATH="$PATH:/usr/sbin:/usr/bin:/sbin:/bin" "$chroot_bin" "$root" dracut --force --no-hostonly \
+            --add "dmsquash-live livenet" --kver "$krel" /boot/initramfs-live.img || rc=$?
+    _iso_virtual_umount
+    trap - EXIT INT TERM
+    return "$rc"
+}
+
+# iso_write_manifest <manifest> <iso> <arch> <profile> <signed exit>
+iso_write_manifest() {
+    local manifest="$1" iso="$2" arch="$3" profile="$4" signed_exit="$5"
+    local em="$MQL_PROJECT_ROOT/scripts/evidence-manifest.sh"
+    local revision
+    revision="$(git -C "$MQL_PROJECT_ROOT" rev-parse HEAD)" || return 1
+
+    "$em" init "$manifest" --kind build --stage R1 --role builder --arch "$arch" \
+        --git-revision "$revision" || return 1
+    "$em" add-input "$manifest" "$MQL_PROJECT_ROOT/images/profiles/${profile}.list" \
+        --name "images/profiles/${profile}.list" || return 1
+    "$em" add-artifact "$manifest" "$iso" || return 1
+    "$em" add-check "$manifest" compose 0 --command "mql release compose $profile" || return 1
+    "$em" add-check "$manifest" dracut 0 --command "dracut --no-hostonly --add dmsquash-live livenet" || return 1
+    "$em" add-check "$manifest" squashfs 0 --command "mksquashfs -comp zstd" || return 1
+    "$em" add-check "$manifest" mkrescue 0 --command "grub-mkrescue" || return 1
+    "$em" add-check "$manifest" packages-signed "$signed_exit" \
+        --command "dnf5 install with candidate gpgcheck" || return 1
+    "$em" finalize "$manifest"
+}
+
+# mql_release_iso [profile]
+# Compose the profile (default live-console) and master it into a hybrid
+# BIOS/UEFI live ISO under out/, with its sha256 and evidence manifest.
+mql_release_iso() {
+    local profile="${1:-live-console}"
+    local releasever="${MQL_RELEASEVER:-26.4}"
+
+    iso_profile_packages "$profile" > /dev/null || return $?
+    iso_require_root || return 1
+
+    local volid tool
+    volid="$(iso_volume_id "$releasever")" || return $?
+    for tool in mksquashfs grub-mkrescue; do
+        check_cmd "$tool" || { log_error "Missing ISO dependency: $tool"; return 1; }
+    done
+
+    source "$MQL_PROJECT_ROOT/lib/arch.sh"
+    local arch
+    read -r arch < <(arch_list)
+
+    mql_release_compose "$profile" || return $?
+
+    local root krel
+    root="$(iso_installroot_host "$profile")"
+    krel="$(iso_kernel_release "$root")" || return 1
+    if [[ ! -f "$root/boot/vmlinuz-$krel" ]]; then
+        log_error "Kernel image missing: $root/boot/vmlinuz-$krel"
+        return 1
+    fi
+
+    log_step "Generating the live initramfs with dracut ($krel)"
+    iso_run_dracut "$root" "$krel" || { log_error "dracut failed"; return 1; }
+    if [[ ! -f "$root/boot/initramfs-live.img" ]]; then
+        log_error "dracut produced no /boot/initramfs-live.img"
+        return 1
+    fi
+
+    local out_dir="$MQL_PROJECT_ROOT/out"
+    local staging="$out_dir/staging-$profile"
+    local name="maquilinux-${releasever}-${profile}-${arch}.iso"
+    local iso_out="$out_dir/$name"
+
+    mkdir -p "$out_dir"
     rm -rf "$staging"
-    mkdir -p "$staging/boot" "$staging/LiveOS"
+    mkdir -p "$staging/boot/grub" "$staging/LiveOS"
+    cp "$root/boot/vmlinuz-$krel" "$staging/boot/vmlinuz"
+    cp "$root/boot/initramfs-live.img" "$staging/boot/initramfs.img"
+    iso_grub_cfg "$volid" "$releasever" > "$staging/boot/grub/grub.cfg"
 
-    # Step 1: Copy kernel
-    log_step "Copying kernel"
-    local vmlinuz
-    vmlinuz="$(find "$disk/base/boot" -name "vmlinuz-*" | sort | tail -1)"
-    if [[ -z "$vmlinuz" ]]; then
-        log_error "No vmlinuz found in $disk/base/boot/"
+    log_step "Compressing the installroot with mksquashfs (zstd)"
+    if ! mksquashfs "$root" "$staging/LiveOS/squashfs.img" \
+            -comp zstd -Xcompression-level 15 -noappend; then
+        rm -rf "$staging"
+        log_error "mksquashfs failed"
         return 1
     fi
-    cp "$vmlinuz" "$staging/boot/vmlinuz"
-    log_info "Kernel: $(basename "$vmlinuz")"
 
-    # Step 2: Generate initramfs inside chroot
-    log_step "Generating initramfs with dracut"
-    local kver
-    kver="$(basename "$vmlinuz" | sed 's/vmlinuz-//')"
-    mql_chroot_exec "dracut --force --add livenet /boot/initramfs.img $kver"
-    cp "$disk/merged/boot/initramfs.img" "$staging/boot/initramfs.img" 2>/dev/null || \
-    cp "$disk/base/boot/initramfs.img"   "$staging/boot/initramfs.img"
+    log_step "Building $name with grub-mkrescue ($volid)"
+    if ! grub-mkrescue -o "$iso_out" "$staging" -- -volid "$volid"; then
+        rm -rf "$staging" "$iso_out"
+        log_error "grub-mkrescue failed"
+        return 1
+    fi
+    rm -rf "$staging"
 
-    # Step 3: Compress rootfs
-    log_step "Compressing rootfs with mksquashfs (zstd)"
-    mksquashfs "$disk/base" "$staging/LiveOS/rootfs.img" -comp zstd -noappend -quiet
+    (cd "$out_dir" && sha256sum "$name" > "$name.sha256") || return 1
 
-    # Step 4: Build ISO
-    log_step "Building ISO with grub-mkrescue"
-    grub-mkrescue -o "$iso_out" "$staging/"
+    local signed_exit=0
+    [[ "${MQL_COMPOSE_UNSIGNED:-0}" == 1 ]] && signed_exit=1
+    iso_write_manifest "$iso_out.evidence.json" "$iso_out" "$arch" "$profile" "$signed_exit" ||
+        { log_error "Evidence manifest failed"; return 1; }
+
+    if (( EUID == 0 )) && [[ -n "${SUDO_UID:-}" ]]; then
+        chown "$SUDO_UID:${SUDO_GID:-$SUDO_UID}" "$out_dir" "$iso_out" "$iso_out.sha256" "$iso_out.evidence.json"
+    fi
 
     local size
     size="$(du -sh "$iso_out" | cut -f1)"
     log_ok "ISO created: $iso_out ($size)"
-    rm -rf "$staging"
 }
 
 # ============================================================================
@@ -146,15 +456,19 @@ mql_release() {
         tarball)
             mql_release_tarball "$@"
             ;;
+        compose)
+            mql_release_compose "$@"
+            ;;
         iso)
             mql_release_iso "$@"
             ;;
         --help|-h|"")
-            echo "Usage: mql release {rootfs|tarball|iso}"
+            echo "Usage: mql release {rootfs|tarball|compose|iso}"
             echo ""
             echo "  rootfs   Generate rootfs from RPMs (dnf install in chroot)"
             echo "  tarball  Package base/ as maquilinux-rootfs-DATE.tar.xz"
-            echo "  iso      Build bootable live ISO (kernel+dracut+squashfs+grub)"
+            echo "  compose  Install images/profiles/<profile>.list into the build chroot"
+            echo "  iso      Build the live ISO of a profile (default live-console)"
             return 1
             ;;
         *)

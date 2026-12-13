@@ -62,7 +62,8 @@ mql repo update                  Regenerate repo metadata
 mql repo sync                    Publish to repo.maquilinux.org
 mql release rootfs               Generate rootfs from RPMs
 mql release tarball              Package rootfs as .tar.xz
-mql release iso                  Generate bootable live ISO
+mql release compose <profile>    Compose an image profile in the chroot
+mql release iso [profile]        Generate bootable live ISO
 mql test vm                      Boot in QEMU
 mql test smoke                   Run smoke tests
 mql config                       Show active config
