@@ -20,33 +20,25 @@ source "$MQL_PROJECT_ROOT/lib/arch.sh"
 # ============================================================================
 
 # mql_repo_update [arch]
-# Regenerate the repository metadata of the architectures of the table.
+# Regenerate repository metadata. Aggregate updates also include noarch.
 # arch: one architecture of lib/arch.sh, "all" or "both" (default: all)
 mql_repo_update() {
-    local arch="${1:-all}"
+    local arch="${1:-all}" rpms_dir="$MQL_PROJECT_ROOT/RPMS" repo_dir
+    local -a groupfile=()
 
-    check_repo_deps
+    check_repo_deps || return 1
+    if [[ -f "$MQL_PROJECT_ROOT/images/comps/comps.xml" ]]; then
+        groupfile=("--groupfile=$MQL_PROJECT_ROOT/images/comps/comps.xml")
+    fi
 
-    local rpms_dir="$MQL_PROJECT_ROOT/RPMS"
-
-    # The repository directory of an architecture comes from the table:
-    # update_arch x86_64 refreshes RPMS/x86_64, update_arch i686 refreshes
-    # RPMS/i686. A fork architecture gets its own directory the same way.
-    update_arch() {
-        local a="$1"
-        local name dir
-        name="$(arch_repo_dir "$a")" || return 1
-        dir="$rpms_dir/$name"
+    update_repo_dir() {
+        local name="$1" dir="$rpms_dir/$1"
         if [[ ! -d "$dir" ]]; then
             log_warn "RPMS/$name not found — skipping"
             return 0
         fi
         log_step "Updating repo metadata: $dir"
-        local groupfile=""
-        if [[ -f "$MQL_PROJECT_ROOT/images/comps/comps.xml" ]]; then
-            groupfile="--groupfile=$MQL_PROJECT_ROOT/images/comps/comps.xml"
-        fi
-        createrepo_c --update $groupfile "$dir"
+        createrepo_c --update "${groupfile[@]}" "$dir" || return 1
         log_ok "Metadata updated: $name"
     }
 
@@ -55,16 +47,20 @@ mql_repo_update() {
             local a
             while IFS= read -r a; do
                 [[ -n "$a" ]] || continue
-                update_arch "$a"
+                repo_dir="$(arch_repo_dir "$a")" || return 1
+                update_repo_dir "$repo_dir" || return 1
             done < <(arch_list)
+            if [[ -d "$rpms_dir/noarch" ]]; then
+                update_repo_dir noarch || return 1
+            fi
             ;;
         *)
-            if ! arch_is_known "$arch" 2>/dev/null; then
+            if ! repo_dir="$(arch_repo_dir "$arch" 2>/dev/null)"; then
                 log_error "Unknown architecture: $arch"
                 log_info "Known architectures: $(arch_list | tr '\n' ' ')"
                 return 1
             fi
-            update_arch "$(arch_canonical "$arch")"
+            update_repo_dir "$repo_dir"
             ;;
     esac
 }

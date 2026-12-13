@@ -211,14 +211,15 @@ mql_release_compose() {
         "--installroot=$installroot"
         "--releasever=${MQL_RELEASEVER:-26.4}"
         "--repofrompath=candidate,/mnt/repo/$repo_dir"
-        --repo=candidate
+        --repofrompath=candidate-noarch,/mnt/repo/noarch
+        --repo=candidate --repo=candidate-noarch
         --setopt=install_weak_deps=False
     )
+    local repo keys=""
     if [[ "${MQL_COMPOSE_UNSIGNED:-0}" == 1 ]]; then
         log_warn "MQL_COMPOSE_UNSIGNED=1: candidate packages are not signature-checked"
-        dnf+=(--setopt=candidate.gpgcheck=0)
     else
-        local keydir key keys=""
+        local keydir key
         keydir="$(get_rootfs_path)/merged/etc/pki/rpm-gpg"
         for key in "$keydir"/RPM-GPG-KEY-*; do
             [[ -f "$key" ]] && keys+="${keys:+,}file:///etc/pki/rpm-gpg/${key##*/}"
@@ -227,8 +228,14 @@ mql_release_compose() {
             log_error "No public key in /etc/pki/rpm-gpg of the build chroot (install maquilinux-release or set MQL_COMPOSE_UNSIGNED=1)"
             return 1
         fi
-        dnf+=(--setopt=candidate.gpgcheck=1 "--setopt=candidate.gpgkey=$keys")
     fi
+    for repo in candidate candidate-noarch; do
+        if [[ -n "$keys" ]]; then
+            dnf+=("--setopt=$repo.gpgcheck=1" "--setopt=$repo.gpgkey=$keys")
+        else
+            dnf+=("--setopt=$repo.gpgcheck=0")
+        fi
+    done
     dnf+=("${packages[@]}")
 
     local cmd="${dnf[*]}"

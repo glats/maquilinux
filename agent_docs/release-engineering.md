@@ -70,14 +70,14 @@ The canonical builder is `lib/iso.sh` (`mql release iso [profile]`, default
 `live-console`). It must run as root. `mql release compose <profile>` installs
 `images/profiles/<profile>.list` (one package or `@group` per line) with `dnf5
 --installroot` into `/var/tmp/maqui-compose/<profile>` of the build chroot from the
-candidate repository at `/mnt/repo/<arch>`, applies the image services, then
+candidate repositories at `/mnt/repo/<arch>` and `/mnt/repo/noarch`, applies the image services, then
 overlays `images/live/rootfs/` (the `maqui-autorun` script itself comes from the
 `maqui-installer` package). The overlay records
 how to undo itself in `/etc/maqui-live.files` (`restore <path>` or `rm <path>`).
-Compose always passes `--setopt=candidate.gpgcheck=1` and
-`--setopt=candidate.gpgkey=` with a `file://` URL for every
-`/etc/pki/rpm-gpg/RPM-GPG-KEY-*` of the build chroot (exit 1 if there is none).
-`MQL_COMPOSE_UNSIGNED=1` passes `candidate.gpgcheck=0` instead.
+Compose enables package signature checks on both candidate repositories, using
+a `file://` URL for each `/etc/pki/rpm-gpg/RPM-GPG-KEY-*` in the build chroot (exit 1
+if there are none). `MQL_COMPOSE_UNSIGNED=1` disables those checks for both
+repositories. Run `mql repo update all` after changing either repository.
 
 `mql release iso` then runs dracut in the installroot, masters
 `out/maquilinux-<releasever>-<profile>-<arch>.iso` with the volume ID

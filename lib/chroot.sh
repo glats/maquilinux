@@ -62,15 +62,19 @@ mql_chroot_mount() {
     mql_mount_missing "$sudo_cmd" --bind "$(get_project_root)/RPMS" "$disk/merged/mnt/repo" || return 1
 
     # Ensure yum.repos.d exists in overlay and write local repo config
+    source "$MQL_PROJECT_ROOT/lib/arch.sh" || return 1
+    local arch repo_dir
+    local -a repo_dirs=()
+    while IFS= read -r arch; do
+        repo_dir="$(arch_repo_dir "$arch")" || return 1
+        repo_dirs+=("$repo_dir")
+    done < <(arch_list)
+
     "$sudo_cmd" mkdir -p "$disk/merged/etc/yum.repos.d" || return 1
-    "$sudo_cmd" tee "$disk/merged/etc/yum.repos.d/maquilinux-local.repo" > /dev/null << 'REPOFILE' || return 1
-[maquilinux-local]
-name=Maqui Linux Local Repository
-baseurl=file:///mnt/repo
-enabled=1
-gpgcheck=0
-priority=1
-REPOFILE
+    for repo_dir in "${repo_dirs[@]}" noarch; do
+        printf '[maquilinux-local-%s]\nname=Maqui Linux Local Repository\nbaseurl=file:///mnt/repo/%s\nenabled=1\ngpgcheck=0\nskip_if_unavailable=1\npriority=1\n\n' \
+            "$repo_dir" "$repo_dir"
+    done | "$sudo_cmd" tee "$disk/merged/etc/yum.repos.d/maquilinux-local.repo" > /dev/null || return 1
 
     log_ok "Overlay mounted at $disk/merged"
 }

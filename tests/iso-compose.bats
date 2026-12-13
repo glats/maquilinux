@@ -133,19 +133,24 @@ ISO_OUT() { echo "$PROJ/out/maquilinux-26.4-live-console-x86_64.iso"; }
     [[ "$line" == *"dnf5 install -y --installroot=/var/tmp/maqui-compose/live-console"* ]]
     [[ "$line" == *"--releasever=26.4"* ]]
     [[ "$line" == *"--repofrompath=candidate,/mnt/repo/x86_64"* ]]
-    [[ "$line" == *"--repo=candidate"* ]]
+    [[ "$line" == *"--repo=candidate "* ]]
+    [[ "$line" == *"--repofrompath=candidate-noarch,/mnt/repo/noarch"* ]]
+    [[ "$line" == *"--repo=candidate-noarch "* ]]
     [[ "$line" == *"--setopt=install_weak_deps=False"* ]]
     [[ "$line" == *"filesystem linux @core dracut"* ]]
     [[ "$line" == *"--setopt=candidate.gpgcheck=1"* ]]
     [[ "$line" == *"--setopt=candidate.gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-maquilinux"* ]]
+    [[ "$line" == *"--setopt=candidate-noarch.gpgcheck=1"* ]]
+    [[ "$line" == *"--setopt=candidate-noarch.gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-maquilinux"* ]]
     [[ "$line" == "chroot $DISK/merged "* ]]
 }
 
-@test "MQL_COMPOSE_UNSIGNED=1 turns the candidate gpgcheck off" {
+@test "MQL_COMPOSE_UNSIGNED=1 turns both candidate gpgchecks off" {
     MQL_COMPOSE_UNSIGNED=1 run mql_release_compose live-console
     [ "$status" -eq 0 ]
     grep dnf5 "$STUB_LOG" | grep -q -- '--setopt=candidate.gpgcheck=0'
-    ! grep dnf5 "$STUB_LOG" | grep -q 'gpgcheck=1'
+    grep dnf5 "$STUB_LOG" | grep -q -- '--setopt=candidate-noarch.gpgcheck=0'
+    ! grep dnf5 "$STUB_LOG" | grep -Eq 'gpgcheck=1|gpgkey='
 }
 
 @test "compose without a public key in the chroot exits 1 unless unsigned" {
