@@ -49,6 +49,61 @@ fixture_snapshot() {
     snapshot create fixture
 }
 
+@test "a symlinked base is captured as a real tree" {
+    mv "$MQL_ROOTFS/base" "$MQL_SNAPSHOT_DIR/historical"
+    ln -s "$MQL_SNAPSHOT_DIR/historical" "$MQL_ROOTFS/base"
+    run fixture_snapshot
+    [ "$status" -eq 0 ]
+    [ ! -L "$SNAPSHOT/base" ]
+    [ "$(< "$SNAPSHOT/base/file")" = payload ]
+    run snapshot verify "$NAME"
+    [ "$status" -eq 0 ]
+}
+
+@test "base snapshot refuses a target nested inside the resolved source" {
+    mv "$MQL_ROOTFS/base" "$MQL_SNAPSHOT_DIR/historical"
+    ln -s "$MQL_SNAPSHOT_DIR/historical" "$MQL_ROOTFS/base"
+    export MQL_SNAPSHOT_DIR="$MQL_ROOTFS/base/nested"
+    mkdir "$MQL_SNAPSHOT_DIR"
+    run fixture_snapshot
+    [ "$status" -eq 1 ]
+    [[ "$output" == *'outside the base tree'* ]]
+    [ ! -e "$COPY_LOG" ]
+}
+
+@test "create-upper snapshots and verifies only the writable layer" {
+    mkdir -p "$MQL_ROOTFS/layers/upper"
+    printf 'overlay payload\n' > "$MQL_ROOTFS/layers/upper/file"
+    run snapshot create-upper fixture
+    [ "$status" -eq 0 ]
+    [ ! -e "$SNAPSHOT/base" ]
+    [ "$(< "$SNAPSHOT/upper/file")" = 'overlay payload' ]
+    run snapshot verify "$NAME"
+    [ "$status" -eq 0 ]
+}
+
+@test "create-upper refuses a missing writable layer" {
+    run snapshot create-upper fixture
+    [ "$status" -eq 1 ]
+    [[ "$output" == *'layers/upper'* ]]
+    [ ! -e "$COPY_LOG" ]
+}
+
+@test "verification rejects a snapshot holding both kinds of tree" {
+    fixture_snapshot
+    mkdir "$SNAPSHOT/upper"
+    run snapshot verify "$NAME"
+    [ "$status" -eq 1 ]
+    [[ "$output" == *'Snapshot holds no single tree'* ]]
+}
+
+@test "verification rejects a snapshot without a tree" {
+    mkdir "$SNAPSHOT"
+    run snapshot verify "$NAME"
+    [ "$status" -eq 1 ]
+    [[ "$output" == *'Snapshot holds no single tree'* ]]
+}
+
 @test "snapshot creation uses reflinks and publishes only a verified complete tree" {
     mkdir "$MQL_ROOTFS/base/dir"
     printf 'line break in filename\n' > "$MQL_ROOTFS/base/dir/"$'new\nline'

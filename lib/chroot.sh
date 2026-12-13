@@ -16,42 +16,54 @@ source "$MQL_PROJECT_ROOT/lib/common.sh"
 # Mount / Unmount
 # ============================================================================
 
+mql_mount_missing() {
+    local sudo_cmd="$1" target="${!#}"
+    shift
+    if ! mountpoint -q "$target" 2>/dev/null; then
+        "$sudo_cmd" mount "$@" || return 1
+    fi
+}
+
 # mql_chroot_mount [disk_path]
 # Mount overlayfs + virtual filesystems + workspace bind mount.
 mql_chroot_mount() {
     local disk="${1:-$(get_rootfs_path)}"
-    local sudo_cmd
+    local sudo_cmd day
     sudo_cmd="$(find_sudo)" || { log_error "sudo not found"; return 1; }
 
-    log_step "Mounting overlay at $disk/merged"
+    if ! mountpoint -q "$disk/merged" 2>/dev/null; then
+        day="$(date +%Y%m%d)" || return 1
+        MQL_ROOTFS="$disk" "$MQL_PROJECT_ROOT/mql" backup snapshot create "mount-$day" || return 1
 
-    # Create workspace mountpoint inside merged
-    "$sudo_cmd" mkdir -p "$disk/merged/mnt/workspace"
+        log_step "Mounting overlay at $disk/merged"
+        "$sudo_cmd" mkdir -p "$disk/layers/upper" "$disk/layers/work" "$disk/merged" || return 1
 
-    # Mount overlayfs
-    "$sudo_cmd" mount -t overlay overlay \
-        -o lowerdir="$disk/base",upperdir="$disk/layers/upper",workdir="$disk/layers/work" \
-        "$disk/merged"
+        # Mount overlayfs
+        "$sudo_cmd" mount -t overlay overlay \
+            -o lowerdir="$disk/base",upperdir="$disk/layers/upper",workdir="$disk/layers/work" \
+            "$disk/merged" || return 1
+    fi
 
     # Mount virtual filesystems
-    "$sudo_cmd" mount -t proc proc        "$disk/merged/proc"
-    "$sudo_cmd" mount --bind /dev         "$disk/merged/dev"
-    "$sudo_cmd" mount -t devpts devpts    "$disk/merged/dev/pts"
-    "$sudo_cmd" mount --bind /sys         "$disk/merged/sys"
-    "$sudo_cmd" mount -t tmpfs tmpfs      "$disk/merged/run"
-    "$sudo_cmd" mount --bind /dev/shm     "$disk/merged/dev/shm"
+    mql_mount_missing "$sudo_cmd" -t proc proc     "$disk/merged/proc" || return 1
+    mql_mount_missing "$sudo_cmd" --bind /dev      "$disk/merged/dev" || return 1
+    mql_mount_missing "$sudo_cmd" -t devpts devpts "$disk/merged/dev/pts" || return 1
+    mql_mount_missing "$sudo_cmd" --bind /sys      "$disk/merged/sys" || return 1
+    mql_mount_missing "$sudo_cmd" -t tmpfs tmpfs   "$disk/merged/run" || return 1
+    mql_mount_missing "$sudo_cmd" --bind /dev/shm  "$disk/merged/dev/shm" || return 1
 
     # Bind workspace (project root) into chroot
-    "$sudo_cmd" mount --bind "$(get_project_root)" "$disk/merged/mnt/workspace"
+    "$sudo_cmd" mkdir -p "$disk/merged/mnt/workspace" || return 1
+    mql_mount_missing "$sudo_cmd" --bind "$(get_project_root)" "$disk/merged/mnt/workspace" || return 1
 
     # Bind RPMS specifically at /mnt/repo for DNF5 local repo access
     # gpgcheck=0: no rpm-sign/gpg-sequoia in bootstrap phase yet
-    "$sudo_cmd" mkdir -p "$disk/merged/mnt/repo"
-    "$sudo_cmd" mount --bind "$(get_project_root)/RPMS" "$disk/merged/mnt/repo"
+    "$sudo_cmd" mkdir -p "$disk/merged/mnt/repo" || return 1
+    mql_mount_missing "$sudo_cmd" --bind "$(get_project_root)/RPMS" "$disk/merged/mnt/repo" || return 1
 
     # Ensure yum.repos.d exists in overlay and write local repo config
-    "$sudo_cmd" mkdir -p "$disk/merged/etc/yum.repos.d"
-    "$sudo_cmd" tee "$disk/merged/etc/yum.repos.d/maquilinux-local.repo" > /dev/null << 'REPOFILE'
+    "$sudo_cmd" mkdir -p "$disk/merged/etc/yum.repos.d" || return 1
+    "$sudo_cmd" tee "$disk/merged/etc/yum.repos.d/maquilinux-local.repo" > /dev/null << 'REPOFILE' || return 1
 [maquilinux-local]
 name=Maqui Linux Local Repository
 baseurl=file:///mnt/repo
@@ -217,7 +229,7 @@ mql_chroot_promote() {
     sudo_cmd="$(find_sudo)" || { log_error "sudo not found"; return 1; }
 
     log_warn "PROMOTE: Merge overlay into base rootfs — this is irreversible!"
-    log_warn "Consider running 'mql backup create pre-promote' first."
+    MQL_ROOTFS="$disk" "$MQL_PROJECT_ROOT/mql" backup snapshot create pre-promote || return 1
 
     if ! confirm "Proceed with promote?"; then
         log_info "Promote cancelled"
@@ -228,7 +240,7 @@ mql_chroot_promote() {
     mql_chroot_umount "$disk"
 
     log_step "Merging upper into base"
-    "$sudo_cmd" rsync -a --inplace "$disk/layers/upper/" "$disk/base/"
+    "$sudo_cmd" rsync -a --inplace "$disk/layers/upper/" "$disk/base/" || return 1
 
     log_step "Clearing overlay layers"
     "$sudo_cmd" rm -rf "$disk/layers/upper/"* "$disk/layers/work/"* 2>/dev/null || true

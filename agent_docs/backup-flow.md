@@ -3,35 +3,33 @@
 
 ## Philosophy
 
-Never delete or overwrite backups. Use local snapshots to protect the build
-base from bad changes and separate archives to protect against disk failure.
+Never delete or overwrite backups. Use local reflink snapshots to protect the
+writable build layer and the base, and separate archives against disk failure.
 
-## Per-spec build snapshots
+## Snapshot gates
 
 Set `MQL_SNAPSHOT_DIR` in the runner's unversioned `mql.local`. It must be an
-existing directory outside the base tree, on the same reflink-capable
-filesystem as the base. On the build host, run with enough privileges to read
-the base and preserve its ownership, extended attributes, and device nodes.
+existing directory outside the source trees and on the same reflink-capable
+filesystem. Run on the build host with enough privileges to read the trees and
+preserve ownership, extended attributes, and device nodes.
 
-Both `mql build` and the CI RPM job run the same gate on the host for every spec:
+| Operation | Verified snapshot | Failure handling |
+|-----------|-------------------|------------------|
+| Fresh `mql chroot --mount` | `base`, before mounting the selected rootfs | Stop before mounting if the snapshot fails. If a later bind mount fails, fix the cause and rerun the mount command; existing mounts and files are kept. |
+| Each `mql build` spec, including in CI | `layers/upper` before and after the build, even if the build fails | A failed pre-snapshot stops the build; a failed post-snapshot fails the job, blocks publication, and keeps built RPMs. |
+| `mql chroot --promote` | `base`, before asking for confirmation | A failed snapshot stops promotion without prompting. |
 
-1. `mql backup snapshot create pre-<spec>` copies and verifies the base. A failure
-   stops the build before it starts.
-2. Build the RPMs in the chroot.
-3. `mql backup snapshot create post-<spec>` copies and verifies the base again,
-   even if the build failed. A post-snapshot failure fails the CI job before
-   publication and leaves any built RPMs in place.
-
-Snapshots capture the base only, not the active overlay. They share the base's
-disk and do **not** protect against disk failure. Creation never falls back to
-a full copy, overwrites a snapshot, or deletes an incomplete one. Failed
-copies and verification failures leave a `.partial` directory rather than a
-finished snapshot. The build does not automatically restore any backup.
+An already mounted overlay can be resumed without another base snapshot.
+Snapshots share the source disk and do **not** protect against disk failure.
+Creation never falls back to a full copy, overwrites a snapshot, or deletes an
+incomplete one. Failed copies and verification failures leave a `.partial`
+directory rather than a finished snapshot. Builds never restore automatically.
 
 To create a snapshot outside the build gate or recheck a finished snapshot:
 
 ```bash
 mql backup snapshot create <tag>
+mql backup snapshot create-upper <tag>
 mql backup snapshot verify <name>
 ```
 

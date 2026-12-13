@@ -115,16 +115,20 @@ PY
 }
 
 base_snapshot_verify_tree() {
-    local snapshot="$1" manifest="$1/manifest.jsonl"
+    local snapshot="$1" manifest="$1/manifest.jsonl" tree
+    if [[ -d "$snapshot/base" && ! -L "$snapshot/base" && ! -e "$snapshot/upper" && ! -L "$snapshot/upper" ]]; then
+        tree="$snapshot/base"
+    elif [[ -d "$snapshot/upper" && ! -L "$snapshot/upper" && ! -e "$snapshot/base" && ! -L "$snapshot/base" ]]; then
+        tree="$snapshot/upper"
+    else
+        log_error "Snapshot holds no single tree: $snapshot"
+        return 1
+    fi
     if [[ ! -f "$manifest" || -L "$manifest" ]]; then
         log_error "Missing snapshot manifest: $manifest"
         return 1
     fi
-    if [[ ! -d "$snapshot/base" || -L "$snapshot/base" ]]; then
-        log_error "Missing snapshot base tree: $snapshot/base"
-        return 1
-    fi
-    base_snapshot_manifest verify "$snapshot/base" "$manifest"
+    base_snapshot_manifest verify "$tree" "$manifest"
 }
 
 base_snapshot_dir() {
@@ -158,27 +162,32 @@ base_snapshot_verify() {
     log_ok "Snapshot verified: $name"
 }
 
-base_snapshot_create() {
-    local tag="${1:-}" directory base base_device snapshot_device
-    if [[ $# -ne 1 ]] || ! base_snapshot_valid_name "$tag"; then
-        log_error "Usage: mql backup snapshot create <tag>"
+base_snapshot_create_tree() {
+    local tag="$1" kind="$2" directory tree tree_device snapshot_device
+    if [[ $# -ne 2 ]] || ! base_snapshot_valid_name "$tag"; then
+        log_error "Usage: mql backup snapshot {create <tag>|create-upper <tag>}"
         return 1
     fi
+    tree="$(get_rootfs_path)" || return 1
+    case "$kind" in
+        base) tree="$tree/base" ;;
+        upper) tree="$tree/layers/upper" ;;
+        *) return 1 ;;
+    esac
     directory="$(base_snapshot_dir)" || return 1
-    base="$(get_rootfs_path)/base"
-    if [[ ! -d "$base" ]]; then
-        log_error "Base directory not found: $base"
+    if [[ ! -d "$tree" ]]; then
+        log_error "Snapshot source directory not found: $tree"
         return 1
     fi
-    base="$(realpath -e -- "$base")" || return 1
-    if [[ "$directory" == "$base" || "$directory" == "$base/"* ]]; then
-        log_error "Snapshot directory must be outside the base tree"
+    tree="$(realpath -e -- "$tree")" || return 1
+    if [[ "$directory" == "$tree" || "$directory" == "${tree%/}/"* ]]; then
+        log_error "Snapshot directory must be outside the $kind tree"
         return 1
     fi
-    base_device="$(stat -c %d -- "$base")" || return 1
+    tree_device="$(stat -c %d -- "$tree")" || return 1
     snapshot_device="$(stat -c %d -- "$directory")" || return 1
-    if [[ "$base_device" != "$snapshot_device" ]]; then
-        log_error "Snapshot directory must be on the same filesystem as the base"
+    if [[ "$tree_device" != "$snapshot_device" ]]; then
+        log_error "Snapshot directory must be on the same filesystem as the $kind tree"
         return 1
     fi
 
@@ -191,11 +200,11 @@ base_snapshot_create() {
         return 1
     fi
     mkdir -- "$partial" || return 1
-    if ! cp -a --reflink=always -- "$base" "$partial/base"; then
+    if ! cp -a --reflink=always -- "$tree" "$partial/$kind"; then
         log_error "Reflink copy failed; incomplete snapshot retained: $partial"
         return 1
     fi
-    base_snapshot_manifest write "$base" > "$partial/manifest.jsonl" || return 1
+    base_snapshot_manifest write "$tree" > "$partial/manifest.jsonl" || return 1
     base_snapshot_verify_tree "$partial" || return 1
 
     if ! mv -T -n -- "$partial" "$snapshot" || [[ -e "$partial" ]]; then
@@ -205,12 +214,17 @@ base_snapshot_create() {
     log_ok "Snapshot created and verified: $snapshot"
 }
 
+base_snapshot_create() {
+    base_snapshot_create_tree "${1:-}" base "${@:2}"
+}
+
 mql_base_snapshot() {
     local subcmd="${1:-}"
     shift || true
     case "$subcmd" in
         create) base_snapshot_create "$@" ;;
+        create-upper) base_snapshot_create_tree "${1:-}" upper "${@:2}" ;;
         verify) base_snapshot_verify "$@" ;;
-        *) log_error "Usage: mql backup snapshot {create <tag>|verify <name>}"; return 1 ;;
+        *) log_error "Usage: mql backup snapshot {create <tag>|create-upper <tag>|verify <name>}"; return 1 ;;
     esac
 }

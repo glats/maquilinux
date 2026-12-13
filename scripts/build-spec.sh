@@ -97,6 +97,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TOPDIR="$(dirname "$SCRIPT_DIR")"
 
 # Load config files (order: mql.conf then mql.local)
+pre_rootfs="${MQL_ROOTFS:-}"
 if [[ -f "$TOPDIR/mql.conf" ]]; then
   source "$TOPDIR/mql.conf" 2>/dev/null || true
 fi
@@ -105,7 +106,7 @@ if [[ -f "$TOPDIR/mql.local" ]]; then
 fi
 
 # Resolve rootfs path via lib/common.sh helper
-MQL_ROOTFS="$(get_rootfs_path)"
+MQL_ROOTFS="${pre_rootfs:-$(get_rootfs_path)}"
 
 # Chroot target (overlay merged directory)
 CHROOT_TARGET="$MQL_ROOTFS/merged"

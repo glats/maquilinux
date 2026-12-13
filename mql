@@ -105,8 +105,9 @@ COMMANDS:
   backup                Backup and restore rootfs
     create [tag]        Create archive with optional tag
     verify <archive>    Verify an archive, entry count, and checksum
-    snapshot create <tag>   Create and verify a reflink snapshot of the base
-    snapshot verify <name>  Verify a snapshot against its manifest
+    snapshot create <tag>        Create and verify a reflink snapshot of the base
+    snapshot create-upper <tag>  Create and verify a reflink snapshot of the writable layer
+    snapshot verify <name>       Verify a snapshot against its manifest
     list                List available archives
     restore [tag|file]  Restore backup (destructive)
 

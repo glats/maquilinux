@@ -124,6 +124,9 @@ prints the plan of the job and does nothing.
 
 ```
 mql backup create [tag]          Create full rootfs backup
+mql backup snapshot create <tag>        Verify and save the base
+mql backup snapshot create-upper <tag>  Verify and save the writable overlay
+mql backup snapshot verify <name>       Recheck a saved snapshot
 mql backup list                  List all backups with metadata
 mql backup restore <name>        Restore rootfs from backup
 ```

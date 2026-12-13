@@ -4,20 +4,20 @@ setup() {
     local root
     root="$(cd "$BATS_TEST_DIRNAME/.." && pwd)"
     WORK="$BATS_TEST_TMPDIR"
-    mkdir -p "$WORK"/{bin,scripts,SPECS,RPMS/x86_64,rootfs/base,snapshots}
+    mkdir -p "$WORK"/{bin,scripts,SPECS,RPMS/x86_64,rootfs/base,rootfs/layers/upper,snapshots}
     ln -s "$root/mql" "$WORK/mql"
     ln -s "$root/lib" "$WORK/lib"
     ln -s "$root/scripts/build-chain.sh" "$WORK/scripts/build-chain.sh"
     export MQL_PROJECT_ROOT="$WORK" MQL_ROOTFS="$WORK/rootfs" MQL_SNAPSHOT_DIR="$WORK/snapshots"
     export CALLS="$WORK/calls" REAL_CP="$(type -P cp)"
     : > "$CALLS"
-    printf 'payload\n' > "$MQL_ROOTFS/base/file"
+    printf 'payload\n' > "$MQL_ROOTFS/layers/upper/file"
     touch "$WORK/SPECS/"{fixture,other}.spec
     cat > "$WORK/bin/cp" <<'EOF'
 #!/usr/bin/env bash
 [[ "$1" == -a && "$2" == --reflink=always && "$3" == -- ]] || exec "$REAL_CP" "$@"
 name=${5#"$MQL_SNAPSHOT_DIR/20260101-010101-000000000-"}
-tag=${name%.partial/base}
+tag=${name%.partial/upper}
 printf '%s\n' "$tag" >> "$CALLS"
 "$REAL_CP" -a -- "$4" "$5" || exit
 if [[ "$tag" == "${CORRUPT_SNAPSHOT:-}" ]]; then
@@ -80,6 +80,15 @@ ci_build() {
     run "$WORK/mql" build fixture --both
     [ "$status" -eq 0 ]
     [ "$(< "$CALLS")" = $'pre-fixture\nbuild-fixture --both\npost-fixture' ]
+}
+
+@test "the build script validates the same explicit rootfs as the snapshot gate" {
+    cp "$BATS_TEST_DIRNAME/../scripts/build-spec.sh" "$WORK/scripts/real-build-spec.sh"
+    printf 'MQL_ROOTFS=%s/local-rootfs\n' "$WORK" > "$WORK/mql.local"
+    printf '#!/usr/bin/env bash\nexit 1\n' > "$WORK/bin/mountpoint"
+    run "$WORK/scripts/real-build-spec.sh" fixture
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"Overlay not mounted at $MQL_ROOTFS/merged"* ]]
 }
 
 @test "manual build takes a post snapshot after a failed build without masking the build failure" {

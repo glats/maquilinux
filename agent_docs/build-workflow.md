@@ -29,12 +29,8 @@ Mounts overlay and drops into shell. Workspace: `/mnt/workspace`, repo: `/mnt/re
 
 ### 4. Pre-build backup
 
-```bash
-mql backup create pre-build-<package>
-```
-
-Creates a rootfs snapshot before building. Restore with
-`mql backup restore pre-build-<package>` if the build fails.
+`mql build` verifies a snapshot of the writable overlay before building.
+If the snapshot fails, the build does not start.
 See [backup-flow.md](backup-flow.md).
 
 ### 5. Build the RPM
@@ -101,14 +97,9 @@ Rebuilds repo index so new packages are available as dependencies.
 
 ### 9. Post-build backup
 
-```bash
-mql backup create post-build-<package>
-```
-
-Snapshot after a successful build. On failure, restore pre-build instead:
-```bash
-mql backup restore pre-build-<package>
-```
+`mql build` verifies another writable-layer snapshot after each build attempt,
+even on failure. A failed snapshot fails the build command and keeps any RPMs
+already produced; no backup is restored automatically.
 See [backup-flow.md](backup-flow.md).
 
 ## Related Docs

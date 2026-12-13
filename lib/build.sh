@@ -85,7 +85,7 @@ mql_build() {
         exit 1
     fi
     
-    if ! "$MQL_PROJECT_ROOT/mql" backup snapshot create "pre-$spec_name"; then
+    if ! "$MQL_PROJECT_ROOT/mql" backup snapshot create-upper "pre-$spec_name"; then
         log_error "Pre-build snapshot failed; build not started: $spec_name"
         return "$BUILD_BACKUP_FAILURE"
     fi
@@ -96,7 +96,7 @@ mql_build() {
     local build_status=0
     "$MQL_PROJECT_ROOT/scripts/build-spec.sh" "$spec_name" "${extra_args[@]}" || build_status=$?
 
-    if ! "$MQL_PROJECT_ROOT/mql" backup snapshot create "post-$spec_name"; then
+    if ! "$MQL_PROJECT_ROOT/mql" backup snapshot create-upper "post-$spec_name"; then
         log_error "Post-build snapshot failed; any built RPMs were retained: $spec_name"
         return "$BUILD_BACKUP_FAILURE"
     fi
