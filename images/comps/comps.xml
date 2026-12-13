@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE comps PUBLIC "-//Red Hat, Inc.//DTD Comps info//EN" "comps.dtd">
+<comps>
+  <group>
+    <id>maqui-desktop-plasma</id>
+    <name>KDE Plasma Desktop</name>
+    <description>KDE Plasma desktop environment</description>
+    <default>false</default>
+    <uservisible>true</uservisible>
+    <packagelist>
+    </packagelist>
+  </group>
+
+  <group>
+    <id>maqui-flatpak</id>
+    <name>Flatpak Support</name>
+    <description>Flatpak application sandbox and runtime support</description>
+    <default>false</default>
+    <uservisible>true</uservisible>
+    <packagelist>
+    </packagelist>
+  </group>
+
+  <group>
+    <id>maqui-snapshots</id>
+    <name>Snapshot Support</name>
+    <description>Btrfs snapshot and rollback support</description>
+    <default>false</default>
+    <uservisible>true</uservisible>
+    <packagelist>
+    </packagelist>
+  </group>
+
+  <group>
+    <id>maqui-fwupd</id>
+    <name>Firmware Updates</name>
+    <description>fwupd firmware update daemon and tools</description>
+    <default>false</default>
+    <uservisible>true</uservisible>
+    <packagelist>
+    </packagelist>
+  </group>
+
+  <group>
+    <id>maqui-desktop-xfce</id>
+    <name>Xfce Desktop</name>
+    <description>Xfce desktop environment</description>
+    <default>false</default>
+    <uservisible>true</uservisible>
+    <packagelist>
+    </packagelist>
+  </group>
+
+  <group>
+    <id>maqui-desktop-mate</id>
+    <name>MATE Desktop</name>
+    <description>MATE desktop environment</description>
+    <default>false</default>
+    <uservisible>true</uservisible>
+    <packagelist>
+    </packagelist>
+  </group>
+
+  <group>
+    <id>maqui-desktop-lxqt</id>
+    <name>LXQt Desktop</name>
+    <description>LXQt desktop environment</description>
+    <default>false</default>
+    <uservisible>true</uservisible>
+    <packagelist>
+    </packagelist>
+  </group>
+
+  <group>
+    <id>maqui-desktop-cinnamon</id>
+    <name>Cinnamon Desktop</name>
+    <description>Cinnamon desktop environment</description>
+    <default>false</default>
+    <uservisible>true</uservisible>
+    <packagelist>
+    </packagelist>
+  </group>
+
+  <group>
+    <id>maqui-desktop-gnome</id>
+    <name>GNOME Desktop</name>
+    <description>GNOME desktop environment</description>
+    <default>false</default>
+    <uservisible>true</uservisible>
+    <packagelist>
+    </packagelist>
+  </group>
+</comps>
