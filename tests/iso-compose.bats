@@ -19,7 +19,7 @@ setup() {
     ln -s "$ROOT/images/live" "$PROJ/images/live"
     ln -s "$ROOT/images/services" "$PROJ/images/services"
     git -C "$PROJ" init >/dev/null 2>&1
-    git -C "$PROJ" -c user.email=t@example.com -c user.name=t \
+    git -C "$PROJ" -c user.email=t@example.com -c user.name=t -c commit.gpgsign=false \
         commit --allow-empty -qm init >/dev/null 2>&1
 
     printf '%s\n' '# the test profile' '' 'filesystem' '  linux  ' '@core' \
@@ -76,7 +76,7 @@ while [ $# -gt 0 ]; do
         *) staging="$1"; shift ;;
     esac
 done
-( cd "$staging" && find . -type f | sort ) > "$STUB_LOG.staging"
+( cd "$staging" && find . -type f | LC_ALL=C sort ) > "$STUB_LOG.staging"
 cp "$staging/boot/grub/grub.cfg" "$STUB_LOG.grub.cfg"
 printf 'iso\n' > "$out"
 EOF

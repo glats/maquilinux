@@ -44,6 +44,7 @@ EOF
     git -C "$GITDIR" init >/dev/null 2>&1
     git -C "$GITDIR" config user.email test@example.com
     git -C "$GITDIR" config user.name test
+    git -C "$GITDIR" config commit.gpgsign false
     printf 'x\n' > "$GITDIR/f"
     git -C "$GITDIR" add f
     git -C "$GITDIR" commit -qm init
