@@ -58,7 +58,13 @@ also records it as a manifest input. The shipped R1 probe set is
 `tests/fixtures/probes/live-r1.sh`: root user, kernel release, `dhcpcd`
 started, a default IPv4 route within 30 seconds, DNS for
 `repo.maquilinux.org` and an HTTPS fetch of the 26.4 `repomd.xml`; it needs
-`--net user`.
+`--net user`. The R1.6 set is `tests/fixtures/probes/signed-r1.sh` (five
+markers, `--expect 5`, `--net user`): the media also holds `unsigned.rpm`,
+`altered.rpm`, `untrusted.rpm`, `trusted.rpm` and `public-package`; probes 1-3
+require `dnf5 --disable-repo='*' --setopt=localpkg_gpgcheck=1 install` to
+refuse each bad fixture for a signature or digest reason, probe 4 installs the
+trusted one and probe 5 installs the named public package. The guest must
+already trust the release key, and must not trust the untrusted fixture key.
 
 ### plan
 
