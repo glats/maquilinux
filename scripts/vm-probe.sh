@@ -12,17 +12,21 @@
 #       prints MAQUI_PROBE_<n>_EXIT:<code>. Prints one line per probe
 #       ("probe <n> exit <code>") plus "shutdown clean|missing".
 #   plan --iso ISO --evidence DIR [--arch A] [--timeout S] [--memory M]
-#        [--cpus C] [--net none|user]
+#        [--cpus C] [--net none|user] [--firmware bios|uefi]
+#        [--probe-media FILE]
 #       Print the exact qemu command, one argument per line.
 #   run --iso ISO --evidence DIR --expect N --manifest FILE
 #       [--arch A] [--timeout S] [--memory M] [--cpus C] [--net none|user]
+#       [--firmware bios|uefi] [--probe-media FILE] [--stage S]
+#       [--odd-task T]
 #       Execute the plan, parse the serial log and write an evidence manifest.
 #
 # Exit codes: 0 success, 1 guest failure, 2 usage or malformed input.
 #
 # The emulator binary follows lib/arch.sh: the default architecture is the
 # first entry of arch_list, MQL_ARCH and --arch override it in that order. No
-# disks, shares or hostfwd are ever passed to qemu.
+# disks, shares or hostfwd are ever passed to qemu. UEFI firmware comes from
+# the runner-local MQL_OVMF_CODE and MQL_OVMF_VARS; a missing one is exit 2.
 
 set -euo pipefail
 
@@ -34,7 +38,7 @@ fi
 
 # The architecture table: the emulator binary follows it. Pure data, safe to
 # source under set -euo pipefail.
-# shellcheck source=lib/arch.sh
+# shellcheck disable=SC1091
 source "$MQL_PROJECT_ROOT/lib/arch.sh"
 
 # Defaults. The marker protocol and the qemu command shape are fixed by the
@@ -43,6 +47,9 @@ DEFAULT_TIMEOUT=300
 DEFAULT_MEMORY=2G
 DEFAULT_CPUS=2
 DEFAULT_NET=none
+DEFAULT_FIRMWARE=bios
+DEFAULT_STAGE=R1
+DEFAULT_ODD_TASK=cli-mvp/T2
 
 usage() {
     cat >&2 <<'EOF'
@@ -52,11 +59,16 @@ Commands:
   parse LOG [--expect N]
       Parse a serial log for the marker protocol.
   plan --iso ISO --evidence DIR [--arch A] [--timeout S] [--memory M]
-       [--cpus C] [--net none|user]
+       [--cpus C] [--net none|user] [--firmware bios|uefi]
+       [--probe-media FILE] [--disk IMAGE]
       Print the exact qemu command, one argument per line.
   run --iso ISO --evidence DIR --expect N --manifest FILE
       [--arch A] [--timeout S] [--memory M] [--cpus C] [--net none|user]
+      [--firmware bios|uefi] [--probe-media FILE] [--disk IMAGE] [--stage S] [--odd-task T]
       Run the probe and write an evidence manifest.
+
+UEFI needs MQL_OVMF_CODE and MQL_OVMF_VARS (runner-local).
+No disks are passed by default; --disk attaches an existing image.
 
 Exit codes: 0 success, 1 guest failure, 2 usage or malformed input.
 EOF
@@ -81,12 +93,61 @@ _resolve_arch() {
     arch_canonical "$arch"
 }
 
+# _firmware_check <firmware> - validate the firmware name and, for uefi, the
+# runner-local OVMF files. Returns 2 with a message on any problem.
+_firmware_check() {
+    case "$1" in
+        bios) return 0 ;;
+        uefi)
+            if [[ -z "${MQL_OVMF_CODE:-}" || ! -r "$MQL_OVMF_CODE" ]]; then
+                echo "vm-probe: uefi needs a readable MQL_OVMF_CODE" >&2
+                return 2
+            fi
+            if [[ -z "${MQL_OVMF_VARS:-}" || ! -r "$MQL_OVMF_VARS" ]]; then
+                echo "vm-probe: uefi needs a readable MQL_OVMF_VARS" >&2
+                return 2
+            fi
+            ;;
+        *)
+            echo "vm-probe: --firmware must be bios or uefi" >&2
+            return 2
+            ;;
+    esac
+}
+
+# _firmware_machine <firmware> - print the -machine value.
+_firmware_machine() {
+    if [[ "$1" == "uefi" ]]; then echo q35; else echo pc; fi
+}
+
+# _firmware_drives <firmware> <evidence> - print the pflash drive arguments
+# (nothing for bios), one per line.
+_firmware_drives() {
+    [[ "$1" == "uefi" ]] || return 0
+    printf '%s\n' \
+        -drive \
+        "if=pflash,format=raw,readonly=on,file=${MQL_OVMF_CODE}" \
+        -drive \
+        "if=pflash,format=raw,file=${2}/OVMF_VARS.fd"
+}
+
+# _firmware_prepare <firmware> <evidence> - give the guest its own writable
+# copy of the OVMF variable store. A fresh copy replaces any previous one.
+_firmware_prepare() {
+    [[ "$1" == "uefi" ]] || return 0
+    cp -f "$MQL_OVMF_VARS" "$2/OVMF_VARS.fd"
+    chmod u+w "$2/OVMF_VARS.fd"
+}
+
 # _plan_args <iso> <evidence> <arch> <timeout> <memory> <cpus> <net>
+#            <firmware> <probe-media> <disk>
 # Print the qemu command, one argument per line.
 _plan_args() {
     local iso="$1" evidence="$2" arch="$3" timeout="$4" memory="$5" cpus="$6" net="$7"
-    local qemu serial
+    local firmware="$8" probe_media="$9" disk="${10:-}"
+    local qemu serial machine
     qemu="$(arch_qemu_system "$arch")" || return 2
+    machine="$(_firmware_machine "$firmware")"
     serial="file:${evidence}/serial.log"
     printf '%s\n' \
         timeout \
@@ -96,15 +157,28 @@ _plan_args() {
         "$qemu" \
         -no-user-config \
         -machine \
-        pc \
+        "$machine" \
         -accel \
         kvm \
         -m \
         "$memory" \
         -smp \
-        "$cpus" \
+        "$cpus"
+    _firmware_drives "$firmware" "$evidence"
+    printf '%s\n' \
         -cdrom \
-        "$iso" \
+        "$iso"
+    if [[ -n "$probe_media" ]]; then
+        printf '%s\n' \
+            -drive \
+            "file=${probe_media},media=cdrom,readonly=on"
+    fi
+    if [[ -n "$disk" ]]; then
+        printf '%s\n' \
+            -drive \
+            "file=${disk},if=virtio"
+    fi
+    printf '%s\n' \
         -boot \
         order=d \
         -display \
@@ -147,8 +221,8 @@ _parse_serial() {
         if [[ "$line" =~ MAQUI_PROBE_([0-9]+)_EXIT:([0-9]+)[[:space:]]*$ ]]; then
             n="${BASH_REMATCH[1]}"
             code="${BASH_REMATCH[2]}"
-            PROBE_SEEN[$n]=1
-            PROBE_CODE[$n]="$code"
+            PROBE_SEEN[n]=1
+            PROBE_CODE[n]="$code"
             continue
         fi
         # A marker that starts a line but carries no numeric code is malformed,
@@ -232,7 +306,7 @@ cmd_parse() {
 # followed by the remaining args.
 _parse_common() {
     iso="" evidence="" arch="" timeout="$DEFAULT_TIMEOUT" memory="$DEFAULT_MEMORY" \
-        cpus="$DEFAULT_CPUS" net="$DEFAULT_NET"
+        cpus="$DEFAULT_CPUS" net="$DEFAULT_NET" firmware="$DEFAULT_FIRMWARE" probe_media="" disk=""
     local saw_iso="" saw_evidence=""
     while [ $# -gt 0 ]; do
         case "$1" in
@@ -243,6 +317,9 @@ _parse_common() {
             --memory) memory="${2:-}"; shift 2 ;;
             --cpus) cpus="${2:-}"; shift 2 ;;
             --net) net="${2:-}"; shift 2 ;;
+            --firmware) firmware="${2:-}"; shift 2 ;;
+            --probe-media) probe_media="${2:-}"; shift 2 ;;
+            --disk) disk="${2:-}"; shift 2 ;;
             --*)
                 echo "vm-probe: unknown option: $1" >&2
                 return 2
@@ -258,6 +335,7 @@ _parse_common() {
     [[ -n "$saw_evidence" ]] || { echo "vm-probe: missing required --evidence" >&2; return 2; }
     [[ "$timeout" =~ ^[0-9]+$ ]] || { echo "vm-probe: --timeout must be a number of seconds" >&2; return 2; }
     [[ "$net" == "none" || "$net" == "user" ]] || { echo "vm-probe: --net must be none or user" >&2; return 2; }
+    _firmware_check "$firmware" || return 2
 
     local resolved
     resolved="$(_resolve_arch "$arch")" || return 2
@@ -266,14 +344,16 @@ _parse_common() {
 }
 
 cmd_plan() {
-    local iso evidence arch timeout memory cpus net
+    local iso evidence arch timeout memory cpus net firmware probe_media disk
     _parse_common "$@" || return $?
-    _plan_args "$iso" "$evidence" "$arch" "$timeout" "$memory" "$cpus" "$net"
+    _plan_args "$iso" "$evidence" "$arch" "$timeout" "$memory" "$cpus" "$net" "$firmware" "$probe_media" "$disk"
 }
 
 cmd_run() {
     local iso="" evidence="" arch="" timeout="$DEFAULT_TIMEOUT" memory="$DEFAULT_MEMORY" \
-        cpus="$DEFAULT_CPUS" net="$DEFAULT_NET" expect="" manifest=""
+        cpus="$DEFAULT_CPUS" net="$DEFAULT_NET" expect="" manifest="" \
+        firmware="$DEFAULT_FIRMWARE" probe_media="" stage="$DEFAULT_STAGE" \
+        odd_task="$DEFAULT_ODD_TASK" disk=""
     local saw_iso="" saw_evidence=""
     while [ $# -gt 0 ]; do
         case "$1" in
@@ -284,6 +364,11 @@ cmd_run() {
             --memory) memory="${2:-}"; shift 2 ;;
             --cpus) cpus="${2:-}"; shift 2 ;;
             --net) net="${2:-}"; shift 2 ;;
+            --firmware) firmware="${2:-}"; shift 2 ;;
+            --probe-media) probe_media="${2:-}"; shift 2 ;;
+            --disk) disk="${2:-}"; shift 2 ;;
+            --stage) stage="${2:-}"; shift 2 ;;
+            --odd-task) odd_task="${2:-}"; shift 2 ;;
             --expect) expect="${2:-}"; shift 2 ;;
             --manifest) manifest="${2:-}"; shift 2 ;;
             --*)
@@ -304,17 +389,19 @@ cmd_run() {
     [[ "$expect" =~ ^[0-9]+$ ]] || { echo "vm-probe: --expect must be a number" >&2; return 2; }
     [[ "$timeout" =~ ^[0-9]+$ ]] || { echo "vm-probe: --timeout must be a number of seconds" >&2; return 2; }
     [[ "$net" == "none" || "$net" == "user" ]] || { echo "vm-probe: --net must be none or user" >&2; return 2; }
+    _firmware_check "$firmware" || return 2
 
     local resolved
     resolved="$(_resolve_arch "$arch")" || return 2
     arch="$resolved"
 
     mkdir -p "$evidence"
+    _firmware_prepare "$firmware" "$evidence"
 
     # Build the plan and execute it. The exit status of `timeout` is the qemu
     # exit status; 124 means timeout, which is never success.
     local -a args
-    mapfile -t args < <(_plan_args "$iso" "$evidence" "$arch" "$timeout" "$memory" "$cpus" "$net")
+    mapfile -t args < <(_plan_args "$iso" "$evidence" "$arch" "$timeout" "$memory" "$cpus" "$net" "$firmware" "$probe_media" "$disk")
 
     local qemu_exit
     set +e
@@ -330,8 +417,14 @@ cmd_run() {
     plan_cmd="$(printf '%s ' "${args[@]}")"
     plan_cmd="${plan_cmd% }"
 
-    "$em" init "$manifest" --kind test --stage R1 --role qualifier --arch "$arch" --odd-task cli-mvp/T2
+    "$em" init "$manifest" --kind test --stage "$stage" --role qualifier --arch "$arch" --odd-task "$odd_task"
     "$em" add-input "$manifest" "$iso"
+    if [[ -n "$probe_media" ]]; then
+        "$em" add-input "$manifest" "$probe_media"
+    fi
+    if [[ -n "$disk" ]]; then
+        "$em" add-input "$manifest" "$disk"
+    fi
     "$em" add-artifact "$manifest" "$serial_log"
     "$em" add-check "$manifest" qemu-exit "$qemu_exit" --command "$plan_cmd"
 
@@ -366,25 +459,27 @@ cmd_run() {
     return 1
 }
 
-cmd="${1:-}"
-shift || true
+if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
+    cmd="${1:-}"
+    shift || true
 
-case "$cmd" in
-    parse)
-        cmd_parse "$@"
-        ;;
-    plan)
-        cmd_plan "$@"
-        ;;
-    run)
-        cmd_run "$@"
-        ;;
-    help|-h|--help)
-        usage
-        exit 0
-        ;;
-    *)
-        usage
-        exit 2
-        ;;
-esac
+    case "$cmd" in
+        parse)
+            cmd_parse "$@"
+            ;;
+        plan)
+            cmd_plan "$@"
+            ;;
+        run)
+            cmd_run "$@"
+            ;;
+        help|-h|--help)
+            usage
+            exit 0
+            ;;
+        *)
+            usage
+            exit 2
+            ;;
+    esac
+fi

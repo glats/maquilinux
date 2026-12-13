@@ -17,9 +17,11 @@ the trusted qualifier host.
 ```
 vm-probe.sh parse LOG [--expect N]
 vm-probe.sh plan --iso ISO --evidence DIR [--arch A] [--timeout S]
-    [--memory M] [--cpus C] [--net none|user]
+    [--memory M] [--cpus C] [--net none|user] [--firmware bios|uefi]
+    [--probe-media FILE]
 vm-probe.sh run --iso ISO --evidence DIR --expect N --manifest FILE
     [--arch A] [--timeout S] [--memory M] [--cpus C] [--net none|user]
+    [--firmware bios|uefi] [--probe-media FILE] [--stage S] [--odd-task T]
 ```
 
 Exit codes: `0` success, `1` guest failure, `2` usage or malformed input.
@@ -27,7 +29,36 @@ Exit codes: `0` success, `1` guest failure, `2` usage or malformed input.
 `--arch` selects the emulator from the architecture table in `lib/arch.sh`:
 the default is the first entry of `arch_list`, `MQL_ARCH` overrides it, and an
 explicit `--arch` wins over both. Defaults for the other knobs are `--timeout
-300`, `--memory 2G`, `--cpus 2`, `--net none`.
+300`, `--memory 2G`, `--cpus 2`, `--net none`, `--firmware bios`.
+
+### Firmware
+
+`--firmware bios` (the default) is `-machine pc`. `--firmware uefi` is
+`-machine q35` plus two pflash drives right after `-smp`:
+
+```
+-drive if=pflash,format=raw,readonly=on,file=$MQL_OVMF_CODE
+-drive if=pflash,format=raw,file=<evidence>/OVMF_VARS.fd
+```
+
+`MQL_OVMF_CODE` and `MQL_OVMF_VARS` are runner-local settings (the OVMF code
+image and the empty variable store of the qualifier host). When either is
+unset or unreadable, `plan` and `run` exit `2` and never start qemu. `run`
+copies `MQL_OVMF_VARS` to `<evidence>/OVMF_VARS.fd` so the guest has its own
+writable variable store; the original is never touched.
+
+### Probe media
+
+`--probe-media FILE` adds `-drive file=FILE,media=cdrom,readonly=on` right
+after the ISO `-cdrom`. The media is an ISO labelled `MAQUI_PROBE` that holds
+`probe.sh` (`xorriso -as mkisofs -V MAQUI_PROBE -o probe.iso DIR`); the live
+image's `maqui-autorun` service mounts it, runs the script on the console and
+powers off. It must not be bootable, so firmware keeps booting the ISO. `run`
+also records it as a manifest input. The shipped R1 probe set is
+`tests/fixtures/probes/live-r1.sh`: root user, kernel release, `dhcpcd`
+started, a default IPv4 route within 30 seconds, DNS for
+`repo.maquilinux.org` and an HTTPS fetch of the 26.4 `repomd.xml`; it needs
+`--net user`.
 
 ### plan
 
@@ -69,7 +100,8 @@ a malformed marker or usage error.
 Executes the plan, records the qemu exit status (`124` is a timeout, which is
 never success even if the probes passed), parses the serial log, and writes an
 evidence manifest with `scripts/evidence-manifest.sh` (`kind=test`,
-`stage=R1`, `role=qualifier`, `odd-task=cli-mvp/T2`). The manifest records the
+`stage=R1`, `role=qualifier`, `odd-task=cli-mvp/T2` unless `--stage` and
+`--odd-task` say otherwise). The manifest records the
 ISO as an input, the serial log as an artifact, and one check each for the
 qemu exit status, every probe and shutdown. `MQL_EVIDENCE_NOW` is honored for
 deterministic tests.
