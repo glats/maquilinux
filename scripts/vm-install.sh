@@ -10,7 +10,7 @@
 #   vm-install.sh run --iso ISO --firmware bios|uefi --answers DIR
 #       --evidence DIR [--disk-size 20G] [--net none|user] [--boots N]
 #       [--skip-install] [--manifest FILE] [--timeout S] [--memory M]
-#       [--cpus C] [--arch A] [--odd-task T]
+#       [--cpus C] [--arch A] [--odd-task T] [--max-boots N]
 #
 # Exit codes: 0 success, 1 guest failure, 2 usage or malformed input.
 # See docs/vm-install.md.
@@ -40,7 +40,7 @@ usage() {
 Usage: vm-install.sh run --iso ISO --firmware bios|uefi --answers DIR
            --evidence DIR [--disk-size 20G] [--net none|user] [--boots N]
            [--skip-install] [--manifest FILE] [--timeout S] [--memory M]
-           [--cpus C] [--arch A] [--odd-task T]
+           [--cpus C] [--arch A] [--odd-task T] [--max-boots N]
 
 Install the ISO onto a blank qcow2 disk, then boot the disk N times.
 UEFI needs MQL_OVMF_CODE and MQL_OVMF_VARS (runner-local).
@@ -275,7 +275,7 @@ cmd_run() {
     local iso="" firmware="" answers="" evidence="" disk_size="$INSTALL_DISK_SIZE" \
         net="$DEFAULT_NET" boots="$INSTALL_BOOTS" skip_install=0 manifest="" \
         tmo="$INSTALL_TIMEOUT" memory="$DEFAULT_MEMORY" cpus="$DEFAULT_CPUS" arch="" \
-        odd_task=master-plan/R2.6
+        odd_task=master-plan/R2.6 max_boots=""
     while [ $# -gt 0 ]; do
         case "$1" in
             --iso) iso="${2:-}"; shift 2 ;;
@@ -292,6 +292,7 @@ cmd_run() {
             --cpus) cpus="${2:-}"; shift 2 ;;
             --arch) arch="${2:-}"; shift 2 ;;
             --odd-task) odd_task="${2:-}"; shift 2 ;;
+            --max-boots) max_boots="${2:-}"; shift 2 ;;
             *) _die "unknown argument: $1" ;;
         esac
     done
@@ -309,6 +310,8 @@ cmd_run() {
     [[ "$disk_size" =~ ^[0-9]+[KMGT]?$ ]] || _die "--disk-size must look like 20G"
     [[ "$boots" =~ ^[0-9]+$ && "$boots" -ge 1 ]] || _die "--boots must be a positive number"
     [[ "$tmo" =~ ^[0-9]+$ ]] || _die "--timeout must be a number of seconds"
+    : "${max_boots:=$boots}"
+    [[ "$max_boots" =~ ^[0-9]+$ && "$max_boots" -ge "$boots" ]] || _die "--max-boots must be a number not below --boots"
     [[ "$net" == none || "$net" == user ]] || _die "--net must be none or user"
     _firmware_check "$firmware" || exit 2
     arch="$(_resolve_arch "$arch")" || exit 2
@@ -326,7 +329,7 @@ cmd_run() {
 
     local adir="$evidence/answers"
     if ((!skip_install)) || [[ ! -f "$adir/install.conf" ]]; then
-        _prepare_answers "$answers" "$adir" "$boots"
+        _prepare_answers "$answers" "$adir" "$max_boots"
     fi
     local encrypt pass=""
     encrypt="$(_conf_value "$adir/install.conf" ENCRYPT no)"

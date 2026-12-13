@@ -19,7 +19,7 @@ writes the virtual disk it creates; it never touches a real block device.
 vm-install.sh run --iso ISO --firmware bios|uefi --answers DIR --evidence DIR
     [--disk-size 20G] [--net none|user] [--boots N] [--skip-install]
     [--manifest FILE] [--timeout S] [--memory M] [--cpus C] [--arch A]
-    [--odd-task T]
+    [--odd-task T] [--max-boots N]
 ```
 
 Exit codes: `0` success, `1` guest failure, `2` usage or malformed input.
@@ -46,6 +46,10 @@ disk boots.
 2. **Disk boots.** N boots with only the disk attached (`-boot order=c`). Each
    must print the number of markers declared in `DIR/expect` and power off
    cleanly. A failed install skips the boots.
+
+`--max-boots N` (default `--boots`) is the boot allowance baked into the
+installed probe: the boot counter may reach `N`. Use it when the disk will be
+booted again later, as the recovery drill does.
 
 `--skip-install` runs only the disk boots on the existing
 `<evidence>/disk.qcow2` and reuses the evidence copy of the answers (and so

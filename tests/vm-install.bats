@@ -459,6 +459,14 @@ argv() { cat "$ST/argv-$1"; }
 # manifest
 # ---------------------------------------------------------------------------
 
+@test "--max-boots bakes a larger boot allowance than the boots the run performs" {
+    run_install --firmware bios --answers "$ANS/bios-ext4-plain" --boots 1 --max-boots 3
+    [ "$status" -eq 0 ]
+    grep -qx 'BOOTS=3' "$OUT/answers/expect.env"
+    grep -qx 'BOOTS=3' "$OUT/answers/probe.sh"
+    [ "$(grep -c '^boot-' <<<"$(ls "$OUT")")" -eq 1 ]
+}
+
 @test "manifest: --odd-task labels dev-lane evidence" {
     run_install --firmware bios --answers "$ANS/bios-ext4-plain" --manifest "$OUT/manifest.json" --odd-task master-plan/R2.6-dev
     [ "$status" -eq 0 ]
