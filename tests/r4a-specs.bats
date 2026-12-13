@@ -82,6 +82,13 @@ PAM_REBUILD_SPECS=(
     done
 }
 
+@test "Linux-PAM disables audit and SELinux without requiring their libraries or modules" {
+    s=$(spec_of linux-pam)
+    grep -qF -- '-Daudit=disabled' "$s"
+    grep -qF -- '-Dselinux=disabled' "$s"
+    ! grep -qE '^(Build)?Requires:[[:space:]]+(libselinux|audit-libs)|pam_sepermit\.so' "$s"
+}
+
 @test "elogind spec uses meson with -Dcgroup-controller=openrc and ships elogind.initd at boot" {
     s=$(spec_of elogind)
     grep -qE -- '-Dcgroup-controller=openrc' "$s"

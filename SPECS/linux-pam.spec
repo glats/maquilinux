@@ -9,17 +9,16 @@ URL:            https://github.com/linux-pam/linux-pam
 Source0:        https://github.com/linux-pam/linux-pam/releases/download/v%{version}/Linux-PAM-%{version}.tar.xz
 
 BuildRequires:  gcc
-BuildRequires:  make
+BuildRequires:  meson
+BuildRequires:  ninja
+BuildRequires:  pkgconf
+BuildRequires:  bison
 BuildRequires:  flex
 BuildRequires:  libxcrypt-devel
-BuildRequires:  libselinux-devel
-BuildRequires:  audit-libs-devel
 BuildRequires:  libcap-devel
-BuildRequires:  maquilinux-macros
 Requires:       libxcrypt
-Requires:       libselinux
-Requires:       audit-libs
 Requires:       libcap
+Provides:       linux-pam-devel = %{version}-%{release}
 
 %description
 Linux-PAM (Pluggable Authentication Modules for Linux) is a suite of
@@ -31,56 +30,26 @@ applications authenticate users.
 
 %build
 %if "%{_target_cpu}" == "i686"
-mkdir -p build32
-cd build32
-CC="gcc -m32" CXX="g++ -m32" \
-../configure \
-    --prefix=%{_prefix} \
-    --sysconfdir=/etc \
-    --libdir=/usr/lib/i386-linux-gnu \
-    --libexecdir=/usr/lib/i386-linux-gnu/security \
-    --disable-static \
-    --enable-securedir=/usr/lib/i386-linux-gnu/security \
-    --enable-selinux \
-    --enable-audit \
-    --disable-nis \
-    --disable-regenerate-docu
-make %{?_smp_mflags}
-cd ..
+export CC="gcc -m32"
+pam_libdir=/usr/lib/i386-linux-gnu
 %else
-mkdir -p build
-cd build
-../configure \
-    --prefix=%{_prefix} \
-    --sysconfdir=/etc \
-    --libdir=/usr/lib/x86_64-linux-gnu \
-    --libexecdir=/usr/lib/x86_64-linux-gnu/security \
-    --disable-static \
-    --enable-securedir=/usr/lib/x86_64-linux-gnu/security \
-    --enable-selinux \
-    --enable-audit \
-    --disable-nis \
-    --disable-regenerate-docu
-make %{?_smp_mflags}
-cd ..
+pam_libdir=/usr/lib/x86_64-linux-gnu
 %endif
+meson setup build \
+    --prefix=%{_prefix} \
+    --sysconfdir=%{_sysconfdir} \
+    --libdir="$pam_libdir" \
+    --libexecdir="$pam_libdir/security" \
+    --default-library=shared \
+    -Daudit=disabled \
+    -Dselinux=disabled \
+    -Dnis=disabled \
+    -Ddocs=disabled
+meson compile -C build %{?_smp_mflags}
 
 %install
 rm -rf %{buildroot}
-
-%if "%{_target_cpu}" == "i686"
-cd build32
-make DESTDIR=%{buildroot} install
-cd ..
-%else
-cd build
-make DESTDIR=%{buildroot} install
-cd ..
-%endif
-
-# Remove static libraries and .la files
-find %{buildroot} -name '*.la' -delete
-find %{buildroot} -name '*.a' -delete
+DESTDIR=%{buildroot} meson install -C build --no-rebuild
 
 # PAM configuration files
 install -d -m 0755 %{buildroot}/etc/pam.d
@@ -162,7 +131,6 @@ session         optional      pam_mail.so standard
 EOF
 
 cat > %{buildroot}/etc/pam.d/sshd << 'EOF'
-auth            required      pam_sepermit.so
 auth            include       password-auth
 account         required      pam_nologin.so
 account         include       password-auth
