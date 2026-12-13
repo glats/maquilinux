@@ -62,35 +62,6 @@ _load_config() {
     export MQL_RELEASEVER MQL_REPO_DEST MQL_REPO_URL MQL_JOBS MQL_KERNEL_VERSION MQL_INIT MQL_SNAPSHOT_DIR
 }
 
-# Auto-detect mount point if MQL_ROOTFS is not mounted but disk is accessible
-_autodetect_mount() {
-    local rootfs="${MQL_ROOTFS:-/mnt/maquilinux}"
-
-    # Already mounted at expected location
-    if mountpoint -q "$rootfs" 2>/dev/null; then
-        return 0
-    fi
-
-    # Check common auto-mount locations (udisks2)
-    local label="maquilinux"
-
-    for candidate in \
-        "/run/media/${USER}/${label}" \
-        "/run/media/root/${label}" \
-        "/media/${label}" \
-        "/media/${USER}/${label}"
-    do
-        if mountpoint -q "$candidate" 2>/dev/null; then
-            log_warn "Disk found at $candidate (not $rootfs)"
-            log_info "Set MQL_ROOTFS=$candidate in mql.local or export MQL_ROOTFS=$candidate"
-            export MQL_ROOTFS="$candidate"
-            return 0
-        fi
-    done
-
-    return 0  # Not mounted, let individual commands handle it
-}
-
 # ============================================================================
 # Load config before loading common library
 # ============================================================================
@@ -99,9 +70,6 @@ _load_config
 
 # Load common library (uses MQL_ROOTFS from config)
 source "$MQL_PROJECT_ROOT/lib/common.sh"
-
-# Auto-detect if needed
-_autodetect_mount
 
 # ============================================================================
 # Help

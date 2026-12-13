@@ -26,7 +26,6 @@ fi
 # Config
 source "$WORKSPACE/mql.conf" 2>/dev/null || true
 source "$WORKSPACE/mql.local" 2>/dev/null || true
-MQL_LFS="${MQL_LFS:-/run/media/glats/maquilinux}"
 
 # Paths
 TIMESTAMP=$(date +%Y%m%d-%H%M%S)

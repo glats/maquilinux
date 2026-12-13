@@ -10,12 +10,7 @@
 # CRITICAL: Path to Maqui Linux disk mount
 # ============================================================================
 # The overlay filesystem uses this as the base layer.
-# Common auto-mount locations:
-#   - GNOME/UDisks2: /run/media/$USER/maquilinux
-#   - Traditional:    /media/maquilinux
-#   - Manual mount:     /mnt/maquilinux
-#
-# MQL_ROOTFS=/run/media/USERNAME/maquilinux
+# MQL_ROOTFS=/mnt/maquilinux
 
 # ============================================================================
 # Optional: Rootfs backup location
@@ -30,14 +25,10 @@
 # Example configurations for common setups
 # ============================================================================
 
-# --- Setup A: GNOME auto-mounted USB disk ---
-# MQL_ROOTFS=/run/media/$USER/maquilinux
+# The USB disk labelled maquilinux is backup media; never use it as MQL_ROOTFS.
 
 # --- Setup B: Manual mount at /mnt ---
 # MQL_ROOTFS=/mnt/maquilinux
-
-# --- Setup C: External USB on traditional mount ---
-# MQL_ROOTFS=/media/maquilinux
 
 # --- Setup D: Build server with NFS home ---
 # MQL_ROOTFS=/mnt/maquilinux

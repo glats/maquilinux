@@ -72,6 +72,7 @@
             export LD_LIBRARY_PATH="${runnerLibPath}:$LD_LIBRARY_PATH"
 
             # Load config to get defaults
+            _pre_rootfs="''${MQL_ROOTFS:-}"
             if [[ -f "$PWD/mql.conf" ]]; then
               source "$PWD/mql.conf"
             fi
@@ -79,31 +80,9 @@
               source "$PWD/mql.local"
             fi
 
-            # Auto-detect MQL_ROOTFS if not set
-            _detect_rootfs() {
-              local rootfs="''${MQL_ROOTFS:-''${MQL_LFS:-/mnt/maquilinux}}"
-              local label="maquilinux"
-
-              if mountpoint -q "$rootfs" 2>/dev/null; then
-                echo "$rootfs"
-                return
-              fi
-
-              for candidate in \
-                "/run/media/$USER/$label" \
-                "/run/media/root/$label" \
-                "/media/$label"
-              do
-                if mountpoint -q "$candidate" 2>/dev/null; then
-                  echo "$candidate"
-                  return
-                fi
-              done
-              echo "$rootfs"
-            }
-
-            export MQL_ROOTFS="$(_detect_rootfs)"
-            unset -f _detect_rootfs
+            MQL_ROOTFS="''${_pre_rootfs:-''${MQL_ROOTFS:-}}"
+            export MQL_ROOTFS="''${MQL_ROOTFS:-''${MQL_LFS:-/mnt/maquilinux}}"
+            unset _pre_rootfs
 
             echo "=========================================="
             echo "Maqui Linux Development Shell"
@@ -123,7 +102,7 @@
             echo "  nix run .#runner-status       Check runner status"
             echo ""
             echo "Build flow:"
-            echo "  sudo ./scripts/enter-chroot-build.sh -c 'cd /workspace && rpmbuild -ba SPECS/<pkg>.spec --define '_topdir /workspace''"
+            echo "  sudo ./scripts/enter-chroot-build.sh -c \"cd /workspace && rpmbuild -ba SPECS/<pkg>.spec --define '_topdir /workspace'\""
             echo ""
             echo "=========================================="
           '';
