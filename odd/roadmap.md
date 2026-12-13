@@ -373,3 +373,5 @@ L41 read-only migration mapper `ses_e94691606ffeRFLNOibfWCg11x` is the only acti
 E29 maps installed v1 ownership of FHS/configuration/account files/log seeds and absent filesystem package. Parent source spotcheck confirms the repository already defines filesystem + same-name maquilinux v2 + release, with a versioned filesystem conflict. No blind self-Obsoletes/erase-first accepted. Covering legacy paths does not prove data preservation; config/log handling and filesystem file-list gaps need actual tests/build evidence.
 
 L42 proposes an explicitly scoped fresh-copy transition, missing-family RPM builds and demonstrated packaging preservation fixes, never real-machine migration or credential access. Await one scope confirmation before edits/transactions. No active jobs/new image. Original artifacts, E26 proof and consumed E27 review preserved; new source delta would need new applicable checking. Mirrors 4459/4456 retain full encoded history.
+
+### CP33 — 2026-12-12: superseded by odd/master-plan.md; kept as history
