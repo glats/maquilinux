@@ -1,0 +1,24 @@
+[main]
+name = Snapper Plugin
+enabled = true
+
+[pre-snapshot]
+description = Creating pre-transaction snapshot
+type = pre
+command = /usr/sbin/snapper create --type pre --cleanup-algorithm=number --description "Pre DNF transaction"
+
+[post-snapshot]
+description = Creating post-transaction snapshot
+type = post
+command = /usr/sbin/snapper create --type post --cleanup-algorithm=number --pre-number=%{pre_number} --description "Post DNF transaction"
+
+[post-cleanup]
+description = Cleaning up old snapshots
+type = post
+command = /usr/sbin/snapper cleanup number --config=root
+
+[post-grub-regen]
+description = Regenerating GRUB menu for btrfs snapshots
+type = post
+condition = findmnt -no FSTYPE / | grep -q btrfs
+command = /usr/sbin/grub2-mkconfig -o /boot/grub2/grub.cfg
