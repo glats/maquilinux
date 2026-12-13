@@ -1,0 +1,26 @@
+#!/sbin/openrc-run
+
+description="OpenSSH server"
+extra_started_commands="reload"
+
+command=/usr/sbin/sshd
+command_args="${SSHD_OPTS}"
+pidfile=/run/sshd.pid
+
+depend() {
+	use net logger
+	after bootmisc
+	provide sshd
+}
+
+start_pre() {
+	/usr/bin/ssh-keygen -A || return 1
+	/usr/sbin/sshd -t ${SSHD_OPTS} || return 1
+}
+
+reload() {
+	/usr/sbin/sshd -t ${SSHD_OPTS} || return 1
+	ebegin "Reloading ${RC_SVCNAME}"
+	start-stop-daemon --signal HUP --pidfile "${pidfile}"
+	eend $?
+}

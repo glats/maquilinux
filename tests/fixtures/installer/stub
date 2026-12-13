@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+name=${0##*/}
+case "$name" in
+    lsblk) cat "$LSBLK_FIXTURE"; exit 0 ;;
+    findmnt) echo "${FINDMNT_SOURCE:-/dev/sdb1}"; exit 0 ;;
+    id) echo 0; exit 0 ;;
+    mountpoint) exit 1 ;;
+    getent)
+        [ "$1" = group ] && [ "$2" != input ] && echo "$2:x:1:" && exit 0
+        exit 2 ;;
+    blkid)
+        case "$*" in
+            *UUID*) echo 0000-STUB-UUID ;;
+            *TYPE*) case "${*: -1}" in *4) echo "${BLKID_P4_TYPE:-}" ;; *) echo "${BLKID_ROOT_TYPE:-ext4}" ;; esac ;;
+        esac
+        exit 0 ;;
+    openssl) cat >/dev/null; echo '$6$stub$stubhash'; exit 0 ;;
+esac
+printf '%s %s\n' "$name" "$*" >> "$STUB_LOG"
+case "$name" in
+    sfdisk) cat >> "$STUB_LOG.sfdisk" ;;
+    unsquashfs)
+        dest=
+        while [ $# -gt 0 ]; do [ "$1" = -d ] && dest=$2; shift; done
+        mkdir -p "$dest/usr/lib/modules/6.12.1" "$dest/etc"
+        printf '%s\n' "${STUB_LIVE_FILES:-rm /etc/maqui-live.files}" > "$dest/etc/maqui-live.files"
+        ;;
+esac
+exit 0

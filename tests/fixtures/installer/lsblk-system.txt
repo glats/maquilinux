@@ -1,0 +1,14 @@
+/dev/sda disk 500107862016 0  
+/dev/sda1 part 1048576 0 /dev/sda 
+/dev/sda2 part 500106801152 0 /dev/sda 
+/dev/sdb disk 17179869184 0  
+/dev/sdb1 part 17179869184 0 /dev/sdb /run/initramfs/live
+/dev/sdc disk 4294967296 0  
+/dev/sdd disk 107374182400 0  
+/dev/sdd1 part 107373133824 0 /dev/sdd /mnt/data
+/dev/sde disk 107374182400 1  
+/dev/sr0 rom 1073741824 0  
+/dev/loop0 loop 536870912 0  
+/dev/nvme0n1 disk 256060514304 0  
+/dev/nvme0n1p1 part 256059465728 0 /dev/nvme0n1 
+/dev/vda disk 21474836480 0  

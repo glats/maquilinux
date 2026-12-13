@@ -1,0 +1,39 @@
+#!/sbin/openrc-run
+
+description="Compressed RAM swap (zram)"
+
+state_file=/run/maqui-zram.device
+
+depend() {
+	need localmount
+	before swap
+}
+
+start() {
+	local mem_kb size dev
+
+	mem_kb=$(awk '/^MemTotal:/ { print $2 }' /proc/meminfo)
+	size=$((mem_kb * 1024 * ${ZRAM_PERCENT:-50} / 100))
+
+	ebegin "Enabling zram swap of ${size} bytes"
+	modprobe zram 2>/dev/null
+	dev=$(zramctl --find --size "$size" --algorithm zstd) || { eend 1; return 1; }
+	if ! { mkswap "$dev" >/dev/null && swapon -p 100 "$dev"; }; then
+		zramctl --reset "$dev"
+		eend 1
+		return 1
+	fi
+	echo "$dev" > "$state_file"
+	eend 0
+}
+
+stop() {
+	local dev
+
+	[ -r "$state_file" ] || return 0
+	dev=$(cat "$state_file")
+
+	ebegin "Disabling zram swap on ${dev}"
+	swapoff "$dev" && zramctl --reset "$dev"
+	eend $? && rm -f "$state_file"
+}

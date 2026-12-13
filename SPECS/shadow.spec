@@ -1,6 +1,6 @@
 Name:           shadow
 Version:        4.18.0
-Release:        1.m264%{?dist}
+Release:        2.m264%{?dist}
 Summary:        Password and account management suite
 ExclusiveArch:  x86_64
 
@@ -12,6 +12,15 @@ ExclusiveArch:  x86_64
 License:        BSD-3-Clause
 URL:            https://github.com/shadow-maint/shadow
 Source0:        https://github.com/shadow-maint/shadow/releases/download/%{version}/shadow-%{version}.tar.xz
+
+BuildRequires:  gcc
+BuildRequires:  make
+BuildRequires:  libxcrypt-devel
+BuildRequires:  linux-pam-devel
+BuildRequires:  maquilinux-macros
+Requires:       libxcrypt
+Requires:       linux-pam
+Requires:       maquilinux-macros
 
 %description
 Shadow provides programs for handling user and group accounts, including
@@ -52,7 +61,8 @@ export LDFLAGS="${LDFLAGS64}"
     --with-{b,yes}crypt \
     --without-libbsd \
     --with-group-name-max-length=32 \
-    --libdir=/usr/lib/x86_64-linux-gnu
+    --libdir=/usr/lib/x86_64-linux-gnu \
+    --with-libpam
 
 make %{?_smp_mflags}
 
@@ -73,5 +83,8 @@ find . -type f -o -type l | sed 's|^\.||' > %{_builddir}/shadow-files.list
 %defattr(-,root,root)
 
 %changelog
+* Sat Dec 12 2026 Maqui Linux <info@maquilinux.org> - 4.18.0-2.m264
+- Rebuild with PAM support (--with-libpam)
+
 * Tue Dec 23 2025 Juan Cuzmar <juan.cuzmar.s@gmail.com> - 4.18.0-1.m264
 - Initial RPM packaging for Shadow with multiarch libsubid.
