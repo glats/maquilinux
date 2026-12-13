@@ -10,6 +10,7 @@ staging/
 
 # Generated ISO files
 *.iso
+out/
 iso/boot/vmlinuz
 iso/boot/initramfs*.img
 iso/LiveOS/
@@ -41,3 +42,4 @@ spec-summary.md
 mql.local
 # Local AI runtime state
 .atl/
+__pycache__/
