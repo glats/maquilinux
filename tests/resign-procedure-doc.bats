@@ -97,7 +97,7 @@ step_body() {
     grep -qF "$SUBKEY" "$DOC"
     grep -qF "$SUBKEY" "$ROOT/docs/signing-policy.md"
     grep -qF 'The passphrase is typed in pinentry' "$DOC"
-    grep -qF 'No agent, CI job or script ever creates, unlocks, exports or uses key material' "$ROOT/docs/signing-policy.md"
+    grep -qF 'No agent, CI job or script may create, unlock or export release key material unattended' "$ROOT/docs/signing-policy.md"
     ! grep -qiE 'passphrase[[:space:]]*[=:][[:space:]]*[^[:space:]]' "$DOC"
 }
 

@@ -211,7 +211,7 @@ mql_release_compose() {
         "--installroot=$installroot"
         "--releasever=${MQL_RELEASEVER:-26.4}"
         "--repofrompath=candidate,/mnt/repo/$repo_dir"
-        --repofrompath=candidate-noarch,/mnt/repo/noarch
+        "--repofrompath=candidate-noarch,/mnt/repo/noarch"
         --repo=candidate --repo=candidate-noarch
         --setopt=install_weak_deps=False
     )
@@ -375,7 +375,7 @@ _iso_master() (
         log_error "Unsafe ISO staging path: $stage_base"
         return 1
     fi
-    mkdir -p -m 0700 -- "$stage_base" || return 1
+    mkdir -p -- "$stage_base" || return 1
     mode="$(stat -c %a -- "$stage_base")" || return 1
     if [[ ! -O "$stage_base" ]] || (( 8#$mode & 022 )); then
         log_error "ISO staging directory must be owned by the caller and not writable by others: $stage_base"

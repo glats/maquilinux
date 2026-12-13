@@ -32,7 +32,17 @@ lint_foreign_triplets() {
 
 # repo_dirs_from_repo_sh: the repository directories lib/repo.sh updates.
 repo_dirs_from_repo_sh() {
-    grep -oE 'update_arch [a-z0-9_]+' "$ROOT/lib/repo.sh" | awk '{print $2}' | sort -u
+    local work="$BATS_TEST_TMPDIR/repo-sandbox" dir
+    mkdir -p "$work/RPMS" "$work/bin"
+    ln -sfn "$ROOT/lib" "$work/lib"
+    while IFS= read -r dir; do
+        mkdir -p "$work/RPMS/$(arch_repo_dir "$dir")"
+    done < <(arch_list)
+    mkdir -p "$work/RPMS/noarch"
+    printf '#!/usr/bin/env bash\nprintf "CR:%%s\\n" "${!#}"\n' > "$work/bin/createrepo_c"
+    chmod +x "$work/bin/createrepo_c"
+    PATH="$work/bin:$PATH" MQL_PROJECT_ROOT="$work" bash -c 'source "$1/lib/repo.sh" && mql_repo_update all' _ "$work" 2>/dev/null | grep "^CR:" | sed "s/^CR://" |
+        awk -F/ '$NF != "noarch" {print $NF}' | sort -u
 }
 
 # qemu_from_vm_sh: the QEMU system binary lib/vm.sh boots.
