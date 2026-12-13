@@ -19,6 +19,7 @@ writes the virtual disk it creates; it never touches a real block device.
 vm-install.sh run --iso ISO --firmware bios|uefi --answers DIR --evidence DIR
     [--disk-size 20G] [--net none|user] [--boots N] [--skip-install]
     [--manifest FILE] [--timeout S] [--memory M] [--cpus C] [--arch A]
+    [--odd-task T]
 ```
 
 Exit codes: `0` success, `1` guest failure, `2` usage or malformed input.
@@ -95,7 +96,9 @@ pipes are removed after the boot and the reader never outlives the run.
 
 ## Evidence
 
-`kind=test`, `stage=R2`, `role=qualifier`, `odd-task=master-plan/R2.6`. The
+`kind=test`, `stage=R2`, `role=qualifier`, `odd-task=master-plan/R2.6` (override
+with `--odd-task`, for example `master-plan/R2.6-dev` for the unsigned
+development lane). The
 ISO is an input and every serial log an artifact. Checks per phase
 (`install`, `boot-<k>`): `<phase>-qemu-exit`, `<phase>-probe-<n>` and
 `<phase>-shutdown`. The answers, hashes and passphrase are never recorded in

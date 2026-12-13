@@ -10,7 +10,7 @@
 #   vm-install.sh run --iso ISO --firmware bios|uefi --answers DIR
 #       --evidence DIR [--disk-size 20G] [--net none|user] [--boots N]
 #       [--skip-install] [--manifest FILE] [--timeout S] [--memory M]
-#       [--cpus C] [--arch A]
+#       [--cpus C] [--arch A] [--odd-task T]
 #
 # Exit codes: 0 success, 1 guest failure, 2 usage or malformed input.
 # See docs/vm-install.md.
@@ -40,7 +40,7 @@ usage() {
 Usage: vm-install.sh run --iso ISO --firmware bios|uefi --answers DIR
            --evidence DIR [--disk-size 20G] [--net none|user] [--boots N]
            [--skip-install] [--manifest FILE] [--timeout S] [--memory M]
-           [--cpus C] [--arch A]
+           [--cpus C] [--arch A] [--odd-task T]
 
 Install the ISO onto a blank qcow2 disk, then boot the disk N times.
 UEFI needs MQL_OVMF_CODE and MQL_OVMF_VARS (runner-local).
@@ -274,7 +274,8 @@ _exec_phase() {
 cmd_run() {
     local iso="" firmware="" answers="" evidence="" disk_size="$INSTALL_DISK_SIZE" \
         net="$DEFAULT_NET" boots="$INSTALL_BOOTS" skip_install=0 manifest="" \
-        tmo="$INSTALL_TIMEOUT" memory="$DEFAULT_MEMORY" cpus="$DEFAULT_CPUS" arch=""
+        tmo="$INSTALL_TIMEOUT" memory="$DEFAULT_MEMORY" cpus="$DEFAULT_CPUS" arch="" \
+        odd_task=master-plan/R2.6
     while [ $# -gt 0 ]; do
         case "$1" in
             --iso) iso="${2:-}"; shift 2 ;;
@@ -290,6 +291,7 @@ cmd_run() {
             --memory) memory="${2:-}"; shift 2 ;;
             --cpus) cpus="${2:-}"; shift 2 ;;
             --arch) arch="${2:-}"; shift 2 ;;
+            --odd-task) odd_task="${2:-}"; shift 2 ;;
             *) _die "unknown argument: $1" ;;
         esac
     done
@@ -334,7 +336,7 @@ cmd_run() {
     fi
 
     "$EM" init "$MANIFEST" --kind test --stage R2 --role qualifier --arch "$arch" \
-        --odd-task master-plan/R2.6
+        --odd-task "$odd_task"
     "$EM" add-input "$MANIFEST" "$iso"
 
     local failed=0

@@ -25,6 +25,11 @@ scripts/vm-recovery-drill.sh run \
     --arch x86_64
 ```
 
+`--odd-task T` (default `master-plan/R2.8`) labels every manifest the drill
+writes; use `master-plan/R2.8-dev` for the unsigned development lane. For an
+encrypted install pass `--answers <install-evidence>/answers`, the evidence
+copy that holds the passphrase the disk was encrypted with.
+
 ### Dry Run
 
 To see the exact commands without executing:
@@ -47,7 +52,8 @@ scripts/vm-recovery-drill.sh run --dry-run \
    - The probe media is attached as a second CD-ROM
    - The installed disk is attached as a virtio drive (`/dev/vda` in guest)
    - Expects 2 probes, records manifest at `evidence/recovery-drill/probe/manifest.json`
-3. **Boots the repaired disk** via `vm-install.sh run --skip-install`:
+3. **Boots the repaired disk** via `vm-install.sh run --skip-install`
+   (`<evidence>/boot/disk.qcow2` is a symlink to `--disk`):
    - Reuses the same ISO, firmware, answers
    - Runs R2.5 installed-system probes (8 probes)
    - Records manifest at `evidence/recovery-drill/boot/boot-1/serial.log`

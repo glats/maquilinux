@@ -459,6 +459,12 @@ argv() { cat "$ST/argv-$1"; }
 # manifest
 # ---------------------------------------------------------------------------
 
+@test "manifest: --odd-task labels dev-lane evidence" {
+    run_install --firmware bios --answers "$ANS/bios-ext4-plain" --manifest "$OUT/manifest.json" --odd-task master-plan/R2.6-dev
+    [ "$status" -eq 0 ]
+    grep -q '"odd_task": "master-plan/R2.6-dev"' "$OUT/manifest.json"
+}
+
 @test "manifest: stage R2, role qualifier, odd-task master-plan/R2.6, validates" {
     run_install --firmware bios --answers "$ANS/bios-ext4-plain" --manifest "$OUT/manifest.json"
     [ "$status" -eq 0 ]

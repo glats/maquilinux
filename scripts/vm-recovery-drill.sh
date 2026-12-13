@@ -9,6 +9,7 @@
 #   vm-recovery-drill.sh run [--dry-run]
 #       [--iso ISO] [--firmware bios|uefi] [--answers DIR] [--evidence DIR]
 #       [--disk IMAGE] [--arch A] [--timeout S] [--memory M] [--cpus C]
+#       [--odd-task T]
 #
 # Exit codes: 0 success, 1 guest failure, 2 usage or malformed input.
 
@@ -33,12 +34,14 @@ ARCH=""
 TIMEOUT=600
 MEMORY="2G"
 CPUS=2
+ODD_TASK="master-plan/R2.8"
 
 usage() {
     cat >&2 <<'EOF'
 Usage: vm-recovery-drill.sh run [--dry-run]
        [--iso ISO] [--firmware bios|uefi] [--answers DIR] [--evidence DIR]
        [--disk IMAGE] [--arch A] [--timeout S] [--memory M] [--cpus C]
+       [--odd-task T]
 
 Test disaster recovery: boot live ISO with installed disk, run rescue
 operations, then boot repaired disk and verify R2.5 probes.
@@ -111,6 +114,7 @@ cmd_run() {
             --timeout) TIMEOUT="${2:-}"; shift 2 ;;
             --memory) MEMORY="${2:-}"; shift 2 ;;
             --cpus) CPUS="${2:-}"; shift 2 ;;
+            --odd-task) ODD_TASK="${2:-}"; shift 2 ;;
             *) _die "unknown argument: $1" ;;
         esac
     done
@@ -148,7 +152,7 @@ cmd_run() {
         --memory "$MEMORY"
         --cpus "$CPUS"
         --stage R2
-        --odd-task master-plan/R2.8
+        --odd-task "$ODD_TASK"
     )
 
     if ((DRY_RUN)); then
@@ -171,11 +175,17 @@ cmd_run() {
         --memory "$MEMORY"
         --cpus "$CPUS"
         --skip-install
+        --odd-task "$ODD_TASK"
     )
 
+    local disk_abs
+    disk_abs="$(realpath -- "$DISK_IMAGE")"
     if ((DRY_RUN)); then
+        echo "+ ln -sfn $disk_abs $boot_evidence/disk.qcow2"
         echo "+ scripts/vm-install.sh ${boot_args[*]}"
     else
+        mkdir -p "$boot_evidence"
+        _run_cmd ln -sfn "$disk_abs" "$boot_evidence/disk.qcow2"
         _run_cmd "$MQL_PROJECT_ROOT/scripts/vm-install.sh" "${boot_args[@]}"
     fi
 
@@ -185,7 +195,7 @@ cmd_run() {
     local em="$MQL_PROJECT_ROOT/scripts/evidence-manifest.sh"
 
     if ((DRY_RUN)); then
-        echo "+ $em init $manifest --kind test --stage R2 --role qualifier --arch $ARCH --odd-task master-plan/R2.8"
+        echo "+ $em init $manifest --kind test --stage R2 --role qualifier --arch $ARCH --odd-task $ODD_TASK"
         echo "+ $em add-input $manifest $ISO"
         echo "+ $em add-input $manifest $DISK_IMAGE"
         echo "+ $em add-input $manifest $probe_media"
@@ -193,7 +203,7 @@ cmd_run() {
         echo "+ $em add-artifact $manifest $boot_evidence/boot-1/serial.log"
         echo "+ $em finalize $manifest"
     else
-        _run_cmd "$em" init "$manifest" --kind test --stage R2 --role qualifier --arch "$ARCH" --odd-task master-plan/R2.8
+        _run_cmd "$em" init "$manifest" --kind test --stage R2 --role qualifier --arch "$ARCH" --odd-task "$ODD_TASK"
         _run_cmd "$em" add-input "$manifest" "$ISO"
         _run_cmd "$em" add-input "$manifest" "$DISK_IMAGE"
         _run_cmd "$em" add-input "$manifest" "$probe_media"

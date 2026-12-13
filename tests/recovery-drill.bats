@@ -229,6 +229,34 @@ EOF
     [[ "$output" == *"master-plan/R2.8"* ]]
 }
 
+@test "recovery-drill: --odd-task labels every manifest and phase" {
+    run "$MQL_PROJECT_ROOT/scripts/vm-recovery-drill.sh" run --dry-run \
+        --iso "$BATS_TEST_TMPDIR/test.iso" \
+        --firmware bios \
+        --answers "$MQL_PROJECT_ROOT/tests/fixtures/answers/bios-ext4-plain" \
+        --evidence "$BATS_TEST_TMPDIR/evidence" \
+        --disk "$BATS_TEST_TMPDIR/disk.qcow2" \
+        --odd-task master-plan/R2.8-dev
+    [ "$status" -eq 0 ]
+    [[ "$output" != *"--odd-task master-plan/R2.8 "* ]]
+    [ "$(grep -c -- '--odd-task master-plan/R2.8-dev' <<<"$output")" -eq 3 ]
+}
+
+@test "recovery-drill: the repaired disk is the disk the skip-install boot uses" {
+    run "$MQL_PROJECT_ROOT/scripts/vm-recovery-drill.sh" run --dry-run \
+        --iso "$BATS_TEST_TMPDIR/test.iso" \
+        --firmware bios \
+        --answers "$MQL_PROJECT_ROOT/tests/fixtures/answers/bios-ext4-plain" \
+        --evidence "$BATS_TEST_TMPDIR/evidence" \
+        --disk "$BATS_TEST_TMPDIR/disk.qcow2"
+    [ "$status" -eq 0 ]
+    local link_line install_line
+    link_line=$(grep -n "+ ln -sfn $BATS_TEST_TMPDIR/disk.qcow2 $BATS_TEST_TMPDIR/evidence/boot/disk.qcow2" <<<"$output" | cut -d: -f1)
+    install_line=$(grep -n '+ scripts/vm-install.sh run' <<<"$output" | cut -d: -f1)
+    [ -n "$link_line" ]
+    [ "$link_line" -lt "$install_line" ]
+}
+
 @test "recovery-drill: vm-probe called with --expect 2" {
     run "$MQL_PROJECT_ROOT/scripts/vm-recovery-drill.sh" run --dry-run \
         --iso "$BATS_TEST_TMPDIR/test.iso" \
