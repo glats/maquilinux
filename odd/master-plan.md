@@ -205,6 +205,7 @@ These do not block R1 or R2.
 - Decide non-LTS support length, first LTS date and security response process.
 - Decide the Calamares desktop order after Plasma (R4c records the default order).
 - Decide whether to attempt GNOME.
+- Publish the qualified ISO and signed repository (`ci_publish_iso`, publisher sync).
 
 ## Log
 
@@ -221,3 +222,16 @@ These do not block R1 or R2.
 - **R3** — `done` in code (profile `oci-openrc.list`, docs). `mql release compose oci-openrc` and GHCR push remain user/builder-run.
 - **R4a / R4b / R4c** — `done` in code (specs and config written). Nothing built; qualifications on rog pending.
 - **Known unrelated failure:** `tests/go-builder-doc.bats` fails due to root-owned `BUILD/` directory outside repository scope.
+
+**L2 — 2026-12-13: Obstacles and re-channel decisions.**
+
+- Signing: the user asked "a que te reifes a que yo firmo... no peude ser automatico?" and then chose **`dedicated-key`**. A dedicated automation signing subkey, certified by the offline primary in a one-time user ceremony, lives on rog without a passphrase and is used unattended only by `scripts/batch-sign-rpms.sh`. Build chroots and QEMU development runs use unsigned local RPMs; signing is the exit gate for release candidates, never the entry gate for builds.
+- Package base: **`seed-from-stable`**. The published `26.4/x86_64/stable` channel (211 RPMs) is copied into the local candidate after signature verification; only new or changed specs are built. A full mass rebuild from source is a later milestone `MR`, before the 26.x release; it is named here only.
+- Backups: **`upper-per-build`**. Each spec build takes a verified reflink snapshot of `layers/upper`, the only tree a build changes. A full `base/` snapshot is taken at each `mql chroot --mount` and before each `mql chroot --promote`. Nothing is ever deleted.
+- Public keys: **`agent-assembles`**. Agents place the public key files in `SOURCES/` after full-fingerprint verification. Private keys and passphrases remain the user's, apart from the automation subkey described above.
+
+- **S0.1–S0.6** — `done`. Signed feature branch published through `28ba563`; local builder fixes recorded in `4fa61d7` and `3c245e3`. **S0.7** — `open` pending a digest-verified Engram mirror.
+- **SAFE** — The isolated builder has a verified pre-session base snapshot and four interrupted snapshots retained for evidence. Filesystem, distro identity, macro and PAM RPMs were built. See [builder run log](builder-run-log.md).
+- **R1.5, R1.6, R1.7, R2.6, R2.7, R2.8, R3** — `open` for runtime qualification. R1.7 `scripts/promote.sh` — `superseded:ISO acceptance by qualified manifests`; the script promotes RPM candidate sets, not ISOs.
+- Blockers: rootfs autodetection can redirect to backup media or abort under `sudo` without `USER`; local `Source` entries abort fetching; per-build base snapshots duplicate unchanged data. Local repo configuration and compose omit noarch; build-chain does not install missing BuildRequires; host ISO tooling lacks combined BIOS/UEFI GRUB. Fixture commits inherit signing configuration and one compose assertion inherits locale ordering.
+- Trust and inputs: the candidate must be seeded and verified against the approved keys, the release package needs the complete public-key set, and signed qualification waits for the user-run subkey ceremony. Development qualification does not close release gates. Publication remains separate.
