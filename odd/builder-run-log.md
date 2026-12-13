@@ -47,101 +47,187 @@ Builder checkout: `thinkcentre.lan:~/maqui-unify`, cloned from the pushed branch
 
 ## Resume commands
 
-On the builder, from the safe checkout:
+Every block runs on the builder, in `~/maqui-unify`, unless it says `rog`. Pick one lane first. The two lanes differ only in four variables, so every later block is identical:
+
+| | Development lane | Release lane |
+| --- | --- | --- |
+| ISO | unsigned, `MQL_COMPOSE_UNSIGNED=1` | signed candidate, gpgcheck on |
+| `EVD` (evidence directory) | `$EV/dev` | `$EV` |
+| `SUF` (odd-task suffix) | `-dev` | empty |
+| Closes a stage | never | when every check passes |
 
 ```bash
 set -o pipefail
 cd ~/maqui-unify
 SESSION="$HOME/maqui-unify-builder-28ba563"
 EV="$SESSION/evidence"
+export MQL_OVMF_CODE=/run/current-system/sw/share/qemu/edk2-x86_64-code.fd
+export MQL_OVMF_VARS=/run/current-system/sw/share/qemu/edk2-i386-vars.fd
+```
+
+Development lane:
+
+```bash
+EVD="$EV/dev"; SUF="-dev"; mkdir -p "$EVD"
+ISO="$EVD/maquilinux-26.4-live-console-x86_64.iso"
+```
+
+Release lane:
+
+```bash
+EVD="$EV"; SUF=""
 ISO="$PWD/out/maquilinux-26.4-live-console-x86_64.iso"
 ```
 
-Maintainer-only trust steps: provision the three vetted public-key source files named by `SPECS/maquilinux-release.spec` in `~/maqui-unify/SOURCES/`; on `rog`, follow `docs/resign-procedure.md` for R1.4. For the **private** candidate, use `MQL_SIGN_REPO` pointing to a private `<arch>/testing` staging tree on `rog`, never the publisher. After review run `scripts/batch-sign-rpms.sh --dry-run --channel testing x86_64`, then `scripts/batch-sign-rpms.sh --channel testing x86_64`, then `scripts/verify-repo-signatures.sh --expect "$MQL_SIGN_FINGERPRINT" "$MQL_SIGN_REPO/x86_64/testing"`. Copy the audited candidate RPMs back to `~/maqui-unify/RPMS/x86_64`. Index only that private directory: `nix shell nixpkgs#createrepo_c -c createrepo_c --update "$PWD/RPMS/x86_64"`.
+Build the ISO of the lane first. Development: `sudo -n env MQL_COMPOSE_UNSIGNED=1 ./mql release iso live-console`, then `cp out/maquilinux-26.4-live-console-x86_64.iso "$EVD/"` and the manifest beside it. Release: `sudo -n ./mql release iso live-console`; its manifest must show `packages-signed` 0. Record the volume ID and both boot images before any guest runs: `nix shell nixpkgs#xorriso -c xorriso -indev "$ISO" -pvd_info -report_el_torito plain` shows `MAQUILINUX_2604`, and `nix shell nixpkgs#xorriso -c xorriso -indev "$ISO" -find /LiveOS/squashfs.img` finds the image.
 
-For **R1.5**, the legacy overlay needs to trust the candidate via the maintainer-approved bootstrap that retains GPG checking. If the release key is needed, the maintainer may run `./mql chroot --exec 'rpm --import /mnt/workspace/SOURCES/RPM-GPG-KEY-maquilinux'` after mounting the disposable overlay and verifying the fingerprint in `docs/key-migration.md`. After signed split RPMs and their dependency closure are in the private candidate:
+Every run below ends with `scripts/evidence-manifest.sh validate <manifest>` and passes only when it exits 0 and the manifest says `"result": "pass"`.
 
-```bash
-export MQL_ROOTFS="$SESSION/legacy"
-./mql chroot --mount
-cp "$EV/legacy-split-probe.sh" ./legacy-split-probe.sh
-./mql chroot --exec 'sh /mnt/workspace/legacy-split-probe.sh' | tee "$EV/legacy-transaction.log"
-./mql chroot --umount
-unset MQL_ROOTFS
-```
+### What each result can close
 
-For **R1.6**, build the unsigned fixture using SAFE, then make a trusted copy and an unrelated-key-signed copy on `rog`. Key custody and signing are user-run only:
+| Stage | Development lane result | Release lane result that closes it |
+| --- | --- | --- |
+| R1.5 legacy split | Never closes; may exercise the probe | Signed split RPMs, isolated legacy overlay, transaction log with GPG checking on |
+| R1.6 signed install | Cannot run: the trusted fixture needs the release key that carries the automation subkey | Signed ISO: probes 1-5 exit 0 (three bad fixtures refused, trusted and public installs succeed) |
+| R1.7 hybrid boot | `r17-*` under `$EV/dev`, evidence only | `r17-bios` and `r17-uefi` under `$EV`, `--expect 6`, both pass on the signed ISO |
+| R2.6 install matrix | `r26-*` under `$EV/dev`, evidence only | 8 of 8 profiles pass on the signed ISO |
+| R2.7 upgrade drill | `--unsigned` run, evidence only | Signed fixtures, `gpgcheck=1`, manifest passes |
+| R2.8 recovery drill | Evidence only | Disk from a signed-ISO install, manifest passes |
+| R3 OCI rootfs | Not applicable | Compose with gpgcheck on |
 
-```bash
-cp "$EV/fixture-rpm/maqui-upgrade-probe.spec" SPECS/
-cp "$EV/fixture-rpm/maqui-upgrade-probe-1.tar.gz" SOURCES/
-sudo -n ./mql build maqui-upgrade-probe --define 'probe_version 1'
-cp RPMS/noarch/maqui-upgrade-probe-1-1.m264.noarch.rpm "$EV/signed-probe-media/unsigned.rpm"
-```
+Development evidence can show that a harness and an image work; it never closes a stage because its packages were not signature-checked. The trusted fixture in R1.6 is signed by the automation subkey, so the release ISO must carry the release key bundle that includes that subkey: replace `SOURCES/RPM-GPG-KEY-maquilinux` with the public bundle printed by the key ceremony, rebuild and reinstall `maquilinux-release`, then compose the ISO.
 
-On the signer, make two copies of `unsigned.rpm` and sign them using separate maintainer-controlled keyrings. Do not import the unrelated key into the guest:
+### R1.7: hybrid boot, bios and uefi
 
 ```bash
-cp unsigned.rpm trusted.rpm
-cp unsigned.rpm untrusted.rpm
-GNUPGHOME="$MQL_SIGN_GNUPGHOME" rpmsign --define "_gpg_name ${MQL_SIGN_FINGERPRINT}!" --resign trusted.rpm
-GNUPGHOME="$MQL_UNTRUSTED_FIXTURE_GNUPGHOME" rpmsign --define "_gpg_name ${MQL_UNTRUSTED_FIXTURE_FINGERPRINT}!" --resign untrusted.rpm
-```
-
-Transfer both signed fixtures back to `$EV/signed-probe-media/`. Derive a tampered payload from `trusted.rpm` and record an installed-image-absent RPM name from the audited public repository:
-
-```bash
-cd "$EV/signed-probe-media"
-python3 -c 'from pathlib import Path; data = bytearray(Path("trusted.rpm").read_bytes()); data[-1] ^= 1; Path("altered.rpm").write_bytes(data)'
-printf '%s\n' "$MAQUI_E2E_PUBLIC_PACKAGE" > public-package
-cd ~/maqui-unify
-nix shell nixpkgs#xorriso -c xorriso -as mkisofs -V MAQUI_PROBE -o "$EV/signed-probe.iso" "$EV/signed-probe-media"
-RUN=$(mktemp -d "$EV/r16.XXXXXX")
-scripts/vm-probe.sh run --iso "$ISO" --evidence "$RUN" --expect 5 --manifest "$RUN/manifest.json" --net user --firmware bios --probe-media "$EV/signed-probe.iso" --stage R1 --odd-task master-plan/R1.6
-```
-
-For **R1.7**, with a trusted candidate and a host `grub-mkrescue` with both platforms, run `sudo -n ./mql release iso live-console`. Use `xorriso -indev "$ISO" -pvd_info -report_el_torito plain` to record the volume ID and both boot images before running the two guests:
-
-```bash
-export MQL_OVMF_CODE=/run/current-system/sw/share/qemu/edk2-x86_64-code.fd
-export MQL_OVMF_VARS=/run/current-system/sw/share/qemu/edk2-i386-vars.fd
+mkdir -p "$EV/live-probe-media"
+cp tests/fixtures/probes/live-r1.sh "$EV/live-probe-media/probe.sh"
+nix shell nixpkgs#xorriso -c xorriso -as mkisofs -V MAQUI_PROBE -o "$EV/live-probe.iso" "$EV/live-probe-media"
 for firmware in bios uefi; do
-  RUN=$(mktemp -d "$EV/r17-$firmware.XXXXXX")
-  scripts/vm-probe.sh run --iso "$ISO" --evidence "$RUN" --expect 6 --manifest "$RUN/manifest.json" --net user --firmware "$firmware" --probe-media "$EV/live-probe.iso" --stage R1 --odd-task master-plan/R1.7
-  scripts/evidence-manifest.sh validate "$RUN/manifest.json"
+  RUN=$(mktemp -d "$EVD/r17-$firmware.XXXXXX")
+  scripts/vm-probe.sh run --iso "$ISO" --evidence "$RUN" --expect 6 --manifest "$RUN/manifest.json" --net user --firmware "$firmware" --probe-media "$EV/live-probe.iso" --stage R1 --odd-task "master-plan/R1.7$SUF" || break
+  scripts/evidence-manifest.sh validate "$RUN/manifest.json" || break
 done
 ```
 
-For **R2.6**, only after the intended ISO is qualified:
+`live-r1.sh` prints six markers (root, kernel, `dhcpcd` started, default route, DNS, HTTPS repo fetch), so `--expect 6` and `--net user` are required. `scripts/promote.sh` accepts only RPM candidate sets, so ISO qualification is judged by these manifests, not by promotion.
+
+### R2.6: install matrix, eight profiles
+
+Profiles are the directories of `tests/fixtures/answers/`: `bios-ext4-plain`, `bios-ext4-luks`, `bios-btrfs-plain`, `bios-btrfs-luks` and the four `uefi-` twins. The harness replaces the `@@ROOT_HASH@@` and `@@USER_HASH@@` placeholders with hashes of random passwords it discards, and writes a throwaway `luks.pass` for the LUKS profiles into the evidence copy `$RUN/answers/`. Nothing secret is committed.
 
 ```bash
 for firmware in bios uefi; do
   for fs in ext4 btrfs; do
     for encryption in plain luks; do
       profile=$firmware-$fs-$encryption
-      RUN=$(mktemp -d "$EV/r26-$profile.XXXXXX")
-      nix shell nixpkgs#xorriso -c scripts/vm-install.sh run --iso "$ISO" --firmware "$firmware" --answers "tests/fixtures/answers/$profile" --evidence "$RUN"
+      RUN=$(mktemp -d "$EVD/r26-$profile.XXXXXX")
+      nix shell nixpkgs#xorriso -c scripts/vm-install.sh run --iso "$ISO" --firmware "$firmware" --answers "tests/fixtures/answers/$profile" --evidence "$RUN" --odd-task "master-plan/R2.6$SUF"
+      scripts/evidence-manifest.sh validate "$RUN/manifest.json"
     done
   done
 done
 ```
 
-For the **PAM-dependent package builds**, use the prepared private staging tree. On `rog`, with the maintainer's signing environment:
+Each profile expects eight probe markers (`expect` file) after two boots; a failed install skips its boots. Run this only after R1.7 passes on the same ISO.
+
+### R2.7: upgrade drill
+
+Release lane (the first run exits 3 until the fixtures are signed; signed fixtures are reused, not rebuilt):
 
 ```bash
-export MQL_SIGN_REPO=thinkcentre.lan:/home/glats/maqui-unify-builder-28ba563/pam-signing
-scripts/batch-sign-rpms.sh --dry-run --channel testing x86_64
-scripts/batch-sign-rpms.sh --channel testing x86_64
+scripts/vm-upgrade-drill.sh run --iso "$ISO" --firmware bios --answers tests/fixtures/answers/bios-ext4-plain --evidence "$EVD/r27" --odd-task "master-plan/R2.7$SUF"
 ```
 
-On the builder, copy the user-signed candidate into `RPMS/x86_64` (`cp "$SESSION/pam-signing/x86_64/testing/linux-pam-1.7.4-1.m264.x86_64.rpm" RPMS/x86_64/`), verify that the dedicated overlay trusts the maintainer-approved release public key, and keep local signature checking enabled:
+On `rog`, sign each snapshot with the unattended automation key (`batch-sign-rpms.sh` pushes the signed RPMs back into the same builder directories), then run the command again on the builder:
 
 ```bash
-./mql chroot --exec 'dnf5 --disable-repo="*" --setopt=localpkg_gpgcheck=1 install -y /mnt/repo/x86_64/linux-pam-1.7.4-1.m264.x86_64.rpm'
-sudo -n ./mql build sudo --arch=x86_64
-sudo -n ./mql build openssh --arch=x86_64
+MQL_SIGN_REPO=thinkcentre.lan:/home/glats/maqui-unify/RPMS/upgrade-snapshots/A scripts/batch-sign-rpms.sh --channel testing noarch
+MQL_SIGN_REPO=thinkcentre.lan:/home/glats/maqui-unify/RPMS/upgrade-snapshots/B scripts/batch-sign-rpms.sh --channel testing noarch
 ```
 
-OpenSSH also needs the signed `maquilinux-macros` provider installed. Other observed package order constraints are `lvm2` and `argon2-devel` before cryptsetup, `linux-api-headers` and `lzo-devel` before btrfs-progs, and `efivar-devel` before efibootmgr. Sign and install providers in the isolated build overlay before dependent builds; do not turn off signature checking.
+Development lane: add `--unsigned` and skip the signing step. See `docs/upgrade-drill.md`.
 
-For **R3**, with signed private candidates already indexed and trusted: `sudo -n ./mql release compose oci-openrc`. The expected local rootfs is `$SESSION/build/merged/var/tmp/maqui-compose/oci-openrc`. Do not publish or push it.
+### R2.8: recovery drill
+
+The drill needs an installed disk that may be booted again, so install a dedicated plain disk with a larger boot allowance, then run the drill on a copy of it:
+
+```bash
+BASE=$(mktemp -d "$EVD/r28-base.XXXXXX")
+nix shell nixpkgs#xorriso -c scripts/vm-install.sh run --iso "$ISO" --firmware bios --answers tests/fixtures/answers/bios-ext4-plain --evidence "$BASE" --boots 1 --max-boots 4 --odd-task "master-plan/R2.8-setup$SUF"
+nix shell nixpkgs#xorriso -c scripts/vm-recovery-drill.sh run --iso "$ISO" --firmware bios --answers "$BASE/answers" --evidence "$EVD/r28" --disk "$BASE/disk.qcow2" --odd-task "master-plan/R2.8$SUF"
+scripts/evidence-manifest.sh validate "$EVD/r28/manifest.json"
+```
+
+The rescue probe changes the disk it is given, which is why the drill runs against the dedicated `$BASE` disk. See `docs/recovery-drill.md`.
+
+### R1.6: signed install
+
+Release lane only. Build the unsigned fixture on the builder using the fixture spec of the repository, with a generated source archive:
+
+```bash
+cp tests/fixtures/specs/maqui-upgrade-probe.spec SPECS/
+T=$(mktemp -d); mkdir "$T/maqui-upgrade-probe-1"
+printf '#!/bin/sh\necho 1\n' > "$T/maqui-upgrade-probe-1/probe.sh"
+tar -czf SOURCES/maqui-upgrade-probe-1.tar.gz -C "$T" maqui-upgrade-probe-1; rm -rf "$T"
+sudo -n ./mql build maqui-upgrade-probe --define 'probe_version 1'
+M="$EV/signed-probe-media"; mkdir -p "$M" "$SESSION/fixture-sign/noarch/testing"
+cp RPMS/noarch/maqui-upgrade-probe-1-1.m264.noarch.rpm "$M/unsigned.rpm"
+cp "$M/unsigned.rpm" "$SESSION/fixture-sign/noarch/testing/trusted.rpm"
+cp tests/fixtures/probes/signed-r1.sh "$M/probe.sh"
+```
+
+On `rog`, sign the trusted copy with the unattended automation key (`mql.local` holds `MQL_SIGN_FINGERPRINT`, `MQL_SIGN_GNUPGHOME`, `MQL_SIGN_UNATTENDED=1`), then make the untrusted copy with a throwaway key that is created and removed inside one subshell. The throwaway key is test material only; it is never imported into the guest:
+
+```bash
+MQL_SIGN_REPO=thinkcentre.lan:/home/glats/maqui-unify-builder-28ba563/fixture-sign scripts/batch-sign-rpms.sh --channel testing noarch
+scp thinkcentre.lan:maqui-unify-builder-28ba563/evidence/signed-probe-media/unsigned.rpm untrusted.rpm
+(
+  set -e
+  U=$(mktemp -d); trap 'GNUPGHOME="$U" gpgconf --kill gpg-agent; rm -rf "$U"' EXIT
+  export GNUPGHOME="$U"
+  gpg --batch --pinentry-mode loopback --passphrase '' --quick-generate-key 'Untrusted Fixture <fixture@invalid>' rsa2048 sign 1d
+  F=$(gpg --batch --with-colons --list-keys | awk -F: '$1=="fpr" {print $10; exit}')
+  V4=; rpmsign --version | grep -q 'RPM version 6' && V4=--rpmv4
+  rpmsign $V4 --define "_gpg_path $U" --define "_gpg_name $F" --define "_openpgp_sign_id $F" --define "_gpg_sign_cmd_extra_args --batch --pinentry-mode loopback --passphrase ''" --resign untrusted.rpm
+)
+scp untrusted.rpm thinkcentre.lan:maqui-unify-builder-28ba563/evidence/signed-probe-media/untrusted.rpm
+scp thinkcentre.lan:maqui-unify-builder-28ba563/fixture-sign/noarch/testing/trusted.rpm thinkcentre.lan:maqui-unify-builder-28ba563/evidence/signed-probe-media/trusted.rpm
+```
+
+Back on the builder, derive the altered copy from the trusted one, name a public package that the ISO does not contain (the probe fails if it is already installed), and run the guest:
+
+```bash
+cd "$M"
+python3 -c 'from pathlib import Path; d = bytearray(Path("trusted.rpm").read_bytes()); d[-1] ^= 1; Path("altered.rpm").write_bytes(d)'
+printf '%s\n' "$MAQUI_E2E_PUBLIC_PACKAGE" > public-package
+cd ~/maqui-unify
+nix shell nixpkgs#xorriso -c xorriso -as mkisofs -V MAQUI_PROBE -o "$EV/signed-probe.iso" "$M"
+RUN=$(mktemp -d "$EV/r16.XXXXXX")
+scripts/vm-probe.sh run --iso "$ISO" --evidence "$RUN" --expect 5 --manifest "$RUN/manifest.json" --net user --firmware bios --probe-media "$EV/signed-probe.iso" --stage R1 --odd-task master-plan/R1.6
+scripts/evidence-manifest.sh validate "$RUN/manifest.json"
+```
+
+`MAQUI_E2E_PUBLIC_PACKAGE` is a name from `$EV/dev/seed-report.tsv` that is absent from the live-console package list. The guest trusts the keys that `maquilinux-release` imported into its rpm database; the untrusted fixture key is not among them, which is what probe 3 proves.
+
+### R1.5: legacy split transaction
+
+Release lane only. `$EV/legacy-split-probe.sh` is a builder-local file that is not in the repository; check it against the isolated legacy overlay before use. After the signed split RPMs and their dependency closure are in the candidate, import the release key into the disposable overlay and run the transaction with GPG checking on. Each `chroot --mount` takes a base snapshot first.
+
+```bash
+export MQL_ROOTFS="$SESSION/legacy"
+./mql chroot --mount
+./mql chroot --exec 'rpm --import /mnt/workspace/SOURCES/RPM-GPG-KEY-maquilinux'
+cp "$EV/legacy-split-probe.sh" ./legacy-split-probe.sh
+./mql chroot --exec 'sh /mnt/workspace/legacy-split-probe.sh' | tee "$EV/legacy-transaction.log"
+./mql chroot --umount
+unset MQL_ROOTFS
+```
+
+### R3: OCI rootfs
+
+Release lane only, with the signed candidate indexed and trusted: `sudo -n ./mql release compose oci-openrc`. The local rootfs is `$SESSION/build/merged/var/tmp/maqui-compose/oci-openrc`. Do not publish or push it.
+
+### Candidate preparation and signing
+
+Seed, build and sign as described in the unblock plan: seed the stable channel with `scripts/seed-candidate.sh --source https://repo.maquilinux.org/linux/maquilinux/26.4/x86_64/stable --dest RPMS/x86_64 --keys SOURCES/RPM-GPG-KEY-maquilinux-2026-06-legacy,SOURCES/RPM-GPG-KEY-maquilinux-security-legacy,SOURCES/RPM-GPG-KEY-maquilinux --report "$EV/seed-report.tsv"`, then `./mql repo update all`. Build only changed or missing specs with an explicit chain and no `--skip-built`, because seeded RPMs match by name only. Sign the candidate on `rog` with `MQL_SIGN_REPO=thinkcentre.lan:/home/glats/maqui-unify-builder-28ba563/candidate scripts/batch-sign-rpms.sh --channel testing x86_64` (and `noarch`), then `scripts/verify-repo-signatures.sh --expect "$MQL_SIGN_FINGERPRINT"` on the pulled tree. The automation key is created once by `scripts/release-key-ceremony.sh add-autosign-subkey` and is never handled by agents.
