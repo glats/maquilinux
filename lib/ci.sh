@@ -655,7 +655,6 @@ ci_iso() {
     if [[ "$CI_PLAN" == "true" ]]; then
         ci_plan "version=$version"
         ci_plan "step=set up the chroot"
-        ci_plan "step=verify the ISO dependencies"
         ci_plan "step=check the RPMs of the workspace"
         ci_plan "step=release the rootfs"
         ci_plan "step=build the ISO"
@@ -664,7 +663,6 @@ ci_iso() {
     fi
 
     ci_setup_iso_chroot || return 1
-    ci_verify_iso_deps || return 1
     ci_check_rpms
     ci_release_rootfs || return 1
     ci_build_iso "$version" || return 1
@@ -720,23 +718,6 @@ ci_setup_iso_chroot() {
     log_ok "Chroot environment ready"
 }
 
-# ci_verify_iso_deps
-# The ISO builder needs the tools of the ISO.
-ci_verify_iso_deps() {
-    local missing_tools=""
-
-    command -v xorriso >/dev/null 2>&1 || missing_tools="$missing_tools xorriso"
-    command -v mksquashfs >/dev/null 2>&1 || missing_tools="$missing_tools mksquashfs"
-    command -v grub-mkrescue >/dev/null 2>&1 || missing_tools="$missing_tools grub-mkrescue"
-
-    if [[ -n "$missing_tools" ]]; then
-        log_error "Missing ISO dependencies:$missing_tools"
-        log_info "Install: xorriso grub squashfs-tools"
-        return 1
-    fi
-    log_ok "All ISO dependencies present"
-}
-
 # ci_check_rpms
 # Report the RPMs of the workspace. A missing RPM is not an error: the ISO is
 # then built from the state of the chroot.
@@ -776,18 +757,16 @@ ci_build_iso() {
     local root="$MQL_PROJECT_ROOT"
 
     if (( EUID == 0 )); then
-        "$MQL_PROJECT_ROOT/mql" release iso live-console
+        "$MQL_PROJECT_ROOT/mql" release iso live-console || return $?
     else
-        sudo -E "$MQL_PROJECT_ROOT/mql" release iso live-console
+        sudo -E "$MQL_PROJECT_ROOT/mql" release iso live-console || return $?
     fi
 
     source "$MQL_PROJECT_ROOT/lib/arch.sh"
     local arch built
     read -r arch < <(arch_list)
     built="$root/out/maquilinux-${MQL_RELEASEVER:-26.4}-live-console-${arch}.iso"
-    if [[ -f "$built" ]]; then
-        mv "$built" "$root/maquilinux-${version}.iso"
-    fi
+    mv -fT -- "$built" "$root/maquilinux-${version}.iso" || return 1
 
     local size
     size="$(stat -c%s "$root/maquilinux-${version}.iso" 2>/dev/null || echo 0)"

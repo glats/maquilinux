@@ -19,12 +19,11 @@ Triggered by `workflow_call` from build-rpms-v2.yml (after clean build), `push: 
 or `workflow_dispatch`. The `build-iso` job:
 
 1. Sets up chroot overlay (bind mounts workspace + RPM repo)
-2. Verifies ISO deps: xorriso, mksquashfs, dracut
-3. Runs `mql release rootfs` -- installs all RPMs into chroot via dnf
-4. Runs `mql release iso` -- kernel + dracut initramfs + squashfs + grub-mkrescue
-5. Generates SHA-256 and SHA-512 checksums
-6. Uploads ISO as GitHub Actions artifact (90-day retention)
-7. On tag push: attaches ISO and checksums to GitHub Release
+2. Runs `mql release rootfs` -- installs all RPMs into chroot via dnf
+3. Runs `mql release iso`, which checks its mastering tools in the build chroot
+4. Generates SHA-256 and SHA-512 checksums
+5. Uploads ISO as GitHub Actions artifact (90-day retention)
+6. On tag push: attaches ISO and checksums to GitHub Release
 
 If `publish: true`, calls `publish-iso.yml` which:
 
@@ -70,18 +69,23 @@ The canonical builder is `lib/iso.sh` (`mql release iso [profile]`, default
 `live-console`). It must run as root. `mql release compose <profile>` installs
 `images/profiles/<profile>.list` (one package or `@group` per line) with `dnf5
 --installroot` into `/var/tmp/maqui-compose/<profile>` of the build chroot from the
-candidate repositories at `/mnt/repo/<arch>` and `/mnt/repo/noarch`, applies the image services, then
-overlays `images/live/rootfs/` (the `maqui-autorun` script itself comes from the
-`maqui-installer` package). The overlay records
-how to undo itself in `/etc/maqui-live.files` (`restore <path>` or `rm <path>`).
+candidate repositories at `/mnt/repo/<arch>` and `/mnt/repo/noarch`, applies
+the image services, then overlays `images/live/rootfs/`. The `maqui-autorun`
+script comes from the `maqui-installer` package. The overlay records how to undo
+itself in `/etc/maqui-live.files` (`restore <path>` or `rm <path>`).
 Compose enables package signature checks on both candidate repositories, using
 a `file://` URL for each `/etc/pki/rpm-gpg/RPM-GPG-KEY-*` in the build chroot (exit 1
 if there are none). `MQL_COMPOSE_UNSIGNED=1` disables those checks for both
 repositories. Run `mql repo update all` after changing either repository.
 
-`mql release iso` then runs dracut in the installroot, masters
-`out/maquilinux-<releasever>-<profile>-<arch>.iso` with the volume ID
-`MAQUILINUX_<YYMM>`, and writes a `.sha256` and a `.evidence.json` manifest next to it.
+Install `squashfs-tools`, `grub` (BIOS and UEFI modules), `libisoburn`, and
+`mtools` in the build chroot. The live profile needs `dracut` in its installroot.
+`mql release iso` runs dracut in the installroot, then runs `mksquashfs` and
+`grub-mkrescue` in the build chroot using a private staging directory under
+`/var/tmp/maqui-iso`. It moves the completed ISO to
+`out/maquilinux-<releasever>-<profile>-<arch>.iso` with volume ID
+`MAQUILINUX_<YYMM>` and writes the `.sha256` and `.evidence.json` beside it.
+A mastering failure leaves the previous ISO and its sidecars in place.
 The manifest records `packages-signed` as 0 for a signed compose and 1 for an
 unsigned one. `maqui-autorun` exists for disposable QEMU qualification only.
 

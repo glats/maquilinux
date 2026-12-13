@@ -95,7 +95,7 @@ iso_profile_packages() {
     local list="$MQL_PROJECT_ROOT/images/profiles/${profile}.list"
     local line count=0
 
-    if [[ ! "$profile" =~ ^[A-Za-z0-9._-]+$ || ! -f "$list" ]]; then
+    if [[ ! "$profile" =~ ^[A-Za-z0-9._-]+$ || "$profile" == . || "$profile" == .. || ! -f "$list" ]]; then
         log_error "Unknown profile: '${profile}' (no images/profiles/${profile}.list)"
         return 2
     fi
@@ -125,7 +125,7 @@ iso_installroot_host() {
     printf '%s/merged%s/%s\n' "$(get_rootfs_path)" "$MQL_COMPOSE_DIR" "$1"
 }
 
-# _iso_chroot_exec <cmd>
+# _iso_chroot_exec <cmd> [args...]
 # Run a shell command inside the build chroot. chroot is resolved from PATH.
 _iso_chroot_exec() {
     local disk
@@ -134,7 +134,7 @@ _iso_chroot_exec() {
     chroot "$disk/merged" /usr/bin/env -i \
         HOME=/root TERM="${TERM:-xterm}" LANG="${LANG:-en_US.UTF-8}" \
         PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
-        /bin/sh -c "$1"
+        /bin/sh -c "$1" sh "${@:2}"
 }
 
 # _iso_overlay_place <installroot> <source> <relative path> [install mode]
@@ -238,10 +238,8 @@ mql_release_compose() {
     done
     dnf+=("${packages[@]}")
 
-    local cmd="${dnf[*]}"
-
     log_step "Composing profile $profile into $installroot"
-    if ! _iso_chroot_exec "rm -rf $installroot && $cmd"; then
+    if ! _iso_chroot_exec 'rm -rf -- "$1" && shift && exec "$@"' "$installroot" "${dnf[@]}"; then
         log_error "dnf5 install failed for profile $profile"
         return 1
     fi
@@ -367,6 +365,55 @@ iso_write_manifest() {
     "$em" finalize "$manifest"
 }
 
+_iso_master() (
+    local profile="$1" root="$2" krel="$3" iso_out="$4" volid="$5" releasever="$6"
+    local merged stage_base stage mode inner pending=""
+    local out_dir="${iso_out%/*}"
+    merged="$(realpath -e -- "$(get_rootfs_path)/merged")" || return 1
+    stage_base="$merged/var/tmp/maqui-iso"
+    if [[ "$(realpath -e -- "$merged/var/tmp")" != "$merged/var/tmp" || -L "$stage_base" ]]; then
+        log_error "Unsafe ISO staging path: $stage_base"
+        return 1
+    fi
+    mkdir -p -m 0700 -- "$stage_base" || return 1
+    mode="$(stat -c %a -- "$stage_base")" || return 1
+    if [[ ! -O "$stage_base" ]] || (( 8#$mode & 022 )); then
+        log_error "ISO staging directory must be owned by the caller and not writable by others: $stage_base"
+        return 1
+    fi
+
+    stage="$(mktemp -d -- "$stage_base/build.XXXXXXXXXX")" || return 1
+    trap 'rc=$?; rm -rf -- "$stage" || rc=1; if [[ -n "$pending" ]]; then rm -f -- "$pending" || rc=1; fi; exit "$rc"' EXIT
+    trap 'exit 130' INT
+    trap 'exit 143' TERM
+    inner="${stage#"$merged"}"
+
+    mkdir -p -- "$stage/tree/boot/grub" "$stage/tree/LiveOS" || return 1
+    cp -- "$root/boot/vmlinuz-$krel" "$stage/tree/boot/vmlinuz" || return 1
+    cp -- "$root/boot/initramfs-live.img" "$stage/tree/boot/initramfs.img" || return 1
+    iso_grub_cfg "$volid" "$releasever" > "$stage/tree/boot/grub/grub.cfg" || return 1
+
+    log_step "Compressing the installroot with mksquashfs (zstd)"
+    if ! _iso_chroot_exec 'mksquashfs "$@"' "$MQL_COMPOSE_DIR/$profile" "$inner/tree/LiveOS/squashfs.img" \
+            -comp zstd -Xcompression-level 15 -noappend; then
+        log_error "mksquashfs failed"
+        return 1
+    fi
+
+    log_step "Building ${iso_out##*/} with grub-mkrescue ($volid)"
+    if ! _iso_chroot_exec 'grub-mkrescue "$@"' -o "$inner/image.iso" "$inner/tree" -- -volid "$volid" ||
+        [[ ! -s "$stage/image.iso" ]]; then
+        log_error "grub-mkrescue failed or produced no ISO"
+        return 1
+    fi
+
+    mkdir -p -- "$out_dir" || return 1
+    pending="$(mktemp -- "$out_dir/.${iso_out##*/}.XXXXXXXXXX")" || return 1
+    mv -fT -- "$stage/image.iso" "$pending" || return 1
+    mv -fT -- "$pending" "$iso_out" || return 1
+    pending=""
+)
+
 # mql_release_iso [profile]
 # Compose the profile (default live-console) and master it into a hybrid
 # BIOS/UEFI live ISO under out/, with its sha256 and evidence manifest.
@@ -377,11 +424,12 @@ mql_release_iso() {
     iso_profile_packages "$profile" > /dev/null || return $?
     iso_require_root || return 1
 
-    local volid tool
+    local volid
     volid="$(iso_volume_id "$releasever")" || return $?
-    for tool in mksquashfs grub-mkrescue; do
-        check_cmd "$tool" || { log_error "Missing ISO dependency: $tool"; return 1; }
-    done
+    if ! _iso_chroot_exec 'command -v mksquashfs && command -v grub-mkrescue && command -v xorriso && command -v mformat' >/dev/null; then
+        log_error "Missing ISO tools in the build chroot: install squashfs-tools grub libisoburn mtools"
+        return 1
+    fi
 
     source "$MQL_PROJECT_ROOT/lib/arch.sh"
     local arch
@@ -405,32 +453,10 @@ mql_release_iso() {
     fi
 
     local out_dir="$MQL_PROJECT_ROOT/out"
-    local staging="$out_dir/staging-$profile"
     local name="maquilinux-${releasever}-${profile}-${arch}.iso"
     local iso_out="$out_dir/$name"
 
-    mkdir -p "$out_dir"
-    rm -rf "$staging"
-    mkdir -p "$staging/boot/grub" "$staging/LiveOS"
-    cp "$root/boot/vmlinuz-$krel" "$staging/boot/vmlinuz"
-    cp "$root/boot/initramfs-live.img" "$staging/boot/initramfs.img"
-    iso_grub_cfg "$volid" "$releasever" > "$staging/boot/grub/grub.cfg"
-
-    log_step "Compressing the installroot with mksquashfs (zstd)"
-    if ! mksquashfs "$root" "$staging/LiveOS/squashfs.img" \
-            -comp zstd -Xcompression-level 15 -noappend; then
-        rm -rf "$staging"
-        log_error "mksquashfs failed"
-        return 1
-    fi
-
-    log_step "Building $name with grub-mkrescue ($volid)"
-    if ! grub-mkrescue -o "$iso_out" "$staging" -- -volid "$volid"; then
-        rm -rf "$staging" "$iso_out"
-        log_error "grub-mkrescue failed"
-        return 1
-    fi
-    rm -rf "$staging"
+    _iso_master "$profile" "$root" "$krel" "$iso_out" "$volid" "$releasever" || return 1
 
     (cd "$out_dir" && sha256sum "$name" > "$name.sha256") || return 1
 

@@ -54,19 +54,30 @@ echo "chroot $*" >> "$STUB_LOG"
 if [ "${2:-}" = dracut ]; then
     [ "${STUB_FAIL:-}" = dracut ] && exit 1
     : > "$1/boot/initramfs-live.img"
+    exit
 fi
+root="$1"
+while [ "$#" -gt 0 ] && [ "$1" != -c ]; do shift; done
+case "${2:-}" in
+    'command -v mksquashfs && command -v grub-mkrescue && command -v xorriso && command -v mformat')
+        [ "${STUB_FAIL:-}" != tools ]
+        exit
+        ;;
+    'mksquashfs "$@"'|'grub-mkrescue "$@"')
+        STUB_CHROOT_ROOT="$root" exec sh -c "$2" "${@:3}"
+        ;;
+esac
 exit 0
 EOF
     cat > "$BIN/mksquashfs" <<'EOF'
 #!/usr/bin/env bash
 echo "mksquashfs $*" >> "$STUB_LOG"
 [ "${STUB_FAIL:-}" = mksquashfs ] && exit 1
-printf 'squashfs\n' > "$2"
+printf 'squashfs\n' > "${STUB_CHROOT_ROOT:-}$2"
 EOF
     cat > "$BIN/grub-mkrescue" <<'EOF'
 #!/usr/bin/env bash
 echo "grub-mkrescue $*" >> "$STUB_LOG"
-[ "${STUB_FAIL:-}" = mkrescue ] && exit 1
 out=""
 staging=""
 while [ $# -gt 0 ]; do
@@ -76,6 +87,12 @@ while [ $# -gt 0 ]; do
         *) staging="$1"; shift ;;
     esac
 done
+staging="${STUB_CHROOT_ROOT:-}$staging"
+out="${STUB_CHROOT_ROOT:-}$out"
+if [ "${STUB_FAIL:-}" = mkrescue ]; then
+    printf 'partial\n' > "$out"
+    exit 1
+fi
 ( cd "$staging" && find . -type f | LC_ALL=C sort ) > "$STUB_LOG.staging"
 cp "$staging/boot/grub/grub.cfg" "$STUB_LOG.grub.cfg"
 printf 'iso\n' > "$out"
@@ -129,8 +146,7 @@ ISO_OUT() { echo "$PROJ/out/maquilinux-26.4-live-console-x86_64.iso"; }
     run mql_release_compose live-console
     [ "$status" -eq 0 ]
     line="$(grep '^chroot ' "$STUB_LOG" | grep dnf5)"
-    [[ "$line" == *"rm -rf /var/tmp/maqui-compose/live-console"* ]]
-    [[ "$line" == *"dnf5 install -y --installroot=/var/tmp/maqui-compose/live-console"* ]]
+    [[ "$line" == *'rm -rf -- "$1"'*'/var/tmp/maqui-compose/live-console dnf5 install -y --installroot=/var/tmp/maqui-compose/live-console'* ]]
     [[ "$line" == *"--releasever=26.4"* ]]
     [[ "$line" == *"--repofrompath=candidate,/mnt/repo/x86_64"* ]]
     [[ "$line" == *"--repo=candidate "* ]]
@@ -255,16 +271,61 @@ ISO_OUT() { echo "$PROJ/out/maquilinux-26.4-live-console-x86_64.iso"; }
     [ ! -e "$(ISO_OUT)" ]
 }
 
-@test "the ISO is staged, squashed and mastered with the derived volume ID" {
+@test "the ISO is staged, squashed and mastered inside the build chroot" {
     run mql_release_iso live-console
     [ "$status" -eq 0 ]
-    grep -q "^mksquashfs $IR .*/LiveOS/squashfs.img -comp zstd -Xcompression-level 15 -noappend\$" "$STUB_LOG"
-    grep -q "^grub-mkrescue -o $(ISO_OUT) .* -- -volid MAQUILINUX_2604\$" "$STUB_LOG"
+    grep -E ' mksquashfs "\$@" .* /var/tmp/maqui-compose/live-console /var/tmp/maqui-iso/build\.[^ /]+/tree/LiveOS/squashfs.img -comp zstd -Xcompression-level 15 -noappend$' "$STUB_LOG" |
+        grep -Fq "chroot $DISK/merged "
+    grep -E ' grub-mkrescue "\$@" .* -o /var/tmp/maqui-iso/build\.[^ /]+/image.iso /var/tmp/maqui-iso/build\.[^ /]+/tree -- -volid MAQUILINUX_2604$' "$STUB_LOG" |
+        grep -Fq "chroot $DISK/merged "
     [ "$(cat "$STUB_LOG.staging")" = "$(printf './LiveOS/squashfs.img\n./boot/grub/grub.cfg\n./boot/initramfs.img\n./boot/vmlinuz')" ]
     [ "$(grep -c 'CDLABEL=MAQUILINUX_2604' "$STUB_LOG.grub.cfg")" -eq 3 ]
     [ -f "$(ISO_OUT)" ]
-    [ ! -e "$PROJ/out/staging-live-console" ]
+    [ -z "$(find "$DISK/merged/var/tmp/maqui-iso" -mindepth 1 -print)" ]
     (cd "$PROJ/out" && sha256sum -c "$(basename "$(ISO_OUT)").sha256")
+}
+
+@test "missing build chroot ISO tools stop the job before compose" {
+    STUB_FAIL=tools run mql_release_iso live-console
+    [ "$status" -eq 1 ]
+    [[ "$output" == *'Missing ISO tools in the build chroot: install squashfs-tools grub libisoburn mtools'* ]]
+    grep -F "chroot $DISK/merged " "$STUB_LOG" | grep -Fq 'command -v mksquashfs'
+    ! grep -q dnf5 "$STUB_LOG"
+    [ ! -e "$(ISO_OUT)" ]
+}
+
+@test "mastering errors keep the existing ISO and remove only the owned staging" {
+    local staging="$DISK/merged/var/tmp/maqui-iso" failure
+    mkdir -p "$PROJ/out" "$staging/build.unrelated"
+    printf 'prior ISO\n' > "$(ISO_OUT)"
+    printf 'keep\n' > "$staging/build.unrelated/sentinel"
+    for failure in mksquashfs mkrescue; do
+        STUB_FAIL="$failure" run mql_release_iso live-console
+        [ "$status" -eq 1 ]
+        [ "$(< "$(ISO_OUT)")" = 'prior ISO' ]
+        [ "$(find "$staging" -mindepth 1 -maxdepth 1 -printf '%f\n')" = build.unrelated ]
+        [ "$(< "$staging/build.unrelated/sentinel")" = keep ]
+    done
+}
+
+@test "a symlinked ISO staging directory is not followed" {
+    local outside="$W/outside"
+    mkdir "$outside"
+    ln -s "$outside" "$DISK/merged/var/tmp/maqui-iso"
+    run mql_release_iso live-console
+    [ "$status" -eq 1 ]
+    [ -z "$(find "$outside" -mindepth 1 -print)" ]
+    [ ! -e "$(ISO_OUT)" ]
+}
+
+@test "dot-only profile aliases cannot target the compose directory or its parent" {
+    cp "$PROJ/images/profiles/test.list" "$PROJ/images/profiles/..list"
+    cp "$PROJ/images/profiles/test.list" "$PROJ/images/profiles/...list"
+    run mql_release_compose .
+    [ "$status" -eq 2 ]
+    run mql_release_iso ..
+    [ "$status" -eq 2 ]
+    [ ! -s "$STUB_LOG" ]
 }
 
 @test "a signed compose records packages-signed 0 in the manifest" {
@@ -332,6 +393,38 @@ ISO_OUT() { echo "$PROJ/out/maquilinux-26.4-live-console-x86_64.iso"; }
     grep -q 'MAQUI_PROBE_1_EXIT:' "$f"
 }
 
-@test "ci_build_iso builds the live-console profile" {
-    grep -A12 '^ci_build_iso()' "$ROOT/lib/ci.sh" | grep -q 'release iso live-console'
+@test "CI reaches the ISO build without host mastering tools" {
+    source "$ROOT/lib/ci.sh"
+    command() {
+        case "$*" in
+            '-v xorriso'|'-v mksquashfs'|'-v grub-mkrescue') return 1 ;;
+        esac
+        builtin command "$@"
+    }
+    ci_setup_iso_chroot() { :; }
+    ci_check_rpms() { :; }
+    ci_release_rootfs() { :; }
+    ci_build_iso() { printf '%s\n' 'building the live ISO'; }
+    ci_write_checksums() { :; }
+    run ci_iso --version fixture
+    [ "$status" -eq 0 ]
+    [[ "$output" == *'building the live ISO'* ]]
+}
+
+@test "CI propagates mastering failure instead of moving a previous ISO" {
+    source "$ROOT/lib/ci.sh"
+    mkdir -p "$PROJ/out"
+    truncate -s 100M "$(ISO_OUT)"
+    cat > "$PROJ/mql" <<'EOF'
+#!/usr/bin/env bash
+printf '%s\n' "$*"
+exit 47
+EOF
+    chmod +x "$PROJ/mql"
+    sudo() { shift; "$@"; }
+    run ci_build_iso fixture
+    [ "$status" -eq 47 ]
+    [ "$output" = 'release iso live-console' ]
+    [ -f "$(ISO_OUT)" ]
+    [ ! -e "$PROJ/maquilinux-fixture.iso" ]
 }
