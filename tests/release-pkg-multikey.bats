@@ -69,7 +69,8 @@ spec_key_sources() {
         [ -f "$ROOT/SOURCES/$name" ] || missing+=("$name")
     done < <(spec_key_sources)
     if [ "${#missing[@]}" -gt 0 ]; then
-        skip "pending release-pubkey-import, files not yet in SOURCES: ${missing[*]}"
+        echo "missing public key files: ${missing[*]}" >&2
+        return 1
     fi
     while read -r num name; do
         [ "$(head -n 1 "$ROOT/SOURCES/$name")" = "-----BEGIN PGP PUBLIC KEY BLOCK-----" ]
@@ -79,18 +80,19 @@ spec_key_sources() {
 
 @test "the key files carry the recorded fingerprints where gpg is available" {
     command -v gpg >/dev/null || skip "gpg not available"
-    local name
-    for name in "${KEYS[@]}"; do
-        [ -f "$ROOT/SOURCES/$name" ] || skip "pending release-pubkey-import: $name"
-    done
     export GNUPGHOME="$BATS_TEST_TMPDIR/gnupg"
     mkdir -m 700 "$GNUPGHOME"
-    fpr() { gpg --batch --show-keys --with-colons --fingerprint "$ROOT/SOURCES/$1" 2>/dev/null | awk -F: '/^fpr/ { print $10 }'; }
-    fpr "${KEYS[0]}" | grep -qx 6CB659CAC733F22436B81DB25C5012D739130755
-    fpr "${KEYS[0]}" | grep -qx BB48C18B6EC88389933F17A2EE26817981F8024A
-    fpr "${KEYS[1]}" | grep -q 'D8B34636E6A25C8C$'
-    fpr "${KEYS[2]}" | grep -q 'F2008A80753F302A$'
-    gpgconf --kill gpg-agent 2>/dev/null || true
+    key_info() { gpg --batch --show-keys --with-colons --with-subkey-fingerprint "$ROOT/SOURCES/$1"; }
+    primary() { awk -F: '$1=="pub" {primary=1} $1=="fpr" && primary {print $10; primary=0} $1 ~ /^(sec|ssb)$/ {exit 1}'; }
+    local release june security
+    release=$(key_info "${KEYS[0]}")
+    june=$(key_info "${KEYS[1]}")
+    security=$(key_info "${KEYS[2]}")
+    [ "$(primary <<<"$release")" = 6CB659CAC733F22436B81DB25C5012D739130755 ]
+    [ "$(primary <<<"$june")" = 397EEB9BB0A309038A4B3BC7D8B34636E6A25C8C ]
+    [ "$(primary <<<"$security")" = CC460A13897B7FD30BC8960DF2008A80753F302A ]
+    awk -F: '$1=="sub" {subkey=1} $1=="fpr" && subkey {print $10; subkey=0}' <<<"$release" |
+        grep -qx BB48C18B6EC88389933F17A2EE26817981F8024A
 }
 
 @test "%post imports each key and swallows no error" {
