@@ -107,7 +107,7 @@ echo "[build] This will take several hours for large packages like Rust"
 
 # Run build and capture exit code
 set +e
-"$WORKSPACE/scripts/build-spec.sh" "$SPEC_NAME" --arch "$ARCH" 2>&1
+"$WORKSPACE/mql" build "$SPEC_NAME" --arch "$ARCH" 2>&1
 BUILD_EXIT_CODE=$?
 set -e
 

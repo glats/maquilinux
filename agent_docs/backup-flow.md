@@ -3,56 +3,50 @@
 
 ## Philosophy
 
-Museum-style storage: never delete, never overwrite. Backups accumulate in hot
-storage (recent) and cold storage (archive). Old backups are never removed.
+Never delete or overwrite backups. Use local snapshots to protect the build
+base from bad changes and separate archives to protect against disk failure.
 
-## Lifecycle
+## Per-spec build snapshots
 
-```
-pre-build backup -> build packages -> post-build (success) backup
-                               |
-                               +-> restore pre-build if failure
-```
+Set `MQL_SNAPSHOT_DIR` in the runner's unversioned `mql.local`. It must be an
+existing directory outside the base tree, on the same reflink-capable
+filesystem as the base. On the build host, run with enough privileges to read
+the base and preserve its ownership, extended attributes, and device nodes.
 
-### Pre-build
+Both `mql build` and the CI RPM job run the same gate on the host for every spec:
 
-Create a snapshot of the current rootfs before any changes:
+1. `mql backup snapshot create pre-<spec>` copies and verifies the base. A failure
+   stops the build before it starts.
+2. Build the RPMs in the chroot.
+3. `mql backup snapshot create post-<spec>` copies and verifies the base again,
+   even if the build failed. A post-snapshot failure fails the CI job before
+   publication and leaves any built RPMs in place.
 
-```bash
-mql backup create pre-build-<tag>
-```
+Snapshots capture the base only, not the active overlay. They share the base's
+disk and do **not** protect against disk failure. Creation never falls back to
+a full copy, overwrites a snapshot, or deletes an incomplete one. Failed
+copies and verification failures leave a `.partial` directory rather than a
+finished snapshot. The build does not automatically restore any backup.
 
-Runs automatically in CI before the build loop. The tag identifies the build
-session (e.g., date or PR number).
-
-### Post-build (success)
-
-Snapshot the rootfs after a successful build, capturing the new state:
-
-```bash
-mql backup create post-build-<tag>
-```
-
-### Post-build (failure restore)
-
-If the build fails, restore the pre-build state to leave the chroot clean:
+To create a snapshot outside the build gate or recheck a finished snapshot:
 
 ```bash
-mql backup restore pre-build-<tag>
+mql backup snapshot create <tag>
+mql backup snapshot verify <name>
 ```
 
-In CI, this runs via `if: failure()` GitHub Actions conditional.
+Use the timestamped directory name printed after creation for `<name>`.
 
-## Commands
+## Archive verification
 
-```bash
-mql backup create <tag>       # Create backup of current base rootfs
-mql backup list               # List all backups
-mql backup restore <name>     # Restore from backup
-mql backup museum             # View hot + cold storage
-```
+For archive backups, `mql backup verify <archive>` checks XZ integrity, the
+tar entry count, and SHA-256 without modifying any files. Pass an archive path
+or its full filename in hot storage. Verification requires a neighboring
+`.meta` file with one `entries: <count>` line and a `.sha256` sidecar whose
+first field is the archive's SHA-256 digest. Old archives without those records
+cannot pass verification.
 
-## Storage
+## Archive storage
 
 | Location | Path | Purpose |
 |----------|------|---------|

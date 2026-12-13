@@ -307,22 +307,11 @@ ci_check_disk_space() {
 }
 
 # ci_backup_in_chroot <tag> [workspace path]
-# Create a backup of the rootfs from inside the chroot. A failed backup does
-# not stop the job.
+# Create a backup of the rootfs from inside the chroot.
 ci_backup_in_chroot() {
     local tag="$1"
     local path="${2:-workspace}"
-    ./scripts/run-in-chroot.sh "/$path/mql" backup create "$tag" || true
-}
-
-# ci_restore_in_chroot <tag> [workspace path]
-# Restore the pre-build backup, so the chroot is left in its old state.
-ci_restore_in_chroot() {
-    local tag="$1"
-    local path="${2:-workspace}"
-    log_info "Build failed. Restoring the pre-build backup..."
-    ./scripts/run-in-chroot.sh "/$path/mql" backup restore "$tag" || \
-        log_warn "Restore failed. You may need to reset the chroot manually."
+    ./scripts/run-in-chroot.sh "/$path/mql" backup create "$tag"
 }
 
 # ci_setup_publisher_ssh
@@ -389,7 +378,7 @@ ci_build_rpms() {
         return 0
     fi
 
-    # The build tag names the backups of the job.
+    # The build tag identifies the job.
     if [[ -z "$tag" ]]; then
         tag="auto-$(date +%Y%m%d-%H%M%S)"
     fi
@@ -414,15 +403,11 @@ ci_build_rpms() {
             ci_plan "step=validate the spec syntax"
             ci_plan "step=write the pull request comment"
         else
-            ci_plan "step=create the pre-build backup"
-            ci_plan "step=build the specs with scripts/build-chain.sh"
+            ci_plan "step=build the specs with scripts/build-chain.sh, verifying host snapshots before and after each spec"
             ci_plan "step=run the acceptance tests"
         fi
         if [[ "$publish" == "true" ]]; then
             ci_plan "step=publish the RPMs to the repository"
-        fi
-        if [[ "$event" != "pull_request" ]]; then
-            ci_plan "step=create the post-build backup"
         fi
         return 0
     fi
@@ -440,21 +425,20 @@ ci_build_rpms() {
         return 0
     fi
 
-    ci_backup_in_chroot "pre-build-$tag" workspace
-
-    # The build: the exit code of the chain is an output of the job, a failed
-    # spec does not stop the job.
+    # Ordinary spec failures are reported as an output without stopping the job.
     local chain_exit_code=0
     ci_build_chain "$specs" || chain_exit_code=$?
     ci_output_set chain_exit_code "$chain_exit_code"
+    if (( chain_exit_code == BUILD_BACKUP_FAILURE )); then
+        log_error "Build job stopped because a snapshot failed"
+        return 1
+    fi
 
     ci_run_acceptance_tests
 
     if [[ "$publish" == "true" ]]; then
         ci_publish_rpms || return 1
     fi
-
-    ci_backup_in_chroot "post-build-$tag" workspace
 
     return 0
 }
@@ -743,11 +727,11 @@ ci_verify_iso_deps() {
 
     command -v xorriso >/dev/null 2>&1 || missing_tools="$missing_tools xorriso"
     command -v mksquashfs >/dev/null 2>&1 || missing_tools="$missing_tools mksquashfs"
-    command -v dracut >/dev/null 2>&1 || missing_tools="$missing_tools dracut"
+    command -v grub-mkrescue >/dev/null 2>&1 || missing_tools="$missing_tools grub-mkrescue"
 
     if [[ -n "$missing_tools" ]]; then
         log_error "Missing ISO dependencies:$missing_tools"
-        log_info "Install: xorriso squashfs-tools dracut"
+        log_info "Install: xorriso grub squashfs-tools"
         return 1
     fi
     log_ok "All ISO dependencies present"
@@ -791,12 +775,18 @@ ci_build_iso() {
     local version="$1"
     local root="$MQL_PROJECT_ROOT"
 
-    "$MQL_PROJECT_ROOT/mql" release iso
+    if (( EUID == 0 )); then
+        "$MQL_PROJECT_ROOT/mql" release iso live-console
+    else
+        sudo -E "$MQL_PROJECT_ROOT/mql" release iso live-console
+    fi
 
-    local timestamp
-    timestamp="$(date +%Y%m%d)"
-    if [[ -f "$root/maquilinux-${timestamp}.iso" ]]; then
-        mv "$root/maquilinux-${timestamp}.iso" "$root/maquilinux-${version}.iso"
+    source "$MQL_PROJECT_ROOT/lib/arch.sh"
+    local arch built
+    read -r arch < <(arch_list)
+    built="$root/out/maquilinux-${MQL_RELEASEVER:-26.4}-live-console-${arch}.iso"
+    if [[ -f "$built" ]]; then
+        mv "$built" "$root/maquilinux-${version}.iso"
     fi
 
     local size
@@ -861,7 +851,7 @@ ci_merge_overlay() {
 
     if ci_is_true "$create_backup"; then
         log_info "Creating the pre-promote backup..."
-        ci_backup_in_chroot "pre-promote-$(date +%Y%m%d-%H%M%S)" workspace
+        ci_backup_in_chroot "pre-promote-$(date +%Y%m%d-%H%M%S)" workspace || return 1
         log_ok "Pre-promote backup created"
     fi
 
@@ -877,7 +867,7 @@ ci_merge_overlay() {
 
     if ci_is_true "$create_backup"; then
         log_info "Creating the post-promote backup..."
-        ci_backup_in_chroot "post-promote-$(date +%Y%m%d-%H%M%S)" workspace
+        ci_backup_in_chroot "post-promote-$(date +%Y%m%d-%H%M%S)" workspace || return 1
         log_ok "Post-promote backup created"
     fi
 

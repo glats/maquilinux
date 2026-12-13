@@ -198,6 +198,8 @@ get_repo_url() {
 # Error Handling
 # ============================================================================
 
+readonly BUILD_BACKUP_FAILURE=75
+
 # Error handler
 die() {
     log_error "$*"

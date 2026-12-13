@@ -85,10 +85,25 @@ mql_build() {
         exit 1
     fi
     
+    if ! "$MQL_PROJECT_ROOT/mql" backup snapshot create "pre-$spec_name"; then
+        log_error "Pre-build snapshot failed; build not started: $spec_name"
+        return "$BUILD_BACKUP_FAILURE"
+    fi
+
     log_step "Building $spec_name"
-    
+
     # Run build-spec.sh with all arguments
-    "$MQL_PROJECT_ROOT/scripts/build-spec.sh" "$spec_name" "${extra_args[@]}"
+    local build_status=0
+    "$MQL_PROJECT_ROOT/scripts/build-spec.sh" "$spec_name" "${extra_args[@]}" || build_status=$?
+
+    if ! "$MQL_PROJECT_ROOT/mql" backup snapshot create "post-$spec_name"; then
+        log_error "Post-build snapshot failed; any built RPMs were retained: $spec_name"
+        return "$BUILD_BACKUP_FAILURE"
+    fi
+    if (( build_status == BUILD_BACKUP_FAILURE )); then
+        return 1
+    fi
+    return "$build_status"
 }
 
 # mql_install - Install RPM into chroot

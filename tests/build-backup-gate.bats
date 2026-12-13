@@ -1,0 +1,114 @@
+#!/usr/bin/env bats
+
+setup() {
+    local root
+    root="$(cd "$BATS_TEST_DIRNAME/.." && pwd)"
+    WORK="$BATS_TEST_TMPDIR"
+    mkdir -p "$WORK"/{bin,scripts,SPECS,RPMS/x86_64,rootfs/base,snapshots}
+    ln -s "$root/mql" "$WORK/mql"
+    ln -s "$root/lib" "$WORK/lib"
+    ln -s "$root/scripts/build-chain.sh" "$WORK/scripts/build-chain.sh"
+    export MQL_PROJECT_ROOT="$WORK" MQL_ROOTFS="$WORK/rootfs" MQL_SNAPSHOT_DIR="$WORK/snapshots"
+    export CALLS="$WORK/calls" REAL_CP="$(type -P cp)"
+    : > "$CALLS"
+    printf 'payload\n' > "$MQL_ROOTFS/base/file"
+    touch "$WORK/SPECS/"{fixture,other}.spec
+    cat > "$WORK/bin/cp" <<'EOF'
+#!/usr/bin/env bash
+[[ "$1" == -a && "$2" == --reflink=always && "$3" == -- ]] || exec "$REAL_CP" "$@"
+name=${5#"$MQL_SNAPSHOT_DIR/20260101-010101-000000000-"}
+tag=${name%.partial/base}
+printf '%s\n' "$tag" >> "$CALLS"
+"$REAL_CP" -a -- "$4" "$5" || exit
+if [[ "$tag" == "${CORRUPT_SNAPSHOT:-}" ]]; then
+    printf 'corrupt\n' > "$5/file"
+fi
+EOF
+    cat > "$WORK/bin/date" <<'EOF'
+#!/usr/bin/env bash
+if [[ "${1:-}" == +%Y%m%d-%H%M%S-%N ]]; then
+    echo 20260101-010101-000000000
+else
+    exec "$REAL_DATE" "$@"
+fi
+EOF
+    export REAL_DATE="$(type -P date)"
+    cat > "$WORK/scripts/build-spec.sh" <<'EOF'
+#!/usr/bin/env bash
+printf 'build-%s\n' "$*" >> "$CALLS"
+if [[ "$1" == "${FAIL_BUILD:-}" ]]; then
+    exit 1
+fi
+printf 'built RPM\n' > "$MQL_PROJECT_ROOT/RPMS/x86_64/$1-1.rpm"
+EOF
+    cat > "$WORK/scripts/run-in-chroot.sh" <<'EOF'
+#!/usr/bin/env bash
+printf 'legacy-chroot-backup\n' >> "$CALLS"
+EOF
+    printf '#!/usr/bin/env bash\nexit 0\n' > "$WORK/scripts/fetch-spec-sources.sh"
+    printf '#!/usr/bin/env bash\nexit 0\n' > "$WORK/bin/mountpoint"
+    printf '#!/usr/bin/env bash\nexit 0\n' > "$WORK/bin/sudo"
+    printf '#!/usr/bin/env bash\nexit 0\n' > "$WORK/bin/createrepo_c"
+    chmod +x "$WORK/bin/"* "$WORK/scripts/"{build-spec,fetch-spec-sources,run-in-chroot}.sh
+    export PATH="$WORK/bin:$PATH"
+}
+
+ci_build() {
+    cd "$WORK"
+    bash -c '
+        source "$MQL_PROJECT_ROOT/lib/ci.sh"
+        ci_verify_runner() { :; }
+        ci_clean_workspace() { :; }
+        ci_setup_build_chroot() { :; }
+        ci_check_disk_space() { :; }
+        ci_run_acceptance_tests() { :; }
+        ci_publish_rpms() { echo publish >> "$CALLS"; }
+        mql_ci build-rpms --specs fixture,other --mode publish
+    '
+}
+
+@test "manual build refuses to run when the pre-build snapshot fails verification" {
+    export CORRUPT_SNAPSHOT=pre-fixture
+    run "$WORK/mql" build fixture
+    [ "$status" -ne 0 ]
+    [[ "$output" == *"sha256 mismatch"* ]]
+    [ "$(< "$CALLS")" = pre-fixture ]
+    [ ! -e "$WORK/RPMS/x86_64/fixture-1.rpm" ]
+}
+
+@test "manual build forwards flags and verifies both snapshots" {
+    run "$WORK/mql" build fixture --both
+    [ "$status" -eq 0 ]
+    [ "$(< "$CALLS")" = $'pre-fixture\nbuild-fixture --both\npost-fixture' ]
+}
+
+@test "manual build takes a post snapshot after a failed build without masking the build failure" {
+    export FAIL_BUILD=fixture
+    run "$WORK/mql" build fixture
+    [ "$status" -ne 0 ]
+    [ "$(< "$CALLS")" = $'pre-fixture\nbuild-fixture\npost-fixture' ]
+}
+
+@test "CI stops without a build or publication when the pre snapshot fails verification" {
+    export CORRUPT_SNAPSHOT=pre-fixture
+    run ci_build
+    [ "$status" -ne 0 ]
+    [[ "$output" == *"sha256 mismatch"* ]]
+    [ "$(< "$CALLS")" = pre-fixture ]
+    [ ! -e "$WORK/RPMS/x86_64/fixture-1.rpm" ]
+}
+
+@test "CI fails when the post snapshot fails verification but retains built RPMs" {
+    export CORRUPT_SNAPSHOT=post-fixture
+    run ci_build
+    [ "$status" -ne 0 ]
+    [[ "$output" == *"sha256 mismatch"* ]]
+    [ "$(< "$CALLS")" = $'pre-fixture\nbuild-fixture\npost-fixture' ]
+    [ "$(< "$WORK/RPMS/x86_64/fixture-1.rpm")" = 'built RPM' ]
+}
+
+@test "CI takes verified snapshots around each spec build before publication" {
+    run ci_build
+    [ "$status" -eq 0 ]
+    [ "$(< "$CALLS")" = $'pre-fixture\nbuild-fixture\npost-fixture\npre-other\nbuild-other\npost-other\npublish' ]
+}

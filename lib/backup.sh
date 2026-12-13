@@ -108,6 +108,69 @@ EOF
     log_info "Size: $size_human"
 }
 
+backup_verify() {
+    local archive="${1:-}"
+    if [[ $# -ne 1 || -z "$archive" ]]; then
+        log_error "Usage: mql backup verify <archive>"
+        return 1
+    fi
+    if [[ "$archive" != */* && ! -f "$archive" ]]; then
+        archive="$MQL_BACKUP_DIR/$archive"
+    fi
+    if [[ ! -f "$archive" ]]; then
+        log_error "Backup archive not found: $archive"
+        return 1
+    fi
+    if [[ ! -f "$archive.meta" ]]; then
+        log_error "Missing archive metadata: $archive.meta"
+        return 1
+    fi
+    if [[ ! -f "$archive.sha256" ]]; then
+        log_error "Missing SHA256 sidecar: $archive.sha256"
+        return 1
+    fi
+
+    if ! xz -t -- "$archive"; then
+        log_error "XZ integrity check failed: $archive"
+        return 1
+    fi
+
+    local expected_count actual_count
+    if ! expected_count="$(awk '/^entries:/ {
+        if (++count > 1) exit 1
+        sub(/^entries:[[:blank:]]*/, "")
+        sub(/[[:blank:]]*$/, "")
+        print
+    }' "$archive.meta")" || [[ ! "$expected_count" =~ ^(0|[1-9][0-9]*)$ ]]; then
+        log_error "Invalid archive entry count: $archive.meta"
+        return 1
+    fi
+    if ! actual_count="$(tar --quoting-style=escape -tJf "$archive" | wc -l)"; then
+        log_error "Tar entry listing failed: $archive"
+        return 1
+    fi
+    if [[ "$actual_count" != "$expected_count" ]]; then
+        log_error "Entry count mismatch: expected $expected_count, found $actual_count"
+        return 1
+    fi
+
+    local checksums=() expected_sha actual_sha
+    mapfile -n 2 -t checksums < "$archive.sha256" || return 1
+    expected_sha="${checksums[0]:-}"
+    expected_sha="${expected_sha#\\}"
+    if [[ ${#checksums[@]} -ne 1 || ! "$expected_sha" =~ ^([[:xdigit:]]{64})([[:blank:]]|$) ]]; then
+        log_error "Invalid SHA256 sidecar: $archive.sha256"
+        return 1
+    fi
+    expected_sha="${BASH_REMATCH[1],,}"
+    actual_sha="$(sha256sum < "$archive")" || return 1
+    if [[ "${actual_sha%% *}" != "$expected_sha" ]]; then
+        log_error "SHA256 mismatch: $archive"
+        return 1
+    fi
+    log_ok "Backup verified: $archive ($actual_count entries)"
+}
+
 # List all backups
 backup_list() {
     ensure_backup_dirs
@@ -255,6 +318,13 @@ mql_backup() {
         create)
             backup_create "$@"
             ;;
+        verify)
+            backup_verify "$@"
+            ;;
+        snapshot)
+            source "$MQL_PROJECT_ROOT/lib/base-snapshot.sh"
+            mql_base_snapshot "$@"
+            ;;
         list)
             backup_list "$@"
             ;;
@@ -271,7 +341,7 @@ mql_backup() {
             backup_museum "$@"
             ;;
         *)
-            echo "Usage: mql backup {create|list|restore|archive|archive-list|museum}"
+            echo "Usage: mql backup {create|verify|snapshot|list|restore|archive|archive-list|museum}"
             echo ""
             echo "Philosophy: Never delete backups. Archive to cold storage."
             return 1

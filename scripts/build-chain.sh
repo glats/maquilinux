@@ -502,7 +502,7 @@ build_spec() {
         return 1
     fi
 
-    local build_cmd=("$SCRIPT_DIR/build-spec.sh" "$spec")
+    local build_cmd=("$PROJECT_ROOT/mql" build "$spec")
     if [[ "$SKIP_TESTS" == true ]]; then
         build_cmd+=("--skip-tests")
     fi
@@ -515,17 +515,17 @@ build_spec() {
 
     local start_time
     start_time="$(date +%s)"
-    local build_ok=true
+    local build_status=0
 
     if [[ "$VERBOSE" == true ]]; then
-        "${build_cmd[@]}" 2>&1 | tee "$log_file" || build_ok=false
+        "${build_cmd[@]}" 2>&1 | tee "$log_file" || build_status=$?
     else
-        "${build_cmd[@]}" > "$log_file" 2>&1 || build_ok=false
+        "${build_cmd[@]}" > "$log_file" 2>&1 || build_status=$?
     fi
 
     local duration=$(( $(date +%s) - start_time ))
 
-    if [[ "$build_ok" == true ]]; then
+    if (( build_status == 0 )); then
         log_info "$spec built successfully in ${duration}s"
         update_state "$spec" "SUCCESS" "$log_file" "$duration"
 
@@ -544,6 +544,10 @@ build_spec() {
         log_error "$spec failed after ${duration}s"
         log_error "See full log: $log_file"
         tail -20 "$log_file" | sed 's/^/  /' >&2
+        if (( build_status == BUILD_BACKUP_FAILURE )); then
+            update_state "$spec" "FAILED" "$log_file" "$duration"
+            return "$build_status"
+        fi
 
         # Heal mode: try auto-fix and retry
         if [[ "$HEAL_MODE" == true && $attempt -lt $MAX_HEAL_RETRIES ]]; then
@@ -781,13 +785,18 @@ main() {
 
     init_state
 
-    local exit_code=0
+    local exit_code=0 build_status
     for spec in "${SPECS_ARRAY[@]}"; do
         if should_skip "$spec"; then
             continue
         fi
 
-        if ! build_spec "$spec"; then
+        build_status=0
+        build_spec "$spec" || build_status=$?
+        if (( build_status == BUILD_BACKUP_FAILURE )); then
+            return "$build_status"
+        fi
+        if (( build_status != 0 )); then
             exit_code=1
             if [[ "$CONTINUE_ON_FAILURE" != true ]]; then
                 log_error ""

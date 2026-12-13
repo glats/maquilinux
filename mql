@@ -24,6 +24,7 @@ _load_config() {
     local pre_repo_url="${MQL_REPO_URL:-}"
     local pre_kernel="${MQL_KERNEL_VERSION:-}"
     local pre_init="${MQL_INIT:-}"
+    local pre_snapshot_dir="${MQL_SNAPSHOT_DIR:-}"
 
     # Load project defaults
     if [[ -f "$MQL_PROJECT_ROOT/mql.conf" ]]; then
@@ -44,6 +45,7 @@ _load_config() {
     [[ -n "$pre_repo_url" ]]   && MQL_REPO_URL="$pre_repo_url"
     [[ -n "$pre_kernel" ]]     && MQL_KERNEL_VERSION="$pre_kernel"
     [[ -n "$pre_init" ]]       && MQL_INIT="$pre_init"
+    [[ -n "$pre_snapshot_dir" ]] && MQL_SNAPSHOT_DIR="$pre_snapshot_dir"
 
     # Backward compat: MQL_LFS deprecated in favour of MQL_ROOTFS
     if [[ -z "${MQL_ROOTFS:-}" && -n "${MQL_LFS:-}" ]]; then
@@ -57,7 +59,7 @@ _load_config() {
 
     # Export all MQL_ variables so child processes see them
     export MQL_ROOTFS="${MQL_ROOTFS:-/mnt/maquilinux}"
-    export MQL_RELEASEVER MQL_REPO_DEST MQL_REPO_URL MQL_JOBS MQL_KERNEL_VERSION MQL_INIT
+    export MQL_RELEASEVER MQL_REPO_DEST MQL_REPO_URL MQL_JOBS MQL_KERNEL_VERSION MQL_INIT MQL_SNAPSHOT_DIR
 }
 
 # Auto-detect mount point if MQL_ROOTFS is not mounted but disk is accessible
@@ -133,10 +135,12 @@ COMMANDS:
   install <spec>        Install RPM into chroot
 
   backup                Backup and restore rootfs
-    create [tag]        Create backup with optional tag
-    list                List available backups
+    create [tag]        Create archive with optional tag
+    verify <archive>    Verify an archive, entry count, and checksum
+    snapshot create <tag>   Create and verify a reflink snapshot of the base
+    snapshot verify <name>  Verify a snapshot against its manifest
+    list                List available archives
     restore [tag|file]  Restore backup (destructive)
-    prune [days]        Delete backups older than days
 
   repo                  Repository management
     update              Regenerate repo metadata (createrepo_c)
@@ -179,6 +183,7 @@ CONFIGURATION:
 
   Key variables:
     MQL_ROOTFS=$rootfs
+    MQL_SNAPSHOT_DIR=${MQL_SNAPSHOT_DIR:-<set in mql.local>}
     MQL_RELEASEVER=${MQL_RELEASEVER:-26.4}
     MQL_REPO_DEST=${MQL_REPO_DEST:-/srv/glats/nginx/repo/maquilinux/26.4}
 
@@ -341,6 +346,7 @@ main() {
             case "$subcmd" in
                 rootfs)  mql_release_rootfs "$@"  ;;
                 tarball) mql_release_tarball "$@" ;;
+                compose) mql_release_compose "$@" ;;
                 iso)     mql_release_iso "$@"     ;;
                 *) log_error "Unknown release subcommand: $subcmd"; exit 1 ;;
             esac

@@ -35,7 +35,8 @@ mql repo sync                    Sync RPMs to production repo (repo.maquilinux.o
 ```
 mql release rootfs               Generate rootfs from installed RPMs
 mql release tarball              Package rootfs as .tar.xz
-mql release iso                  Generate bootable live ISO
+mql release compose <profile>    Install images/profiles/<profile>.list into the chroot
+mql release iso [profile]        Build the live ISO (default live-console)
 ```
 
 ## Testing
