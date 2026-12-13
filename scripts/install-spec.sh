@@ -56,15 +56,10 @@ TOPDIR="$(dirname "$SCRIPT_DIR")"
 # Rootfs paths (overlay chroot)
 MQL_ROOTFS="$(get_rootfs_path)"
 ROOTFS="${MQL_ROOTFS}/merged"
-RPM_DB="$ROOTFS/var/lib/rpm"
 
-# Maquilinux RPM tools
-RPM_CMD="$ROOTFS/usr/bin/rpm"
-LD_PATH="$ROOTFS/usr/lib:$ROOTFS/usr/lib/x86_64-linux-gnu"
-RPM_CONFIG="$ROOTFS/usr/lib/rpm"
-
-if [ ! -x "$RPM_CMD" ]; then
-  echo "ERROR: rpm not found at $RPM_CMD" >&2
+# rpm is only used inside the chroot via mql_chroot_exec; no host-side rpm needed
+if ! mql_chroot_exec "command -v dnf5 >/dev/null" > /dev/null 2>&1; then
+  echo "ERROR: dnf5 not available in chroot" >&2
   exit 1
 fi
 
@@ -102,30 +97,42 @@ find_rpms() {
   fi
 }
 
-# Install RPM via dnf (with dep resolution), falling back to rpm --nodeps for bootstrap
+# rpm is now only used inside chroot via mql_chroot_exec; host-side rpm variables removed
+
+# Install RPM via dnf5 inside chroot only
 install_rpm() {
   local rpm_file="$1"
+  local repo_path
 
   echo "[install] Installing $(basename "$rpm_file")..."
 
-  # Primary: use dnf5 inside chroot for proper dependency resolution
-  if mql_chroot_exec "dnf5 install -y --nogpgcheck '$rpm_file'" > /dev/null 2>&1; then
+  # Convert host RPMS path to chroot /mnt/repo path
+  # rpm_file is like /host/path/RPMS/x86_64/pkg-1.rpm or /host/path/RPMS/noarch/pkg-1.rpm
+  case "$rpm_file" in
+    */RPMS/x86_64/*)
+      repo_path="/mnt/repo/x86_64/$(basename "$rpm_file")"
+      ;;
+    */RPMS/i686/*)
+      repo_path="/mnt/repo/i686/$(basename "$rpm_file")"
+      ;;
+    */RPMS/noarch/*)
+      repo_path="/mnt/repo/noarch/$(basename "$rpm_file")"
+      ;;
+    *)
+      echo "[install] ERROR: RPM not under RPMS/archdir: $rpm_file" >&2
+      return 1
+      ;;
+  esac
+
+  # Use dnf5 inside chroot with the chroot-visible path
+  if mql_chroot_exec "dnf5 install -y --nogpgcheck '$repo_path'" > /dev/null 2>&1; then
     echo "[install]   dnf5 installed $(basename "$rpm_file")"
     return 0
   fi
 
-  # Fallback: rpm directly (bootstrap scenarios where dnf is not yet available)
-  echo "[install]   dnf5 failed, trying rpm --nodeps (bootstrap fallback)..."
-
-  local rpm_args=(--nosignature --dbpath "$RPM_DB")
-
-  if [ "$INSTALL_NODEPS" = "true" ]; then
-    rpm_args+=(--nodeps)
-  fi
-
-  LD_LIBRARY_PATH="$LD_PATH" \
-  RPM_CONFIGDIR="$RPM_CONFIG" \
-  "$RPM_CMD" -Uvh "${rpm_args[@]}" "$rpm_file"
+  # No fallback to host rpm; dnf5 failure is an error
+  echo "[install] ERROR: dnf5 install failed for $rpm_file (path in chroot: $repo_path)" >&2
+  return 1
 }
 
 # Detect i686 support
@@ -161,7 +168,8 @@ fi
 
 # Install
 for rpm in "${TO_INSTALL[@]}"; do
-  install_rpm "$rpm"
+  install_rpm "$rpm" || exit 1
 done
 
 echo "[install] Done."
+# Only reached when executed directly
