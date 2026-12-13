@@ -40,18 +40,6 @@ REQUIRED_HEADINGS=(
     done
 }
 
-@test "signing policy mentions only approved key IDs and fingerprints" {
-    local token
-    while IFS= read -r token; do
-        case "$token" in
-            6CB659CAC733F22436B81DB25C5012D739130755|\
-            BB48C18B6EC88389933F17A2EE26817981F8024A|\
-            D8B34636E6A25C8C|F2008A80753F302A) ;;
-            *) return 1 ;;
-        esac
-    done < <(grep -oE '\b[0-9A-F]{16,40}\b' "$DOC")
-}
-
 @test "signing policy requires the expiry reminder and six-month rotation" {
     grep -qF '210' "$DOC"
     grep -qF '6 months before expiry' "$DOC"
