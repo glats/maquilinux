@@ -1,0 +1,10 @@
+filesystem
+maquilinux
+maquilinux-release
+openrc
+bash
+coreutils
+dnf5
+rpm
+ca-certificates
+curl
