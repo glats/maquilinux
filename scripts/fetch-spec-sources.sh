@@ -128,24 +128,16 @@ while IFS= read -r line_num; do
         local_name=$(echo "$source_line" | xargs)
         
         # Look for "# Download URL:" comment on previous line(s) in original spec
-        url=$(sed -n "$((line_num - 1))p" "$SPEC_FILE" | grep -E '^#[[:space:]]*Download URL:' | sed -E 's/^#[[:space:]]*Download URL:[[:space:]]+//' | xargs)
-        
-        # If not found in comment, check if the expanded source_line is a URL
+        url=$(sed -n "$((line_num - 1))p" "$SPEC_FILE" | grep -E '^#[[:space:]]*Download URL:' | sed -E 's/^#[[:space:]]*Download URL:[[:space:]]+//' | xargs || true)
         if [ -z "$url" ]; then
-            # Check if it's a URL pattern (starts with http/https/ftp)
-            if echo "$source_line" | grep -Eq '^https?://|^ftp://'; then
-                # It's a URL after macro expansion! Extract filename from URL
-                url=$(echo "$source_line" | xargs)
-                local_name=$(basename "$url" | sed 's/?.*$//')
-                log_info "  Parsed from expanded URL: URL=$url, local_name=$local_name"
-            else
-                log_warn "  Cannot find download URL for $local_name (no preceding # Download URL: comment, and not a URL)"
-                log_warn "  Expanded source_line was: $source_line"
+            if [ -f "$SOURCES_DIR/$local_name" ]; then
+                log_info "Local source present: $local_name"
                 continue
             fi
-        else
-            log_info "  Parsed from comment: URL=$url, local_name=$local_name"
+            log_error "Local source missing: $local_name"
+            exit 1
         fi
+        log_info "  Parsed from comment: URL=$url, local_name=$local_name"
     fi
     
     # Skip if no valid URL
