@@ -1,0 +1,7 @@
+@@ rpm-qp 0
+(none)
+(none)
+@@ rpmkeys 0
+unsigned.rpm:
+    Header SHA256 digest: OK
+    Payload SHA256 digest: OK

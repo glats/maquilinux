@@ -1,0 +1,6 @@
+@@ rpm-qp 1
+error: corrupt-truncated.rpm: signature hdr blob(4338): BAD, read returned 0
+error: corrupt-truncated.rpm: not an rpm package (or package manifest)
+@@ rpmkeys 1
+corrupt-truncated.rpm:
+error: corrupt-truncated.rpm: signature hdr blob(4338): BAD, read returned 0

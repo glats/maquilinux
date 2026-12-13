@@ -61,12 +61,13 @@ ENDPOINT_FILES=(
     [[ "$output" != *"EP-LEGACY"* ]]
 }
 
-@test "release package bumps to 4.m264 and documents the canonical endpoint first" {
-    local spec="$ROOT/SPECS/maquilinux-release.spec" entry
-    grep -qxE 'Release:[[:space:]]+4\.m264%\{\?dist\}' "$spec"
+@test "release package is past 4.m264 and keeps the canonical endpoint changelog entry" {
+    local spec="$ROOT/SPECS/maquilinux-release.spec" entry release
+    release="$(sed -n 's/^Release:[[:space:]]*\([0-9]\+\)\.m264%{?dist}$/\1/p' "$spec")"
+    [ "$release" -ge 4 ]
     entry="$(awk '/^%changelog$/ { inside=1; next }
-        inside && /^\* / { if (seen++) exit }
-        inside { print }' "$spec")"
+        inside && /^\* / { print_entry = ($0 ~ /26\.4-4\.m264/) }
+        inside && print_entry { print }' "$spec")"
     [[ "$entry" == *'26.4-4.m264'* ]]
     [[ "$entry" == *'repo.maquilinux.org'* ]]
 }

@@ -1,0 +1,10 @@
+@@ rpm-qp 0
+RSA/SHA512, Sat Dec 12 19:00:12 2026, Key ID 2e9258e3c9c5da0c
+(none)
+@@ rpmkeys 1
+corrupt-payload.rpm:
+    Header V4 RSA/SHA512 Signature, key ID c9c5da0c: NOKEY
+    Header SHA256 digest: OK
+    Payload SHA256 ALT digest: BAD (Expected 7dd643f2b08af1b90ca0e7d6e70e8afceb519393af44906a9923a7619ead4880 != 978980d14ff20f2a6c1b945b42e347d77d5926a90ba66162bf5e92b0087d71df)
+    Payload SHA256 digest: BAD (Expected 6bcb6154ebcac86b43b86e54bb6c93e38e2797ba37f90c060c92bd468f42a345 != 978980d14ff20f2a6c1b945b42e347d77d5926a90ba66162bf5e92b0087d71df)
+    MD5 digest: NOTFOUND

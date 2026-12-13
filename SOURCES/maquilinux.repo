@@ -4,4 +4,6 @@ baseurl=https://repo.maquilinux.org/linux/maquilinux/$releasever/$basearch/stabl
 enabled=1
 gpgcheck=1
 gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-maquilinux
+       file:///etc/pki/rpm-gpg/RPM-GPG-KEY-maquilinux-2026-06-legacy
+       file:///etc/pki/rpm-gpg/RPM-GPG-KEY-maquilinux-security-legacy
 sslcacert=/etc/ssl/certs/ca-certificates.crt

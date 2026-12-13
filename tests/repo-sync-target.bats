@@ -57,10 +57,13 @@ EOF
     chmod +x "$W/rsync"
     : > "$W/rsync-calls"
 
-    run env -u MQL_REPO_SYNC_HOST -u MQL_PUBLISHER_HOST \
-        PATH="$W:$PATH" \
+    mkdir -p "$W/cfg"
+    run env -u MQL_REPO_SYNC_HOST -u MQL_PUBLISHER_HOST -u MQL_SIGN_REPO \
+        PATH="$W:$PATH" MQL_PROJECT_ROOT="$W/cfg" \
+        MQL_SIGN_FINGERPRINT=BB48C18B6EC88389933F17A2EE26817981F8024A \
         bash "$ROOT/scripts/batch-sign-rpms.sh"
 
     [ "$status" -ne 0 ]
+    [[ "$output" == *"MQL_PUBLISHER_HOST"* ]]
     [ ! -s "$W/rsync-calls" ]
 }

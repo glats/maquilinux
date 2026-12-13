@@ -1,0 +1,8 @@
+@@ rpm-qp 0
+RSA/SHA512, Sat Dec 12 19:00:12 2026, Key ID 2e9258e3c9c5da0c
+(none)
+@@ rpmkeys 1
+signed-one.rpm:
+    Header V4 RSA/SHA512 Signature, key ID c9c5da0c: NOKEY
+    Header SHA256 digest: OK
+    Payload SHA256 digest: OK

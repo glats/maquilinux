@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Replays recorded rpm/rpmkeys output from $REPO_SIG_FIXTURES/<rpm name>.txt.
+# Installed as both "rpm" and "rpmkeys"; logs every call to $STUB_LOG.
+tool="$(basename "$0")"
+printf '%s %s\n' "$tool" "$*" >>"${STUB_LOG:-/dev/null}"
+case "$tool" in
+    rpm)
+        [[ "$1" == "-qp" && "$2" == "--nosignature" && "$3" == "--qf" ]] || exit 99
+        file="${*: -1}"
+        section=rpm-qp
+        ;;
+    rpmkeys)
+        [[ "$1" == "-Kv" ]] || exit 99
+        file="${*: -1}"
+        section=rpmkeys
+        ;;
+    *) exit 99 ;;
+esac
+name="$(basename "$file" .rpm)"
+if [[ -f "${STUB_SIGNED_DIR:-/nonexistent}/$name" ]]; then
+    case "$section" in
+        rpm-qp) printf 'RSA/SHA512, Sat Dec 12 19:00:12 2026, Key ID %s\n(none)\n' "$(cat "$STUB_SIGNED_DIR/$name")"; exit 0 ;;
+        rpmkeys) printf '%s.rpm:\n    Header SHA256 digest: OK\n    Payload SHA256 digest: OK\n' "$name"; exit 1 ;;
+    esac
+fi
+fixture="$REPO_SIG_FIXTURES/$name.txt"
+[[ -f "$fixture" ]] || exit 98
+awk -v section="$section" '
+    /^@@ / { active = ($2 == section); if (active) rc = $3; next }
+    active { print }
+    END { exit rc }
+' "$fixture"

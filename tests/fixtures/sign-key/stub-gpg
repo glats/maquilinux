@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Replays a recorded "gpg --list-secret-keys --with-colons" listing from
+# $STUB_GPG_COLONS; any other invocation fails so signing through gpg is caught.
+printf 'GNUPGHOME=%s %s\n' "${GNUPGHOME:-}" "$*" >>"${STUB_GPG_LOG:-/dev/null}"
+if [[ "$*" == "--batch --with-colons --fixed-list-mode --list-secret-keys "* && -n "${STUB_GPG_COLONS:-}" ]]; then
+    cat "$STUB_GPG_COLONS"
+    exit 0
+fi
+exit 2

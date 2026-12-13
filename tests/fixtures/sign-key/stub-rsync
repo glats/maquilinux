@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Local stand-in for "rsync -a --include=*.rpm --exclude=* SRC/ DST/": copies the
+# RPMs of SRC into DST, treating a "host:" prefix as local. Logs every call.
+printf '%s\n' "$*" >>"${STUB_RSYNC_LOG:-/dev/null}"
+src="${*: -2:1}"
+dst="${*: -1}"
+src="${src#*:}"
+dst="${dst#*:}"
+[[ -d "$src" ]] || exit 23
+mkdir -p "$dst"
+for f in "$src"/*.rpm; do
+    [[ -e "$f" ]] || continue
+    cp -p "$f" "$dst/"
+done

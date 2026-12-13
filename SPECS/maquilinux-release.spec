@@ -6,7 +6,7 @@
 
 Name:           maquilinux-release
 Version:        26.4
-Release:        4.m264%{?dist}
+Release:        6.m264%{?dist}
 Summary:        Maqui Linux release configuration
 BuildArch:      noarch
 License:        MIT
@@ -14,6 +14,8 @@ URL:            https://maquilinux.org
 Source0:        maquilinux.repo
 Source1:        RPM-GPG-KEY-maquilinux
 Source2:        maquilinux-resolv.conf
+Source3:        RPM-GPG-KEY-maquilinux-2026-06-legacy
+Source4:        RPM-GPG-KEY-maquilinux-security-legacy
 
 BuildRequires:  maquilinux-macros
 Requires:       ca-certificates
@@ -22,8 +24,9 @@ Requires:       udev
 
 %description
 Maqui Linux release package. Ships the production DNF repository
-configuration with GPG verification, the Maqui Linux GPG public key,
-and a static DNS resolver configuration. Enables dhcpcd for automatic
+configuration with GPG verification, the Maqui Linux release GPG public key
+together with the two legacy public keys that signed earlier packages, and
+a static DNS resolver configuration. Enables dhcpcd for automatic
 network configuration at boot.
 
 %prep
@@ -37,6 +40,8 @@ rm -rf %{buildroot}
 
 install -Dm644 %{SOURCE0} %{buildroot}/etc/yum.repos.d/maquilinux.repo
 install -Dm644 %{SOURCE1} %{buildroot}/etc/pki/rpm-gpg/RPM-GPG-KEY-maquilinux
+install -Dm644 %{SOURCE3} %{buildroot}/etc/pki/rpm-gpg/RPM-GPG-KEY-maquilinux-2026-06-legacy
+install -Dm644 %{SOURCE4} %{buildroot}/etc/pki/rpm-gpg/RPM-GPG-KEY-maquilinux-security-legacy
 install -Dm644 %{SOURCE2} %{buildroot}/etc/resolv.conf
 
 # Create global curl config to point to CA bundle
@@ -51,9 +56,19 @@ cat > %{buildroot}/etc/profile.d/ssl-cert.sh << 'EOF'
 export SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt
 EOF
 
+# Keep the last three installed kernels
+install -vdm 755 %{buildroot}/etc/dnf/libdnf5.conf.d
+cat > %{buildroot}/etc/dnf/libdnf5.conf.d/20-maqui-installonly.conf << 'EOF'
+[main]
+installonlypkgs=linux
+installonly_limit=3
+EOF
+
 %post
-# Import GPG key into RPM database
-rpm --import /etc/pki/rpm-gpg/RPM-GPG-KEY-maquilinux 2>/dev/null || true
+# Import the release key and both legacy keys into the RPM database
+rpm --import /etc/pki/rpm-gpg/RPM-GPG-KEY-maquilinux
+rpm --import /etc/pki/rpm-gpg/RPM-GPG-KEY-maquilinux-2026-06-legacy
+rpm --import /etc/pki/rpm-gpg/RPM-GPG-KEY-maquilinux-security-legacy
 
 # Enable dhcpcd at boot (OpenRC)
 %maqui_service_enable dhcpcd
@@ -65,11 +80,23 @@ ln -sf /etc/curlrc /root/.curlrc 2>/dev/null || true
 %defattr(-,root,root)
 /etc/yum.repos.d/maquilinux.repo
 /etc/pki/rpm-gpg/RPM-GPG-KEY-maquilinux
+/etc/pki/rpm-gpg/RPM-GPG-KEY-maquilinux-2026-06-legacy
+/etc/pki/rpm-gpg/RPM-GPG-KEY-maquilinux-security-legacy
 /etc/resolv.conf
 /etc/curlrc
 /etc/profile.d/ssl-cert.sh
+/etc/dnf/libdnf5.conf.d/20-maqui-installonly.conf
 
 %changelog
+* Sat Dec 12 2026 Maqui Linux <info@maquilinux.org> - 26.4-6.m264
+- Ship the release key 6CB659CAC733F22436B81DB25C5012D739130755 as
+  RPM-GPG-KEY-maquilinux next to both legacy public keys, D8B34636E6A25C8C and
+  F2008A80753F302A, and list all three in gpgkey= of the repository file.
+- Import each key in %post without discarding errors.
+
+* Sat Dec 12 2026 Maqui Linux <info@maquilinux.org> - 26.4-5.m264
+- Ship a libdnf5 drop-in that keeps the last three installed kernels.
+
 * Mon Nov 16 2026 Maqui Linux <info@maquilinux.org> - 26.4-4.m264
 - Point the repository configuration at repo.maquilinux.org.
 

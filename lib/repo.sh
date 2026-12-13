@@ -42,7 +42,11 @@ mql_repo_update() {
             return 0
         fi
         log_step "Updating repo metadata: $dir"
-        createrepo_c --update "$dir"
+        local groupfile=""
+        if [[ -f "$MQL_PROJECT_ROOT/images/comps/comps.xml" ]]; then
+            groupfile="--groupfile=$MQL_PROJECT_ROOT/images/comps/comps.xml"
+        fi
+        createrepo_c --update $groupfile "$dir"
         log_ok "Metadata updated: $name"
     }
 

@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# Records its arguments and marks the RPM as signed by the key named in the
+# _gpg_name define ("!" suffix stripped), as seen by tests/fixtures/repo-sig/stub-rpm.
+printf '%s\n' "$*" >>"${STUB_SIGN_LOG:-/dev/null}"
+[[ -z "${STUB_SIGN_FAIL:-}" ]] || exit 1
+name=""
+while (($#)); do
+    case "$1" in
+        --define)
+            [[ "$2" == _gpg_name\ * ]] && name="${2#_gpg_name }"
+            shift 2
+            ;;
+        --resign) file="$2"; shift 2 ;;
+        *) exit 99 ;;
+    esac
+done
+[[ -z "${STUB_SIGN_NOOP:-}" ]] || exit 0
+name="${name%!}"
+base="$(basename "$file" .rpm)"
+mkdir -p "$STUB_SIGNED_DIR"
+printf '%s\n' "${name: -16}" >"$STUB_SIGNED_DIR/$base"
