@@ -101,11 +101,11 @@ Show active config: `mql config`
 
 | URL | What |
 |-----|------|
-| `https://repo.glats.org` | Production RPM repository (DNF5 target) |
-| `https://maquiroot.glats.org/latest/` | Latest rootfs tarball for developer download |
-| `https://maquiroot.glats.org/history/` | Rootfs archive |
-| `https://maquiroot.glats.org/iso/latest/` | Latest live ISO download |
-| `https://maquiroot.glats.org/iso/history/` | ISO version archive |
+| `https://repo.maquilinux.org/linux/maquilinux` | Production RPM repository (DNF5 target) |
+| `https://download.maquilinux.org/latest/` | Latest rootfs tarball for developer download |
+| `https://download.maquilinux.org/history/` | Rootfs archive |
+| `https://download.maquilinux.org/iso/latest/` | Latest live ISO download |
+| `https://download.maquilinux.org/iso/history/` | ISO version archive |
 
 ## Language and Policy
 
