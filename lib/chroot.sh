@@ -76,6 +76,9 @@ mql_chroot_mount() {
             "$repo_dir" "$repo_dir"
     done | "$sudo_cmd" tee "$disk/merged/etc/yum.repos.d/maquilinux-local.repo" > /dev/null || return 1
 
+    # Ensure overlay upper layer files are root-owned for snapshot verification
+    chown -R root:root "$disk/layers/upper/etc" "$disk/layers/upper/var" 2>/dev/null || true
+
     log_ok "Overlay mounted at $disk/merged"
 }
 

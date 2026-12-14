@@ -476,6 +476,14 @@ build_spec() {
     start_time="$(date +%s)"
     local build_status=0
 
+    # Pre-build: fix RPM DB ownership and clear lock from any failed transaction
+    if ! "$PROJECT_ROOT/mql" chroot --exec "chown -R root:root /var/lib/rpm && rm -f /var/lib/rpm/.rpm.lock" >> "$log_file" 2>&1; then
+        log_error "Failed to fix RPM DB ownership/lock for $spec (see: $log_file)"
+        cat "$log_file" >&2
+        update_state "$spec" "FAILED" "$log_file"
+        return "$CHAIN_PREREQUISITE_FAILURE"
+    fi
+
     if ! install_build_requires "$spec" > "$log_file" 2>&1; then
         log_error "Unresolvable BuildRequires for $spec (see: $log_file)"
         cat "$log_file" >&2

@@ -125,7 +125,11 @@ install_rpm() {
   esac
 
   # Use dnf5 inside chroot with the chroot-visible path
-  if mql_chroot_exec "dnf5 install -y --nogpgcheck '$repo_path'" > /dev/null 2>&1; then
+  local dnf5_opts="install -y --nogpgcheck"
+  if [[ "${MQL_INSTALL_UNSIGNED:-0}" == 1 || "${MQL_COMPOSE_UNSIGNED:-0}" == 1 ]]; then
+    dnf5_opts="$dnf5_opts --setopt=maquilinux-local-x86_64.gpgcheck=0 --setopt=maquilinux-local-noarch.gpgcheck=0"
+  fi
+  if mql_chroot_exec "dnf5 $dnf5_opts '$repo_path'" > /dev/null 2>&1; then
     echo "[install]   dnf5 installed $(basename "$rpm_file")"
     return 0
   fi
