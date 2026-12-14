@@ -225,6 +225,10 @@ def seed(args, keys, scratch):
     if 'UNSIGNED' in results.values():
         print('seed-candidate: UNSIGNED RPMs are for unsigned development only', file=sys.stderr)
 
+    if has_corrupt and args.best_effort:
+        print(f'seed-candidate: quarantined {sum(1 for r in results.values() if r == "CORRUPT")} CORRUPT package(s); admitted {sum(1 for r in results.values() if r in ("SIGNED-OK", "UNSIGNED"))} package(s)', file=sys.stderr)
+
+
 
 def main():
     parser = argparse.ArgumentParser(prog='seed-candidate.sh', description='Seed a local development candidate from a verified repository.')
