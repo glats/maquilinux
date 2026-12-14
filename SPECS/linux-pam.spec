@@ -200,6 +200,13 @@ find . \( -type f -o -type l \) -printf '/%%P\n' | LC_ALL=C sort | awk '
 %files -f %{_builddir}/linux-pam-files.list
 %defattr(-,root,root,-)
 
+%files devel
+%defattr(-,root,root,-)
+%{_includedir}/security/
+%{_libdir}/libpam*.so
+%{_libdir}/pkgconfig/pam*.pc
+%{_mandir}/man3/pam*
+
 %changelog
 * Sat Dec 12 2026 Maqui Linux <info@maquilinux.org> - 1.7.4-1.m264
 - Initial Maqui Linux release with m264 tag
