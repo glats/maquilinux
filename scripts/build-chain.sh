@@ -384,7 +384,10 @@ EOF_REQUIRES
 [ "$#" -gt 0 ] || exit 1
 
 dnf5 --refresh --disable-plugin='*' --repo=maquilinux-local-x86_64 \
-    --repo=maquilinux-local-noarch install -y -- "$@"
+    --repo=maquilinux-local-noarch --nogpgcheck \
+    --setopt=maquilinux-local-x86_64.gpgcheck=0 \
+    --setopt=maquilinux-local-noarch.gpgcheck=0 \
+    install -y -- "$@"
 check_requires
 EOF
 )" || return 1
