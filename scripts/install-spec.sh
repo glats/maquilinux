@@ -44,24 +44,21 @@ while (( "$#" )); do
       INSTALL_NODEPS="true"
       ;;
     *)
+      echo "ERROR: Unknown install option: $1" >&2
+      exit 1
       ;;
   esac
   shift || true
 done
 
+case "$TARGET_ARCH" in
+  ""|x86_64|i686|noarch) ;;
+  *) echo "ERROR: Unsupported architecture: $TARGET_ARCH" >&2; exit 1 ;;
+esac
+
 # Workspace root
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TOPDIR="$(dirname "$SCRIPT_DIR")"
-
-# Rootfs paths (overlay chroot)
-MQL_ROOTFS="$(get_rootfs_path)"
-ROOTFS="${MQL_ROOTFS}/merged"
-
-# rpm is only used inside the chroot via mql_chroot_exec; no host-side rpm needed
-if ! mql_chroot_exec "command -v dnf5 >/dev/null" > /dev/null 2>&1; then
-  echo "ERROR: dnf5 not available in chroot" >&2
-  exit 1
-fi
 
 # Find RPMs for package
 find_rpms() {
@@ -69,69 +66,41 @@ find_rpms() {
   local arch="$2"
   local rpms_dir="$TOPDIR/RPMS"
   
-  local found=()
-  
-  # Check arch-specific
-  if [ -d "$rpms_dir/$arch" ]; then
-    for f in "$rpms_dir/$arch/$pkg"-*."$arch".rpm; do
-      [ -f "$f" ] && found+=("$f")
+  local repo_arch f newest
+  for repo_arch in "$arch" noarch; do
+    newest=""
+    for f in "$rpms_dir/$repo_arch/$pkg"-*."$repo_arch".rpm; do
+      [[ -f "$f" && ! -L "$f" ]] || continue
+      if [[ -z "$newest" || "$f" -nt "$newest" ]]; then
+        newest="$f"
+      fi
     done
-  fi
-  
-  # Check noarch
-  if [ -d "$rpms_dir/noarch" ]; then
-    for f in "$rpms_dir/noarch/$pkg"-*.noarch.rpm; do
-      [ -f "$f" ] && found+=("$f")
-    done
-  fi
-  
-  if [ ${#found[@]} -eq 0 ]; then
-    return 1
-  fi
-  
-  # Return newest if multiple
-  if [ ${#found[@]} -gt 1 ]; then
-    stat -c '%Y %n' "${found[@]}" | sort -rn | head -1 | cut -d' ' -f2-
-  else
-    echo "${found[0]}"
-  fi
+    if [[ -n "$newest" ]]; then
+      printf '%s\n' "$newest"
+      return 0
+    fi
+  done
+  return 1
 }
 
-# rpm is now only used inside chroot via mql_chroot_exec; host-side rpm variables removed
-
-# Install RPM via dnf5 inside chroot only
 install_rpm() {
-  local rpm_file="$1"
-  local repo_path
-
-  echo "[install] Installing $(basename "$rpm_file")..."
-
-  # Convert host RPMS path to chroot /mnt/repo path
-  # rpm_file is like /host/path/RPMS/x86_64/pkg-1.rpm or /host/path/RPMS/noarch/pkg-1.rpm
-  case "$rpm_file" in
-    */RPMS/x86_64/*)
-      repo_path="/mnt/repo/x86_64/$(basename "$rpm_file")"
-      ;;
-    */RPMS/i686/*)
-      repo_path="/mnt/repo/i686/$(basename "$rpm_file")"
-      ;;
-    */RPMS/noarch/*)
-      repo_path="/mnt/repo/noarch/$(basename "$rpm_file")"
-      ;;
-    *)
-      echo "[install] ERROR: RPM not under RPMS/archdir: $rpm_file" >&2
-      return 1
-      ;;
-  esac
-
-  # Use dnf5 inside chroot with the chroot-visible path
-  if mql_chroot_exec "dnf5 install -y --nogpgcheck '$repo_path'" > /dev/null 2>&1; then
-    echo "[install]   dnf5 installed $(basename "$rpm_file")"
-    return 0
+  local rpm_file="$1" repo_path quoted command tool
+  repo_path="/mnt/repo/${rpm_file#"$TOPDIR/RPMS/"}"
+  quoted="'${repo_path//\'/\'\\\'\'}'"
+  if [[ "$INSTALL_NODEPS" == true ]]; then
+    tool=rpm
+    command="rpm -Uvh --nodeps $quoted"
+  else
+    tool=dnf5
+    command="dnf5 install -y $quoted"
   fi
 
-  # No fallback to host rpm; dnf5 failure is an error
-  echo "[install] ERROR: dnf5 install failed for $rpm_file (path in chroot: $repo_path)" >&2
+  echo "[install] Installing ${rpm_file##*/}..."
+  if mql_chroot_exec "$command"; then
+    echo "[install]   $tool installed ${rpm_file##*/}"
+    return 0
+  fi
+  echo "[install] ERROR: $tool install failed for $rpm_file (path in chroot: $repo_path)" >&2
   return 1
 }
 
@@ -144,7 +113,7 @@ supports_i686() {
 }
 
 # Collect RPMs to install
-declare -a TO_INSTALL
+TO_INSTALL=()
 
 if [ "$INSTALL_BOTH" = "true" ] && supports_i686; then
   for arch in x86_64 i686; do
