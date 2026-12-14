@@ -477,7 +477,7 @@ build_spec() {
     local build_status=0
 
     # Pre-build: fix RPM DB ownership and clear lock on host base layer
-    # Also ensure upper layer /etc and /var have root ownership for snapshot verification
+    # Also ensure upper layer /etc, /var, and /var/tmp have root ownership for snapshot verification and build directories
     local pre_rootfs="${MQL_ROOTFS:-}"
     if [[ -f "$PROJECT_ROOT/mql.conf" ]]; then
         # shellcheck source=/dev/null
@@ -495,8 +495,10 @@ build_spec() {
         return "$CHAIN_PREREQUISITE_FAILURE"
     fi
     sudo -n rm -f "$rpmdb_base/.rpm.lock"
-    # Ensure upper layer /etc and /var have root ownership for snapshot verification
+    # Ensure upper layer /etc, /var, and /var/tmp have root ownership for snapshot verification and build directories
     sudo -n chown -R root:root "$rootfs_path/layers/upper/etc" "$rootfs_path/layers/upper/var" 2>/dev/null || true
+    sudo -n mkdir -p "$rootfs_path/layers/upper/var/tmp"
+    sudo -n chown -R root:root "$rootfs_path/layers/upper/var/tmp" 2>/dev/null || true
 
     if ! install_build_requires "$spec" > "$log_file" 2>&1; then
         log_error "Unresolvable BuildRequires for $spec (see: $log_file)"
