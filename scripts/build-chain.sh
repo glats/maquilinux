@@ -476,8 +476,7 @@ build_spec() {
     start_time="$(date +%s)"
     local build_status=0
 
-    # Pre-build: fix RPM DB ownership and clear lock from host base layer
-    # Source config to get MQL_ROOTFS
+    # Pre-build: fix RPM DB ownership and clear lock from host base layer (requires sudo)
     local pre_rootfs="${MQL_ROOTFS:-}"
     if [[ -f "$PROJECT_ROOT/mql.conf" ]]; then
         # shellcheck source=/dev/null
@@ -489,12 +488,12 @@ build_spec() {
     fi
     local rootfs_path="${pre_rootfs:-$(get_rootfs_path)}"
     local rpmdb_path="$rootfs_path/base/var/lib/rpm"
-    if ! chown -R root:root "$rpmdb_path/" 2>/dev/null; then
+    if ! sudo chown -R root:root "$rpmdb_path/" 2>/dev/null; then
         log_error "Failed to fix RPM DB ownership on host for $spec" >&2
         update_state "$spec" "FAILED" "$log_file"
         return "$CHAIN_PREREQUISITE_FAILURE"
     fi
-    rm -f "$rpmdb_path/.rpm.lock"
+    sudo rm -f "$rpmdb_path/.rpm.lock"
 
     if ! install_build_requires "$spec" > "$log_file" 2>&1; then
         log_error "Unresolvable BuildRequires for $spec (see: $log_file)"
