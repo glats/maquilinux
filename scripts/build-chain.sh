@@ -379,7 +379,7 @@ while IFS= read -r line; do
             dep=${line#"$tab"}
             dep=${dep% is needed by *}
             case "$dep" in
-                ''|*://*|*.rpm) printf 'Invalid BuildRequires: %s\n' "$dep" >&2; exit 1 ;;
+                ''|-*|*://*|*.rpm) printf 'Invalid BuildRequires: %s\n' "$dep" >&2; exit 1 ;;
             esac
             set -- "$@" "$dep"
             ;;
@@ -389,11 +389,10 @@ $missing
 EOF_REQUIRES
 [ "$#" -gt 0 ] || exit 1
 
+set -- install -y "$@"
 if [ "$unsigned_dev" = true ]; then
     set -- --setopt=maquilinux-local-x86_64.gpgcheck=0 \
-        --setopt=maquilinux-local-noarch.gpgcheck=0 install -y -- "$@"
-else
-    set -- install -y -- "$@"
+        --setopt=maquilinux-local-noarch.gpgcheck=0 "$@"
 fi
 dnf5 --refresh --disable-plugin='*' --repo=maquilinux-local-x86_64 \
     --repo=maquilinux-local-noarch --setopt=install_weak_deps=False "$@"

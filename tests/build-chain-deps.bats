@@ -70,23 +70,29 @@ chain() { run "$W/scripts/build-chain.sh" "$@"; }
     [ "$(<"$CALLS")" = $'check provider.spec\nbuild provider\nrepo update all\ncheck consumer.spec\ndnf\ncheck consumer.spec\nbuild consumer\nrepo update all' ]
     grep -qxF -- '--refresh' "$DNF_ARGS"
     [ "$(grep '^--repo=' "$DNF_ARGS")" = $'--repo=maquilinux-local-x86_64\n--repo=maquilinux-local-noarch' ]
-    cmp "$TEST_DEPS" <(sed '1,/^--$/d' "$DNF_ARGS")
+    cmp "$TEST_DEPS" <(sed '1,/^-y$/d' "$DNF_ARGS")
 }
 
 @test "development BuildRequires opt out of package signing only for the two local repositories" {
     printf '%s\n' 'dev-provider >= 1' >"$TEST_DEPS"
     chain consumer --unsigned-dev
     [ "$status" -eq 0 ]
-    [ "$(grep '^--setopt=' "$DNF_ARGS")" = $'--setopt=install_weak_deps=False\n--setopt=maquilinux-local-x86_64.gpgcheck=0\n--setopt=maquilinux-local-noarch.gpgcheck=0' ]
-    ! grep -q '^--no.*gpgcheck' "$DNF_ARGS"
+    [ "$(<"$DNF_ARGS")" = $'--refresh\n--disable-plugin=*\n--repo=maquilinux-local-x86_64\n--repo=maquilinux-local-noarch\n--setopt=install_weak_deps=False\n--setopt=maquilinux-local-x86_64.gpgcheck=0\n--setopt=maquilinux-local-noarch.gpgcheck=0\ninstall\n-y\ndev-provider >= 1' ]
 }
 
 @test "normal BuildRequires preserve signature checks and omit weak dependencies" {
     printf '%s\n' 'signed-provider >= 1' >"$TEST_DEPS"
     chain consumer
     [ "$status" -eq 0 ]
-    [ "$(grep '^--setopt=' "$DNF_ARGS")" = '--setopt=install_weak_deps=False' ]
-    ! grep -q 'gpgcheck' "$DNF_ARGS"
+    [ "$(<"$DNF_ARGS")" = $'--refresh\n--disable-plugin=*\n--repo=maquilinux-local-x86_64\n--repo=maquilinux-local-noarch\n--setopt=install_weak_deps=False\ninstall\n-y\nsigned-provider >= 1' ]
+}
+
+@test "option-like BuildRequires are refused before calling DNF" {
+    printf '%s\n' '--repo=other' >"$TEST_DEPS"
+    chain consumer
+    [ "$status" -ne 0 ]
+    [[ "$output" == *'Invalid BuildRequires: --repo=other'* ]]
+    [ ! -e "$DNF_ARGS" ]
 }
 
 @test "a failed local DNF transaction blocks this build and the next spec" {
