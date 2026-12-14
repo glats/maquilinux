@@ -476,8 +476,19 @@ build_spec() {
     start_time="$(date +%s)"
     local build_status=0
 
-    # Pre-build: fix RPM DB ownership and clear lock from any failed transaction (run on host base layer)
-    local rpmdb_path="$MQL_ROOTFS/base/var/lib/rpm"
+    # Pre-build: fix RPM DB ownership and clear lock from host base layer
+    # Source config to get MQL_ROOTFS
+    local pre_rootfs="${MQL_ROOTFS:-}"
+    if [[ -f "$PROJECT_ROOT/mql.conf" ]]; then
+        # shellcheck source=/dev/null
+        source "$PROJECT_ROOT/mql.conf" 2>/dev/null || true
+    fi
+    if [[ -f "$PROJECT_ROOT/mql.local" ]]; then
+        # shellcheck source=/dev/null
+        source "$PROJECT_ROOT/mql.local" 2>/dev/null || true
+    fi
+    local rootfs_path="${pre_rootfs:-$(get_rootfs_path)}"
+    local rpmdb_path="$rootfs_path/base/var/lib/rpm"
     if ! chown -R root:root "$rpmdb_path/" 2>/dev/null; then
         log_error "Failed to fix RPM DB ownership on host for $spec" >&2
         update_state "$spec" "FAILED" "$log_file"
