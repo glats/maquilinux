@@ -476,7 +476,9 @@ build_spec() {
     start_time="$(date +%s)"
     local build_status=0
 
-    # Pre-build: fix RPM DB ownership and clear lock from host base layer (requires sudo)
+    # Pre-build: fix RPM DB ownership and ensure lock file can be created
+    # Upper layer MUST have /var/lib/rpm directory for lock file creation
+    # Base RPM DB is read-only; lock file is created in upper layer
     local pre_rootfs="${MQL_ROOTFS:-}"
     if [[ -f "$PROJECT_ROOT/mql.conf" ]]; then
         # shellcheck source=/dev/null
@@ -487,13 +489,17 @@ build_spec() {
         source "$PROJECT_ROOT/mql.local" 2>/dev/null || true
     fi
     local rootfs_path="${pre_rootfs:-$(get_rootfs_path)}"
-    local rpmdb_path="$rootfs_path/base/var/lib/rpm"
-    if ! sudo chown -R root:root "$rpmdb_path/" 2>/dev/null; then
+    local rpmdb_base="$rootfs_path/base/var/lib/rpm"
+    if ! sudo -n chown -R root:root "$rpmdb_base/" 2>/dev/null; then
         log_error "Failed to fix RPM DB ownership on host for $spec" >&2
         update_state "$spec" "FAILED" "$log_file"
         return "$CHAIN_PREREQUISITE_FAILURE"
     fi
-    sudo rm -f "$rpmdb_path/.rpm.lock"
+    sudo -n rm -f "$rpmdb_base/.rpm.lock"
+    # Ensure upper layer has /var/lib/rpm for lock file creation
+    sudo -n mkdir -p "$rootfs_path/layers/upper/var/lib/rpm"
+    sudo -n touch "$rootfs_path/layers/upper/var/lib/rpm/.rpm.lock"
+    sudo -n chown root:root "$rootfs_path/layers/upper/var/lib/rpm/.rpm.lock"
 
     if ! install_build_requires "$spec" > "$log_file" 2>&1; then
         log_error "Unresolvable BuildRequires for $spec (see: $log_file)"
