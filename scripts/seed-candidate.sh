@@ -181,6 +181,12 @@ def seed(args, keys, scratch):
             (args.dest in args.report.parents and args.report.suffix.lower() == '.rpm') or
             args.report.resolve() in keys):
         raise SeedError('report must not replace a candidate RPM or pinned key')
+    if args.quarantine_report:
+        if (args.quarantine_report == args.dest or
+                (args.dest in args.quarantine_report.parents and args.quarantine_report.suffix.lower() == '.rpm') or
+                args.quarantine_report.resolve() in keys):
+            raise SeedError('quarantine report must not replace a candidate RPM or pinned key')
+
     root, incoming = scratch / 'rpmroot', scratch / 'packages'
     root.mkdir()
     incoming.mkdir()
@@ -190,7 +196,9 @@ def seed(args, keys, scratch):
         subprocess.run([*rpmkeys, '--import', key], check=True, env=ENV)
 
     results = {}
+    primary_checksums = {}
     for name, (href, checksum) in packages.items():
+        primary_checksums[name] = checksum[1]
         package = incoming / name
         try:
             download(args.source.rstrip('/'), href, package)
@@ -201,12 +209,41 @@ def seed(args, keys, scratch):
             print(f'seed-candidate: failed download or integrity check: {name}', file=sys.stderr)
         results[name] = result
 
-    failed = any(result in ('UNTRUSTED', 'CORRUPT') for result in results.values())
+    # Strict mode: fail on any UNTRUSTED or CORRUPT
+    has_untrusted_or_corrupt = any(result in ('UNTRUSTED', 'CORRUPT') for result in results.values())
+
     for name, result in results.items():
         if result not in ('UNTRUSTED', 'CORRUPT') and os.path.lexists(args.dest / name):
             results[name] = 'KEPT-LOCAL'
+
     write_report(args.report, results)
-    if failed:
+
+    if args.report_only:
+        # Only emit report, no moving. Always succeeds; fail-closed applies to admission only.
+        return
+
+    if args.best_effort:
+        # Best-effort: admit SIGNED-OK and UNSIGNED, quarantine CORRUPT
+        write_quarantine_report(args.quarantine_report, results, primary_checksums, incoming)
+        args.dest.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(prefix='.seed-', dir=args.dest) as staging:
+            for name, result in results.items():
+                if result not in ('SIGNED-OK', 'UNSIGNED') or result == 'KEPT-LOCAL':
+                    continue
+                partial = Path(staging) / name
+                shutil.move(incoming / name, partial)
+                try:
+                    os.link(partial, args.dest / name)
+                except FileExistsError:
+                    results[name] = 'KEPT-LOCAL'
+                partial.unlink()
+        write_report(args.report, results)
+        if 'UNSIGNED' in results.values():
+            print('seed-candidate: UNSIGNED RPMs are for unsigned development only', file=sys.stderr)
+        return
+
+    # Strict mode (default): fail on any UNTRUSTED or CORRUPT
+    if has_untrusted_or_corrupt:
         raise SeedError(f'no RPMs admitted; see {args.report}')
 
     args.dest.mkdir(parents=True, exist_ok=True)
@@ -225,8 +262,6 @@ def seed(args, keys, scratch):
     if 'UNSIGNED' in results.values():
         print('seed-candidate: UNSIGNED RPMs are for unsigned development only', file=sys.stderr)
 
-    if has_corrupt and args.best_effort:
-        print(f'seed-candidate: quarantined {sum(1 for r in results.values() if r == "CORRUPT")} CORRUPT package(s); admitted {sum(1 for r in results.values() if r in ("SIGNED-OK", "UNSIGNED"))} package(s)', file=sys.stderr)
 
 
 
@@ -243,14 +278,43 @@ def main():
         parser.error('--source must be an HTTP(S) repository URL without credentials, query, or fragment')
     if not all(args.keys.split(',')):
         parser.error('--keys must contain a comma-separated list of key files')
+    if args.best_effort and not args.quarantine_report:
+        parser.error('--best-effort requires --quarantine-report')
+    if args.report_only and args.best_effort:
+        parser.error('--report-only and --best-effort are mutually exclusive')
     try:
         args.dest = args.dest.resolve()
         args.report = args.report.parent.resolve() / args.report.name
         keys = [Path(name).resolve() for name in args.keys.split(',')]
+        if args.quarantine_report:
+            args.quarantine_report = args.quarantine_report.parent.resolve() / args.quarantine_report.name
         with tempfile.TemporaryDirectory(prefix='maqui-seed-') as scratch:
             seed(args, keys, Path(scratch))
     except (SeedError, OSError, xml.ParseError, subprocess.CalledProcessError) as error:
         parser.exit(1, f'seed-candidate: {error}\n')
+
+
+def write_quarantine_report(qreport, results, primary_checksums, incoming):
+    qreport.parent.mkdir(parents=True, exist_ok=True)
+    stream = tempfile.NamedTemporaryFile(mode='w', dir=qreport.parent, delete=False)
+    temporary = Path(stream.name)
+    try:
+        with stream:
+            for name, result in results.items():
+                if result == 'CORRUPT':
+                    primary = primary_checksums.get(name, 'unknown')
+                    actual = 'download-failed'
+                    pkg_path = incoming / name
+                    if pkg_path.exists():
+                        import hashlib
+                        with pkg_path.open('rb') as f:
+                            actual = hashlib.file_digest(f, 'sha256').hexdigest()
+                    stream.write(f'QUARANTINE\t{name}\t{primary}\t{actual}\n')
+        temporary.replace(qreport)
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
 
 
 main()

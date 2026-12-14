@@ -46,14 +46,11 @@ for href in sys.argv[2:]:
     checksum = sha(path.read_bytes()) if path.is_file() else '0' * 64
     packages.append(f'<package type="rpm"><checksum type="sha256">{checksum}</checksum><location href={quoteattr(href)}/></package>')
 primary = ('<metadata xmlns="http://linux.duke.edu/metadata/common">' + ''.join(packages) + '</metadata>').encode()
-extension = os.environ.get('PRIMARY_COMPRESSION', 'gz')
-compress = {'gz': gzip.compress, 'xz': lzma.compress,
-            'zst': lambda data: subprocess.check_output(['zstd', '-qc'], input=data)}
-blob = compress[extension](primary)
-(root / f'repodata/primary.xml.{extension}').write_bytes(blob)
+blob = gzip.compress(primary)
+(root / 'repodata/primary.xml.gz').write_bytes(blob)
 (root / 'repodata/repomd.xml').write_text(f'''<repomd xmlns="http://linux.duke.edu/metadata/repo"><data type="primary">
 <checksum type="sha256">{sha(blob)}</checksum><open-checksum type="sha256">{sha(primary)}</open-checksum>
-<location href="repodata/primary.xml.{extension}"/></data></repomd>''')
+<location href="repodata/primary.xml.gz"/></data></repomd>''')
 PY
 }
 
@@ -142,4 +139,99 @@ PY
     seed
     [ "$status" -eq 1 ]
     [[ "$output" == *'primary metadata checksum mismatch'* ]]
+}
+
+@test "strict mode fails on CORRUPT and admits nothing" {
+    for tool in rpmbuild rpmsign rpmkeys gpg; do command -v "$tool" >/dev/null || skip "$tool unavailable"; done
+    fpr=$(make_fixture_signer "$GNUPGHOME")
+    gpg --batch --armor --export "$fpr" >"$W/key.asc"
+    gpgconf --kill gpg-agent
+    fixture=$(build_fixture_rpm "$W/build")
+    cp "$fixture" "$SEED_FIXTURE/packages/signed.rpm"
+    cp "$fixture" "$SEED_FIXTURE/packages/unsigned.rpm"
+    cp "$fixture" "$SEED_FIXTURE/packages/corrupt.rpm"
+    rpmsign --define "_gpg_name $fpr!" --define "_openpgp_sign_id $fpr!" \
+        --define '_openpgp_sign gpg' --define '_gpg_sign_cmd_extra_args --batch' --resign "$SEED_FIXTURE/packages/signed.rpm"
+    python3 - "$SEED_FIXTURE/packages/corrupt.rpm" <<'PY'
+import sys
+with open(sys.argv[1], 'r+b') as rpm:
+    rpm.seek(-1, 2)
+    last = rpm.read(1)
+    rpm.seek(-1, 2)
+    rpm.write(bytes([last[0] ^ 0xff]))
+PY
+    metadata packages/signed.rpm packages/unsigned.rpm packages/corrupt.rpm
+    seed
+    [ "$status" -eq 1 ]
+    # Check the report was written with all three entries
+    [ -f "$W/report.tsv" ]
+    cat "$W/report.tsv"
+    # Report format: RESULT[TAB]name where RESULT is SIGNED-OK <keyid>, UNSIGNED, CORRUPT, etc.
+    grep -q 'SIGNED-OK' "$W/report.tsv"
+    grep -q 'UNSIGNED' "$W/report.tsv"
+    grep -q 'CORRUPT' "$W/report.tsv"
+    [ -z "$(ls -A "$W/dest")" ]
+}
+
+@test "best-effort admits SIGNED-OK and UNSIGNED, writes quarantine report" {
+    for tool in rpmbuild rpmsign rpmkeys gpg; do command -v "$tool" >/dev/null || skip "$tool unavailable"; done
+    fpr=$(make_fixture_signer "$GNUPGHOME")
+    gpg --batch --armor --export "$fpr" >"$W/key.asc"
+    gpgconf --kill gpg-agent
+    fixture=$(build_fixture_rpm "$W/build")
+    cp "$fixture" "$SEED_FIXTURE/packages/signed.rpm"
+    cp "$fixture" "$SEED_FIXTURE/packages/unsigned.rpm"
+    cp "$fixture" "$SEED_FIXTURE/packages/corrupt.rpm"
+    rpmsign --define "_gpg_name $fpr!" --define "_openpgp_sign_id $fpr!" \
+        --define '_openpgp_sign gpg' --define '_gpg_sign_cmd_extra_args --batch' --resign "$SEED_FIXTURE/packages/signed.rpm"
+    python3 - "$SEED_FIXTURE/packages/corrupt.rpm" <<'PY'
+import sys
+with open(sys.argv[1], 'r+b') as rpm:
+    rpm.seek(-1, 2)
+    last = rpm.read(1)
+    rpm.seek(-1, 2)
+    rpm.write(bytes([last[0] ^ 0xff]))
+PY
+    metadata packages/signed.rpm packages/unsigned.rpm packages/corrupt.rpm
+    run env PATH="$W/bin:$PATH" "$SCRIPT" --source https://seed.invalid --dest "$W/dest" \
+        --keys "$W/key.asc" --report "$W/report.tsv" --best-effort --quarantine-report "$W/quarantine.tsv"
+    [ "$status" -eq 0 ]
+    grep -q 'SIGNED-OK' "$W/report.tsv"
+    grep -q 'UNSIGNED' "$W/report.tsv"
+    grep -q 'CORRUPT' "$W/report.tsv"
+    grep -q 'QUARANTINE' "$W/quarantine.tsv"
+    [ -f "$W/dest/signed.rpm" ]
+    [ -f "$W/dest/unsigned.rpm" ]
+    [ ! -f "$W/dest/corrupt.rpm" ]
+}
+
+@test "report-only emits report without moving any RPMs" {
+    for tool in rpmbuild rpmsign rpmkeys gpg; do command -v "$tool" >/dev/null || skip "$tool unavailable"; done
+    fpr=$(make_fixture_signer "$GNUPGHOME")
+    gpg --batch --armor --export "$fpr" >"$W/key.asc"
+    gpgconf --kill gpg-agent
+    fixture=$(build_fixture_rpm "$W/build")
+    cp "$fixture" "$SEED_FIXTURE/packages/signed.rpm"
+    cp "$fixture" "$SEED_FIXTURE/packages/unsigned.rpm"
+    metadata packages/signed.rpm packages/unsigned.rpm
+    run env PATH="$W/bin:$PATH" "$SCRIPT" --source https://seed.invalid --dest "$W/dest" \
+        --keys "$W/key.asc" --report "$W/report.tsv" --report-only
+    [ "$status" -eq 0 ]
+    grep -q 'SIGNED-OK' "$W/report.tsv"
+    grep -q 'UNSIGNED' "$W/report.tsv"
+    [ -z "$(ls -A "$W/dest")" ]
+}
+
+@test "best-effort without quarantine-report fails with usage error" {
+    run env PATH="$W/bin:$PATH" "$SCRIPT" --source https://seed.invalid --dest "$W/dest" \
+        --keys "$W/key.asc" --report "$W/report.tsv" --best-effort
+    [ "$status" -eq 2 ]
+    [[ "$output" == *'--best-effort requires --quarantine-report'* ]]
+}
+
+@test "report-only and best-effort are mutually exclusive" {
+    run env PATH="$W/bin:$PATH" "$SCRIPT" --source https://seed.invalid --dest "$W/dest" \
+        --keys "$W/key.asc" --report "$W/report.tsv" --report-only --best-effort --quarantine-report "$W/quarantine.tsv"
+    [ "$status" -eq 2 ]
+    [[ "$output" == *'mutually exclusive'* ]]
 }
