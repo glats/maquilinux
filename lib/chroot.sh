@@ -38,6 +38,11 @@ mql_chroot_mount() {
         log_step "Mounting overlay at $disk/merged"
         "$sudo_cmd" mkdir -p "$disk/layers/upper" "$disk/layers/work" "$disk/merged" || return 1
 
+        # Ensure upper layer has /var/lib/rpm directory for RPM lock file
+        "$sudo_cmd" mkdir -p "$disk/layers/upper/var/lib/rpm" || return 1
+        "$sudo_cmd" touch "$disk/layers/upper/var/lib/rpm/.rpm.lock" || return 1
+        "$sudo_cmd" chown root:root "$disk/layers/upper/var/lib/rpm/.rpm.lock" || return 1
+
         # Mount overlayfs
         "$sudo_cmd" mount -t overlay overlay \
             -o lowerdir="$disk/base",upperdir="$disk/layers/upper",workdir="$disk/layers/work" \
