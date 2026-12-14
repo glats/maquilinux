@@ -50,6 +50,7 @@ DRY_RUN=false
 SKIP_TESTS=false
 HEAL_MODE=false
 ASYNC_MODE=false
+UNSIGNED_DEV=false
 STATE_FILE="$DEFAULT_STATE_FILE"
 JSON_MODE=false
 JSON_FILE=""
@@ -94,6 +95,10 @@ parse_args() {
                 ;;
             --async)
                 ASYNC_MODE=true
+                shift
+                ;;
+            --unsigned-dev)
+                UNSIGNED_DEV=true
                 shift
                 ;;
             --json)
@@ -149,7 +154,8 @@ Options:
   --verbose       Show all build output (not just summary)
   --dry-run       Show what would be built without executing
   --heal          Auto-fix common spec errors on failure and retry
-  --async         Run build in detached tmux session (for long builds like Rust)
+  --async          Run build in detached tmux session (for long builds like Rust)
+  --unsigned-dev   Allow unsigned BuildRequires from the two local repositories
   --json          Output structured build results as JSON (implies --continue-on-failure)
   --json-file FILE Output JSON results to FILE instead of stdout
   --continue-on-failure  Continue after ordinary build failures; prerequisite failures stop the chain
@@ -383,12 +389,19 @@ $missing
 EOF_REQUIRES
 [ "$#" -gt 0 ] || exit 1
 
+if [ "$unsigned_dev" = true ]; then
+    set -- --setopt=maquilinux-local-x86_64.gpgcheck=0 \
+        --setopt=maquilinux-local-noarch.gpgcheck=0 install -y -- "$@"
+else
+    set -- install -y -- "$@"
+fi
 dnf5 --refresh --disable-plugin='*' --repo=maquilinux-local-x86_64 \
-    --repo=maquilinux-local-noarch install -y -- "$@"
+    --repo=maquilinux-local-noarch --setopt=install_weak_deps=False "$@"
 check_requires
 EOF
 )" || return 1
     "$PROJECT_ROOT/mql" chroot --exec "spec='${spec_path//\'/\'\\\'\'}'
+unsigned_dev=$UNSIGNED_DEV
 $command"
 }
 
@@ -635,6 +648,7 @@ build_async() {
     [[ "$SKIP_TESTS" == true ]] && build_flags+=("--skip-tests")
     [[ "$HEAL_MODE" == true ]] && build_flags+=("--heal")
     [[ "$VERBOSE" == true ]] && build_flags+=("--verbose")
+    [[ "$UNSIGNED_DEV" == true ]] && build_flags+=("--unsigned-dev")
 
     local inner_cmd="$SCRIPT_DIR/build-chain.sh $spec ${build_flags[*]:-} 2>&1 | tee '$log_file'; echo BUILD_EXIT:\$?"
 

@@ -73,6 +73,22 @@ chain() { run "$W/scripts/build-chain.sh" "$@"; }
     cmp "$TEST_DEPS" <(sed '1,/^--$/d' "$DNF_ARGS")
 }
 
+@test "development BuildRequires opt out of package signing only for the two local repositories" {
+    printf '%s\n' 'dev-provider >= 1' >"$TEST_DEPS"
+    chain consumer --unsigned-dev
+    [ "$status" -eq 0 ]
+    [ "$(grep '^--setopt=' "$DNF_ARGS")" = $'--setopt=install_weak_deps=False\n--setopt=maquilinux-local-x86_64.gpgcheck=0\n--setopt=maquilinux-local-noarch.gpgcheck=0' ]
+    ! grep -q '^--no.*gpgcheck' "$DNF_ARGS"
+}
+
+@test "normal BuildRequires preserve signature checks and omit weak dependencies" {
+    printf '%s\n' 'signed-provider >= 1' >"$TEST_DEPS"
+    chain consumer
+    [ "$status" -eq 0 ]
+    [ "$(grep '^--setopt=' "$DNF_ARGS")" = '--setopt=install_weak_deps=False' ]
+    ! grep -q 'gpgcheck' "$DNF_ARGS"
+}
+
 @test "a failed local DNF transaction blocks this build and the next spec" {
     printf '%s\n' 'missing >= 1' >"$TEST_DEPS"
     TEST_DNF_STATUS=1 chain consumer,other --continue-on-failure

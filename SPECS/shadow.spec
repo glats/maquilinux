@@ -1,6 +1,6 @@
 Name:           shadow
 Version:        4.18.0
-Release:        2.m264%{?dist}
+Release:        3.m264%{?dist}
 Summary:        Password and account management suite
 ExclusiveArch:  x86_64
 
@@ -77,12 +77,16 @@ make -C man exec_prefix=%{_prefix} DESTDIR=%{buildroot} install-man
 rm -f %{buildroot}/usr/share/info/dir || :
 
 cd %{buildroot}
-find . -type f -o -type l | sed 's|^\.||' > %{_builddir}/shadow-files.list
+find . -type f -perm -4000 -printf '%%%%attr(%%m,root,root) /%%P\n' -o \
+    \( -type f -o -type l \) -printf '/%%P\n' > %{_builddir}/shadow-files.list
 
 %files -f %{_builddir}/shadow-files.list
 %defattr(-,root,root)
 
 %changelog
+* Mon Dec 14 2026 Maqui Linux <info@maquilinux.org> - 4.18.0-3.m264
+- Preserve upstream setuid permissions in the RPM file manifest
+
 * Sat Dec 12 2026 Maqui Linux <info@maquilinux.org> - 4.18.0-2.m264
 - Rebuild with PAM support (--with-libpam)
 
