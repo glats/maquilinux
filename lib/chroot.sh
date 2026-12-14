@@ -31,21 +31,21 @@ mql_chroot_mount() {
     local sudo_cmd day
     sudo_cmd="$(find_sudo)" || { log_error "sudo not found"; return 1; }
 
+    # Ensure upper layer has /var/lib/rpm directory for RPM lock file (run every time, even if already mounted)
+    "$sudo_cmd" mkdir -p "$disk/layers/upper/var/lib/rpm" || return 1
+    "$sudo_cmd" touch "$disk/layers/upper/var/lib/rpm/.rpm.lock" || return 1
+    "$sudo_cmd" chown root:root "$disk/layers/upper/var/lib/rpm/.rpm.lock" || return 1
+
+    # Ensure upper layer has /var/tmp for rpmbuild temp directory
+    "$sudo_cmd" mkdir -p "$disk/layers/upper/var/tmp" || return 1
+    "$sudo_cmd" chown root:root "$disk/layers/upper/var/tmp" || return 1
+
     if ! mountpoint -q "$disk/merged" 2>/dev/null; then
         day="$(date +%Y%m%d)" || return 1
         MQL_ROOTFS="$disk" "$MQL_PROJECT_ROOT/mql" backup snapshot create "mount-$day" || return 1
 
         log_step "Mounting overlay at $disk/merged"
         "$sudo_cmd" mkdir -p "$disk/layers/upper" "$disk/layers/work" "$disk/merged" || return 1
-
-        # Ensure upper layer has /var/lib/rpm directory for RPM lock file
-        "$sudo_cmd" mkdir -p "$disk/layers/upper/var/lib/rpm" || return 1
-        "$sudo_cmd" touch "$disk/layers/upper/var/lib/rpm/.rpm.lock" || return 1
-        "$sudo_cmd" chown root:root "$disk/layers/upper/var/lib/rpm/.rpm.lock" || return 1
-
-        # Ensure upper layer has /var/tmp for rpmbuild temp directory
-        "$sudo_cmd" mkdir -p "$disk/layers/upper/var/tmp" || return 1
-        "$sudo_cmd" chown root:root "$disk/layers/upper/var/tmp" || return 1
 
         # Mount overlayfs
         "$sudo_cmd" mount -t overlay overlay \
