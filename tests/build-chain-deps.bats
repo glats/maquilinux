@@ -77,7 +77,7 @@ chain() { run "$W/scripts/build-chain.sh" "$@"; }
     printf '%s\n' 'dev-provider >= 1' >"$TEST_DEPS"
     chain consumer --unsigned-dev
     [ "$status" -eq 0 ]
-    [ "$(<"$DNF_ARGS")" = $'--refresh\n--disable-plugin=*\n--repo=maquilinux-local-x86_64\n--repo=maquilinux-local-noarch\n--setopt=install_weak_deps=False\n--setopt=maquilinux-local-x86_64.gpgcheck=0\n--setopt=maquilinux-local-noarch.gpgcheck=0\ninstall\n-y\ndev-provider >= 1' ]
+    [ "$(<"$DNF_ARGS")" = $'--refresh\n--disable-plugin=*\n--repo=maquilinux-local-x86_64\n--repo=maquilinux-local-noarch\n--setopt=install_weak_deps=False\n--nogpgcheck\n--setopt=maquilinux-local-x86_64.gpgcheck=0\n--setopt=maquilinux-local-noarch.gpgcheck=0\ninstall\n-y\ndev-provider >= 1' ]
 }
 
 @test "normal BuildRequires preserve signature checks and omit weak dependencies" {

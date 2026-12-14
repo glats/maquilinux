@@ -391,7 +391,7 @@ EOF_REQUIRES
 
 set -- install -y "$@"
 if [ "$unsigned_dev" = true ]; then
-    set -- --setopt=maquilinux-local-x86_64.gpgcheck=0 \
+    set -- --nogpgcheck --setopt=maquilinux-local-x86_64.gpgcheck=0 \
         --setopt=maquilinux-local-noarch.gpgcheck=0 "$@"
 fi
 dnf5 --refresh --disable-plugin='*' --repo=maquilinux-local-x86_64 \
