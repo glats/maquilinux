@@ -8,7 +8,7 @@ setup() {
     cp "$root/lib/common.sh" "$W/lib/"
     touch "$W/SPECS/"{provider,consumer,other}.spec
     export MQL_PROJECT_ROOT="$W" CALLS="$W/calls" TEST_DEPS="$W/deps" DNF_ARGS="$W/dnf-args"
-    export PATH="$W/bin:$PATH"
+    export RPM_ARGS="$W/rpm-args" TMPDIR="$W" PATH="$W/bin:$PATH"
     : >"$CALLS"
     cat >"$W/mql" <<'EOF'
 #!/usr/bin/env bash
@@ -47,7 +47,25 @@ set -eu
 printf 'dnf\n' >>"$CALLS"
 printf '%s\n' "$@" >"$DNF_ARGS"
 [[ "${TEST_DNF_STATUS:-0}" == 0 ]] || { echo 'No matching provider'; exit "$TEST_DNF_STATUS"; }
-if [[ "${TEST_DNF_NOOP:-0}" == 0 ]]; then touch "$TEST_DEPS.installed"; fi
+destdir=
+for arg; do
+    case "$arg" in --setopt=destdir=*) destdir=${arg#--setopt=destdir=} ;; esac
+done
+if [[ -n "$destdir" ]]; then
+    if [[ "${TEST_DNF_NOOP:-0}" == 0 ]]; then
+        touch "$destdir/"{dev-provider-1-1.x86_64,transitive-1-1.noarch}.rpm
+    fi
+elif [[ "${TEST_DNF_NOOP:-0}" == 0 ]]; then
+    touch "$TEST_DEPS.installed"
+fi
+EOF
+    cat >"$W/bin/rpm" <<'EOF'
+#!/usr/bin/env bash
+set -eu
+printf 'rpm\n' >>"$CALLS"
+printf '%s\n' "$@" >"$RPM_ARGS"
+[[ "${TEST_RPM_STATUS:-0}" == 0 ]] || { echo 'Digest verification failed'; exit "$TEST_RPM_STATUS"; }
+touch "$TEST_DEPS.installed"
 EOF
     printf '#!/usr/bin/env bash\nexit 0\n' >"$W/scripts/fetch-spec-sources.sh"
     chmod +x "$W/mql" "$W/scripts/fetch-spec-sources.sh" "$W/bin/"*
@@ -73,11 +91,35 @@ chain() { run "$W/scripts/build-chain.sh" "$@"; }
     cmp "$TEST_DEPS" <(sed '1,/^-y$/d' "$DNF_ARGS")
 }
 
-@test "development BuildRequires opt out of package signing only for the two local repositories" {
+@test "unsigned development downloads local providers and installs them together with digest checks" {
     printf '%s\n' 'dev-provider >= 1' >"$TEST_DEPS"
     chain consumer --unsigned-dev
     [ "$status" -eq 0 ]
-    [ "$(<"$DNF_ARGS")" = $'--refresh\n--disable-plugin=*\n--repo=maquilinux-local-x86_64\n--repo=maquilinux-local-noarch\n--setopt=install_weak_deps=False\n--nogpgcheck\n--setopt=maquilinux-local-x86_64.gpgcheck=0\n--setopt=maquilinux-local-noarch.gpgcheck=0\ninstall\n-y\ndev-provider >= 1' ]
+    local dir
+    dir="$(sed -n 's/^--setopt=destdir=//p' "$DNF_ARGS")"
+    [[ "$dir" == "$W"/mql-buildrequires.* ]]
+    [ ! -e "$dir" ]
+    [ "$(grep '^--repo=' "$DNF_ARGS")" = $'--repo=maquilinux-local-x86_64\n--repo=maquilinux-local-noarch' ]
+    [ "$(sed '1,/^install$/d' "$DNF_ARGS")" = $'--downloadonly\n-y\ndev-provider >= 1' ]
+    [ "$(<"$RPM_ARGS")" = $'--define\n_pkgverify_level digest\n--nosignature\n-Uvh\n'"$dir/dev-provider-1-1.x86_64.rpm"$'\n'"$dir/transitive-1-1.noarch.rpm" ]
+    [ "$(<"$CALLS")" = $'check consumer.spec\ndnf\nrpm\ncheck consumer.spec\nbuild consumer\nrepo update all' ]
+}
+
+@test "an empty unsigned download is not an RPM transaction" {
+    printf '%s\n' 'dev-provider >= 1' >"$TEST_DEPS"
+    TEST_DNF_NOOP=1 chain consumer --unsigned-dev
+    [ "$status" -ne 0 ]
+    [[ "$output" == *'No RPMs downloaded for BuildRequires'* ]]
+    [ "$(<"$CALLS")" = $'check consumer.spec\ndnf' ]
+}
+
+@test "a failed unsigned RPM transaction stops the chain" {
+    printf '%s\n' 'dev-provider >= 1' >"$TEST_DEPS"
+    TEST_RPM_STATUS=1 chain consumer,other --unsigned-dev --continue-on-failure
+    [ "$status" -ne 0 ]
+    [[ "$output" == *'Digest verification failed'* ]]
+    [ "$(<"$CALLS")" = $'check consumer.spec\ndnf\nrpm' ]
+    [ -z "$(find "$W" -maxdepth 1 -type d -name 'mql-buildrequires.*' -print -quit)" ]
 }
 
 @test "normal BuildRequires preserve signature checks and omit weak dependencies" {
@@ -85,6 +127,7 @@ chain() { run "$W/scripts/build-chain.sh" "$@"; }
     chain consumer
     [ "$status" -eq 0 ]
     [ "$(<"$DNF_ARGS")" = $'--refresh\n--disable-plugin=*\n--repo=maquilinux-local-x86_64\n--repo=maquilinux-local-noarch\n--setopt=install_weak_deps=False\ninstall\n-y\nsigned-provider >= 1' ]
+    [ ! -e "$RPM_ARGS" ]
 }
 
 @test "option-like BuildRequires are refused before calling DNF" {

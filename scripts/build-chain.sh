@@ -389,13 +389,24 @@ $missing
 EOF_REQUIRES
 [ "$#" -gt 0 ] || exit 1
 
-set -- install -y "$@"
+dnf_local() {
+    dnf5 --refresh --disable-plugin='*' --repo=maquilinux-local-x86_64 \
+        --repo=maquilinux-local-noarch --setopt=install_weak_deps=False "$@"
+}
+
 if [ "$unsigned_dev" = true ]; then
-    set -- --nogpgcheck --setopt=maquilinux-local-x86_64.gpgcheck=0 \
-        --setopt=maquilinux-local-noarch.gpgcheck=0 "$@"
+    download_dir=$(mktemp -d "${TMPDIR:-/var/tmp}/mql-buildrequires.XXXXXXXX")
+    trap 'rm -rf -- "$download_dir"' EXIT
+    dnf_local --setopt="destdir=$download_dir" install --downloadonly -y "$@"
+    set -- "$download_dir"/*.rpm
+    if [ ! -f "$1" ]; then
+        printf '%s\n' 'No RPMs downloaded for BuildRequires' >&2
+        exit 1
+    fi
+    rpm --define '_pkgverify_level digest' --nosignature -Uvh "$@"
+else
+    dnf_local install -y "$@"
 fi
-dnf5 --refresh --disable-plugin='*' --repo=maquilinux-local-x86_64 \
-    --repo=maquilinux-local-noarch --setopt=install_weak_deps=False "$@"
 check_requires
 EOF
 )" || return 1
