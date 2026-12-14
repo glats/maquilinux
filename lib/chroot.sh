@@ -43,6 +43,10 @@ mql_chroot_mount() {
         "$sudo_cmd" touch "$disk/layers/upper/var/lib/rpm/.rpm.lock" || return 1
         "$sudo_cmd" chown root:root "$disk/layers/upper/var/lib/rpm/.rpm.lock" || return 1
 
+        # Ensure upper layer has /var/tmp for rpmbuild temp directory
+        "$sudo_cmd" mkdir -p "$disk/layers/upper/var/tmp" || return 1
+        "$sudo_cmd" chown root:root "$disk/layers/upper/var/tmp" || return 1
+
         # Mount overlayfs
         "$sudo_cmd" mount -t overlay overlay \
             -o lowerdir="$disk/base",upperdir="$disk/layers/upper",workdir="$disk/layers/work" \
@@ -83,6 +87,7 @@ mql_chroot_mount() {
 
     # Ensure overlay upper layer files are root-owned for snapshot verification
     chown -R root:root "$disk/layers/upper/etc" "$disk/layers/upper/var" 2>/dev/null || true
+    chown -R root:root "$disk/layers/upper/var/tmp" 2>/dev/null || true
 
     log_ok "Overlay mounted at $disk/merged"
 }
