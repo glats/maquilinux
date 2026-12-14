@@ -476,9 +476,8 @@ build_spec() {
     start_time="$(date +%s)"
     local build_status=0
 
-    # Pre-build: fix RPM DB ownership and ensure lock file can be created
-    # Upper layer MUST have /var/lib/rpm directory for lock file creation
-    # Base RPM DB is read-only; lock file is created in upper layer
+    # Pre-build: fix RPM DB ownership and clear lock on host base layer
+    # Also ensure upper layer /etc and /var have root ownership for snapshot verification
     local pre_rootfs="${MQL_ROOTFS:-}"
     if [[ -f "$PROJECT_ROOT/mql.conf" ]]; then
         # shellcheck source=/dev/null
@@ -496,10 +495,8 @@ build_spec() {
         return "$CHAIN_PREREQUISITE_FAILURE"
     fi
     sudo -n rm -f "$rpmdb_base/.rpm.lock"
-    # Ensure upper layer has /var/lib/rpm for lock file creation
-    sudo -n mkdir -p "$rootfs_path/layers/upper/var/lib/rpm"
-    sudo -n touch "$rootfs_path/layers/upper/var/lib/rpm/.rpm.lock"
-    sudo -n chown root:root "$rootfs_path/layers/upper/var/lib/rpm/.rpm.lock"
+    # Ensure upper layer /etc and /var have root ownership for snapshot verification
+    sudo -n chown -R root:root "$rootfs_path/layers/upper/etc" "$rootfs_path/layers/upper/var" 2>/dev/null || true
 
     if ! install_build_requires "$spec" > "$log_file" 2>&1; then
         log_error "Unresolvable BuildRequires for $spec (see: $log_file)"
