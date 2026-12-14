@@ -6,7 +6,16 @@ setup() {
     WORK="$BATS_TEST_TMPDIR"
     mkdir -p "$WORK"/{bin,scripts,SPECS,RPMS/x86_64,rootfs/base,rootfs/layers/upper,rootfs/layers/work,snapshots}
     ln -s "$root/mql" "$WORK/mql-real"
-    printf '#!/usr/bin/env bash\n[[ "${1:-}" == chroot && "${2:-}" == --exec ]] && exit 0\nexec "%s/mql-real" "$@"\n' "$WORK" > "$WORK/mql"
+    cat > "$WORK/mql" <<'EOF'
+#!/usr/bin/env bash
+[[ "${1:-}" == chroot && "${2:-}" == --exec ]] && exit 0
+BASH_ENV="$MQL_PROJECT_ROOT/snapshot-test-env" exec "$MQL_PROJECT_ROOT/mql-real" "$@"
+EOF
+    cat > "$WORK/snapshot-test-env" <<'EOF'
+unset BASH_ENV
+source "$MQL_PROJECT_ROOT/lib/common.sh"
+find_sudo() { printf '%s\n' "$MQL_PROJECT_ROOT/bin/sudo"; }
+EOF
     chmod +x "$WORK/mql"
     ln -s "$root/lib" "$WORK/lib"
     ln -s "$root/scripts/build-chain.sh" "$WORK/scripts/build-chain.sh"
@@ -49,7 +58,15 @@ printf 'legacy-chroot-backup\n' >> "$CALLS"
 EOF
     printf '#!/usr/bin/env bash\nexit 0\n' > "$WORK/scripts/fetch-spec-sources.sh"
     printf '#!/usr/bin/env bash\nexit 0\n' > "$WORK/bin/mountpoint"
-    printf '#!/usr/bin/env bash\nexit 0\n' > "$WORK/bin/sudo"
+    cat > "$WORK/bin/sudo" <<'EOF'
+#!/usr/bin/env bash
+set -eu
+[[ "$1" == -n && "$2" == env ]]
+shift 2
+printf '%s\n' "$*" >> "$CALLS.sudo"
+unset MQL_ROOTFS MQL_SNAPSHOT_DIR
+exec env "$@"
+EOF
     printf '#!/usr/bin/env bash\nexit 0\n' > "$WORK/bin/createrepo_c"
     chmod +x "$WORK/bin/"* "$WORK/scripts/"{build-spec,fetch-spec-sources,run-in-chroot}.sh
     export PATH="$WORK/bin:$PATH"
@@ -76,6 +93,15 @@ ci_build() {
     [[ "$output" == *"sha256 mismatch"* ]]
     [ "$(< "$CALLS")" = pre-fixture ]
     [ ! -e "$WORK/RPMS/x86_64/fixture-1.rpm" ]
+}
+
+@test "unprivileged builds run only the snapshot gates through sudo with the selected paths" {
+    [[ $EUID -ne 0 ]] || skip "requires an unprivileged test user"
+    run "$WORK/mql" build fixture
+    [ "$status" -eq 0 ]
+    local runner="MQL_ROOTFS=$MQL_ROOTFS MQL_SNAPSHOT_DIR=$MQL_SNAPSHOT_DIR $WORK/mql backup snapshot create-upper"
+    [ "$(<"$CALLS.sudo")" = "$runner pre-fixture"$'\n'"$runner post-fixture" ]
+    [ "$(<"$CALLS")" = $'pre-fixture\nbuild-fixture\npost-fixture' ]
 }
 
 @test "manual build forwards flags and verifies both snapshots" {

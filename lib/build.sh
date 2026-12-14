@@ -85,7 +85,18 @@ mql_build() {
         exit 1
     fi
     
-    if ! "$MQL_PROJECT_ROOT/mql" backup snapshot create-upper "pre-$spec_name"; then
+    local -a snapshot_cmd=("$MQL_PROJECT_ROOT/mql" backup snapshot create-upper)
+    if (( EUID != 0 )); then
+        local sudo_cmd
+        sudo_cmd="$(find_sudo)" || {
+            log_error "sudo not found; cannot preserve ownership in build snapshots"
+            return "$BUILD_BACKUP_FAILURE"
+        }
+        snapshot_cmd=("$sudo_cmd" -n env "MQL_ROOTFS=$MQL_ROOTFS"
+            "MQL_SNAPSHOT_DIR=${MQL_SNAPSHOT_DIR:-}" "${snapshot_cmd[@]}")
+    fi
+
+    if ! "${snapshot_cmd[@]}" "pre-$spec_name"; then
         log_error "Pre-build snapshot failed; build not started: $spec_name"
         return "$BUILD_BACKUP_FAILURE"
     fi
@@ -96,7 +107,7 @@ mql_build() {
     local build_status=0
     "$MQL_PROJECT_ROOT/scripts/build-spec.sh" "$spec_name" "${extra_args[@]}" || build_status=$?
 
-    if ! "$MQL_PROJECT_ROOT/mql" backup snapshot create-upper "post-$spec_name"; then
+    if ! "${snapshot_cmd[@]}" "post-$spec_name"; then
         log_error "Post-build snapshot failed; any built RPMs were retained: $spec_name"
         return "$BUILD_BACKUP_FAILURE"
     fi
