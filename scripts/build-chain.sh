@@ -384,10 +384,7 @@ EOF_REQUIRES
 [ "$#" -gt 0 ] || exit 1
 
 dnf5 --refresh --disable-plugin='*' --repo=maquilinux-local-x86_64 \
-    --repo=maquilinux-local-noarch --nogpgcheck \
-    --setopt=maquilinux-local-x86_64.gpgcheck=0 \
-    --setopt=maquilinux-local-noarch.gpgcheck=0 \
-    install -y -- "$@"
+    --repo=maquilinux-local-noarch install -y -- "$@"
 check_requires
 EOF
 )" || return 1
@@ -478,30 +475,6 @@ build_spec() {
     local start_time
     start_time="$(date +%s)"
     local build_status=0
-
-    # Pre-build: fix RPM DB ownership and clear lock on host base layer
-    # Also ensure upper layer /etc, /var, and /var/tmp have root ownership for snapshot verification and build directories
-    local pre_rootfs="${MQL_ROOTFS:-}"
-    if [[ -f "$PROJECT_ROOT/mql.conf" ]]; then
-        # shellcheck source=/dev/null
-        source "$PROJECT_ROOT/mql.conf" 2>/dev/null || true
-    fi
-    if [[ -f "$PROJECT_ROOT/mql.local" ]]; then
-        # shellcheck source=/dev/null
-        source "$PROJECT_ROOT/mql.local" 2>/dev/null || true
-    fi
-    local rootfs_path="${pre_rootfs:-$(get_rootfs_path)}"
-    local rpmdb_base="$rootfs_path/base/var/lib/rpm"
-    if ! sudo -n chown -R root:root "$rpmdb_base/" 2>/dev/null; then
-        log_error "Failed to fix RPM DB ownership on host for $spec" >&2
-        update_state "$spec" "FAILED" "$log_file"
-        return "$CHAIN_PREREQUISITE_FAILURE"
-    fi
-    sudo -n rm -f "$rpmdb_base/.rpm.lock"
-    # Ensure upper layer /etc, /var, and /var/tmp have root ownership for snapshot verification and build directories
-    sudo -n chown -R root:root "$rootfs_path/layers/upper/etc" "$rootfs_path/layers/upper/var" 2>/dev/null || true
-    sudo -n mkdir -p "$rootfs_path/layers/upper/var/tmp"
-    sudo -n chown -R root:root "$rootfs_path/layers/upper/var/tmp" 2>/dev/null || true
 
     if ! install_build_requires "$spec" > "$log_file" 2>&1; then
         log_error "Unresolvable BuildRequires for $spec (see: $log_file)"

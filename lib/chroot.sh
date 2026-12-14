@@ -31,15 +31,6 @@ mql_chroot_mount() {
     local sudo_cmd day
     sudo_cmd="$(find_sudo)" || { log_error "sudo not found"; return 1; }
 
-    # Ensure upper layer has /var/lib/rpm directory for RPM lock file (run every time, even if already mounted)
-    "$sudo_cmd" mkdir -p "$disk/layers/upper/var/lib/rpm" || return 1
-    "$sudo_cmd" touch "$disk/layers/upper/var/lib/rpm/.rpm.lock" || return 1
-    "$sudo_cmd" chown root:root "$disk/layers/upper/var/lib/rpm/.rpm.lock" || return 1
-
-    # Ensure upper layer has /var/tmp for rpmbuild temp directory
-    "$sudo_cmd" mkdir -p "$disk/layers/upper/var/tmp" || return 1
-    "$sudo_cmd" chown root:root "$disk/layers/upper/var/tmp" || return 1
-
     if ! mountpoint -q "$disk/merged" 2>/dev/null; then
         day="$(date +%Y%m%d)" || return 1
         MQL_ROOTFS="$disk" "$MQL_PROJECT_ROOT/mql" backup snapshot create "mount-$day" || return 1
@@ -84,10 +75,6 @@ mql_chroot_mount() {
         printf '[maquilinux-local-%s]\nname=Maqui Linux Local Repository\nbaseurl=file:///mnt/repo/%s\nenabled=1\ngpgcheck=0\nskip_if_unavailable=1\npriority=1\n\n' \
             "$repo_dir" "$repo_dir"
     done | "$sudo_cmd" tee "$disk/merged/etc/yum.repos.d/maquilinux-local.repo" > /dev/null || return 1
-
-    # Ensure overlay upper layer files are root-owned for snapshot verification
-    chown -R root:root "$disk/layers/upper/etc" "$disk/layers/upper/var" 2>/dev/null || true
-    chown -R root:root "$disk/layers/upper/var/tmp" 2>/dev/null || true
 
     log_ok "Overlay mounted at $disk/merged"
 }
