@@ -175,6 +175,10 @@ def write_report(report, results):
         temporary.unlink(missing_ok=True)
 
 
+def admissible(result):
+    return result == 'UNSIGNED' or result.startswith('SIGNED-OK ')
+
+
 def seed(args, keys, scratch):
     packages = package_index(args.source.rstrip('/'), scratch)
     if (args.report == args.dest or
@@ -209,11 +213,8 @@ def seed(args, keys, scratch):
             print(f'seed-candidate: failed download or integrity check: {name}', file=sys.stderr)
         results[name] = result
 
-    # Strict mode: fail on any UNTRUSTED or CORRUPT
-    has_untrusted_or_corrupt = any(result in ('UNTRUSTED', 'CORRUPT') for result in results.values())
-
     for name, result in results.items():
-        if result not in ('UNTRUSTED', 'CORRUPT') and os.path.lexists(args.dest / name):
+        if admissible(result) and os.path.lexists(args.dest / name):
             results[name] = 'KEPT-LOCAL'
 
     write_report(args.report, results)
@@ -223,33 +224,16 @@ def seed(args, keys, scratch):
         return
 
     if args.best_effort:
-        # Best-effort: admit SIGNED-OK and UNSIGNED, quarantine CORRUPT
         write_quarantine_report(args.quarantine_report, results, primary_checksums, incoming)
-        args.dest.mkdir(parents=True, exist_ok=True)
-        with tempfile.TemporaryDirectory(prefix='.seed-', dir=args.dest) as staging:
-            for name, result in results.items():
-                if result not in ('SIGNED-OK', 'UNSIGNED') or result == 'KEPT-LOCAL':
-                    continue
-                partial = Path(staging) / name
-                shutil.move(incoming / name, partial)
-                try:
-                    os.link(partial, args.dest / name)
-                except FileExistsError:
-                    results[name] = 'KEPT-LOCAL'
-                partial.unlink()
-        write_report(args.report, results)
-        if 'UNSIGNED' in results.values():
-            print('seed-candidate: UNSIGNED RPMs are for unsigned development only', file=sys.stderr)
-        return
 
-    # Strict mode (default): fail on any UNTRUSTED or CORRUPT
-    if has_untrusted_or_corrupt:
+    if ('UNTRUSTED' in results.values() or
+            (not args.best_effort and 'CORRUPT' in results.values())):
         raise SeedError(f'no RPMs admitted; see {args.report}')
 
     args.dest.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix='.seed-', dir=args.dest) as staging:
         for name, result in results.items():
-            if result == 'KEPT-LOCAL':
+            if not admissible(result):
                 continue
             partial = Path(staging) / name
             shutil.move(incoming / name, partial)
@@ -272,6 +256,11 @@ def main():
     parser.add_argument('--dest', required=True, type=Path)
     parser.add_argument('--keys', required=True, metavar='KEYFILE[,KEYFILE…]')
     parser.add_argument('--report', required=True, type=Path)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--best-effort', action='store_true',
+                      help='Quarantine corrupt RPMs; abort admission on any untrusted signer')
+    mode.add_argument('--report-only', action='store_true', help='Write the report without admitting RPMs')
+    parser.add_argument('--quarantine-report', type=Path, help='Required output path for --best-effort')
     args = parser.parse_args()
     source = urlsplit(args.source)
     if source.scheme not in ('http', 'https') or not source.hostname or source.query or source.fragment or source.username is not None:
@@ -280,8 +269,6 @@ def main():
         parser.error('--keys must contain a comma-separated list of key files')
     if args.best_effort and not args.quarantine_report:
         parser.error('--best-effort requires --quarantine-report')
-    if args.report_only and args.best_effort:
-        parser.error('--report-only and --best-effort are mutually exclusive')
     try:
         args.dest = args.dest.resolve()
         args.report = args.report.parent.resolve() / args.report.name

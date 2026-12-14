@@ -200,9 +200,19 @@ PY
     grep -q 'UNSIGNED' "$W/report.tsv"
     grep -q 'CORRUPT' "$W/report.tsv"
     grep -q 'QUARANTINE' "$W/quarantine.tsv"
-    [ -f "$W/dest/signed.rpm" ]
-    [ -f "$W/dest/unsigned.rpm" ]
-    [ ! -f "$W/dest/corrupt.rpm" ]
+    cmp "$W/dest/signed.rpm" "$SEED_FIXTURE/packages/signed.rpm"
+    cmp "$W/dest/unsigned.rpm" "$SEED_FIXTURE/packages/unsigned.rpm"
+    [ ! -e "$W/dest/corrupt.rpm" ]
+
+    mkdir "$W/untrusted-dest"
+    trusted=$(make_fixture_signer "$W/unrelated")
+    GNUPGHOME="$W/unrelated" gpg --batch --armor --export "$trusted" >"$W/unrelated.asc"
+    GNUPGHOME="$W/unrelated" gpgconf --kill gpg-agent
+    run env PATH="$W/bin:$PATH" "$SCRIPT" --source https://seed.invalid --dest "$W/untrusted-dest" \
+        --keys "$W/unrelated.asc" --report "$W/untrusted.tsv" --best-effort --quarantine-report "$W/quarantine.tsv"
+    [ "$status" -eq 1 ]
+    grep -Fx $'UNTRUSTED\tsigned.rpm' "$W/untrusted.tsv"
+    [ -z "$(ls -A "$W/untrusted-dest")" ]
 }
 
 @test "report-only emits report without moving any RPMs" {
@@ -213,6 +223,8 @@ PY
     fixture=$(build_fixture_rpm "$W/build")
     cp "$fixture" "$SEED_FIXTURE/packages/signed.rpm"
     cp "$fixture" "$SEED_FIXTURE/packages/unsigned.rpm"
+    rpmsign --define "_gpg_name $fpr!" --define "_openpgp_sign_id $fpr!" \
+        --define '_openpgp_sign gpg' --define '_gpg_sign_cmd_extra_args --batch' --resign "$SEED_FIXTURE/packages/signed.rpm"
     metadata packages/signed.rpm packages/unsigned.rpm
     run env PATH="$W/bin:$PATH" "$SCRIPT" --source https://seed.invalid --dest "$W/dest" \
         --keys "$W/key.asc" --report "$W/report.tsv" --report-only
@@ -233,5 +245,5 @@ PY
     run env PATH="$W/bin:$PATH" "$SCRIPT" --source https://seed.invalid --dest "$W/dest" \
         --keys "$W/key.asc" --report "$W/report.tsv" --report-only --best-effort --quarantine-report "$W/quarantine.tsv"
     [ "$status" -eq 2 ]
-    [[ "$output" == *'mutually exclusive'* ]]
+    [[ "$output" == *'not allowed with argument'* ]]
 }
