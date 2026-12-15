@@ -1,0 +1,50 @@
+--- a/util/grub-mkrescue.c
++++ b/util/grub-mkrescue.c
+@@ -460,6 +460,11 @@
+   product_version = xstrdup (PACKAGE_VERSION);
+   xorriso = xstrdup ("xorriso");
+   label_font = grub_util_path_concat (2, pkgdatadir, "unicode.pf2");
++  if (!grub_util_is_regular (label_font))
++    {
++      free (label_font);
++      label_font = NULL;
++    }
+ 
+   argp_argv = xcalloc (argc, sizeof (argp_argv[0]));
+   xorriso_tail_argv = xcalloc (argc, sizeof (argp_argv[0]));
+@@ -728,10 +733,13 @@
+       free (sv);
+-      label = grub_util_path_concat (2, core_services, ".disk_label");
+       char *label_string = xasprintf ("%s %s", product_name, product_version);
+-      grub_util_render_label (label_font, label_bgcolor ? : "white",
+-			      label_color ? : "black", label_string, label);
+-      free (label);
++      if (label_font)
++	{
++	  label = grub_util_path_concat (2, core_services, ".disk_label");
++	  grub_util_render_label (label_font, label_bgcolor ? : "white",
++				  label_color ? : "black", label_string, label);
++	  free (label);
++	}
+       label_text = grub_util_path_concat (2, core_services, ".disk_label.contentDetails");
+       f = grub_util_fopen (label_text, "wb");
+       fprintf (f, "%s\n", label_string);
+       fclose (f);
+@@ -742,10 +750,13 @@
+ 	  xorriso_push ("-hfsplus");
+ 	  xorriso_push ("-apm-block-size");
+ 	  xorriso_push ("2048");
+-	  xorriso_push ("-hfsplus-file-creator-type");
+-	  xorriso_push ("chrp");
+-	  xorriso_push ("tbxj");
+-	  xorriso_push ("/System/Library/CoreServices/.disk_label");
++	  if (label_font)
++	    {
++	      xorriso_push ("-hfsplus-file-creator-type");
++	      xorriso_push ("chrp");
++	      xorriso_push ("tbxj");
++	      xorriso_push ("/System/Library/CoreServices/.disk_label");
++	    }
+ 
+ 	  if (source_dirs[GRUB_INSTALL_PLATFORM_I386_EFI]
+ 	      || source_dirs[GRUB_INSTALL_PLATFORM_X86_64_EFI])

@@ -1,7 +1,7 @@
 Summary:    Maqui Linux filesystem layout
 Name:       filesystem
 Version:    26.4
-Release:    1.m264
+Release:    2.m264
 License:    LicenseRef-FREE
 Group:      System/Base
 URL:        https://maquilinux.org
@@ -68,7 +68,7 @@ ln -sv usr/bin %{buildroot}/bin
 ln -sv usr/lib %{buildroot}/lib
 ln -sv usr/sbin %{buildroot}/sbin
 # /usr/lib64 compatibility symlink for packages using Fedora-style %{_libdir}
-ln -sv x86_64-linux-gnu %{buildroot}/usr/lib64
+ln -sv lib/x86_64-linux-gnu %{buildroot}/usr/lib64
 # /lib64 symlink for FHS compatibility (points into /usr/lib hierarchy)
 ln -sv usr/lib/x86_64-linux-gnu %{buildroot}/lib64
 ln -sv ../run %{buildroot}/var/run
@@ -183,6 +183,9 @@ ln -sv ../proc/self/mounts %{buildroot}/etc/mtab
 /usr/lib64
 
 %changelog
+* Mon Dec 14 2026 Maqui Linux <info@maquilinux.org> - 26.4-2.m264
+- Point /usr/lib64 at lib/x86_64-linux-gnu; the relative target resolved to the missing /usr/x86_64-linux-gnu
+
 * Sun May 03 2026 Juan Cuzmar <juan.cuzmar.s@gmail.com> - 26.4-1.m264
 - Initial filesystem package separated from maquilinux.
 - Owns all FHS directory structure and required symlinks.

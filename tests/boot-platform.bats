@@ -55,9 +55,11 @@ first_changelog_entry() {
     ! grep -q '^Requires:' "$GRUB"
 }
 
-@test "grub releases 2.m264 with a matching changelog entry" {
-    grep -qxE 'Release:[[:space:]]+2\.m264%\{\?dist\}' "$GRUB"
-    [[ "$(first_changelog_entry "$GRUB")" == *'2.12-2.m264'* ]]
+@test "grub release matches its changelog" {
+    local release
+    release="$(sed -n 's/^Release:[[:space:]]*\([0-9]\+\)\.m264%{?dist}$/\1/p' "$GRUB")"
+    [ "$release" -ge 3 ]
+    [[ "$(first_changelog_entry "$GRUB")" == *"2.12-$release.m264"* ]]
 }
 
 @test "linux enables every required boot symbol" {

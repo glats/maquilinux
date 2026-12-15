@@ -13,6 +13,7 @@ License:        GPL-2.0-only
 URL:            https://chrony-project.org/
 Source0:        https://chrony-project.org/releases/chrony-%{version}.tar.gz
 Source1:        chronyd.initd
+Source2:        chrony.sysusers
 
 BuildRequires:  gcc
 BuildRequires:  make
@@ -60,6 +61,7 @@ rtcsync
 EOF
 
 install -D -m 0755 %{SOURCE1} %{buildroot}%{_sysconfdir}/init.d/chronyd
+install -D -m 0644 %{SOURCE2} %{buildroot}%{_sysusersdir}/chrony.conf
 install -d -m 0750 %{buildroot}/var/lib/chrony
 
 %pre
@@ -81,9 +83,12 @@ getent passwd chrony >/dev/null || useradd -r -g chrony -d /var/lib/chrony -s /u
 %{_mandir}/man8/chronyd.8*
 %config(noreplace) /etc/chrony.conf
 /etc/init.d/chronyd
+%{_sysusersdir}/chrony.conf
 %dir %attr(0750,chrony,chrony) /var/lib/chrony
 
 %changelog
 * Sat Dec 12 2026 Maqui Linux <info@maquilinux.org> - 4.9-1.m264
 - Initial Maqui Linux release with m264 tag
 - Ship an OpenRC chronyd service and a default configuration that polls pool.ntp.org
+- Ship sysusers.d/chrony.conf so the chrony user and group provides satisfy the /var/lib/chrony ownership requirements
+- Use /usr/sbin/openrc-run as the chronyd service interpreter

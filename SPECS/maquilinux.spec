@@ -1,7 +1,7 @@
 Summary: Maqui Linux base configuration
 Name: maquilinux
 Version: 2
-Release: 1.m264%{?dist}
+Release: 2.m264%{?dist}
 License: BSD-3-Clause
 Group: Maquilinux/Base
 URL: https://maquilinux.org
@@ -44,6 +44,15 @@ daemon:x:6:6:Daemon User:/dev/null:/usr/bin/false
 messagebus:x:18:18:D-Bus Message Daemon User:/run/dbus:/usr/bin/false
 uuidd:x:80:80:UUID Generation Daemon User:/dev/null:/usr/bin/false
 nobody:x:65534:65534:Unprivileged User:/dev/null:/usr/bin/false
+EOF
+
+cat > %{buildroot}/etc/shadow <<- EOF
+root:*:20800:0:99999:7:::
+bin:*:20800::::::
+daemon:*:20800::::::
+messagebus:*:20800::::::
+uuidd:*:20800::::::
+nobody:*:20800::::::
 EOF
 
 cat > %{buildroot}/etc/group <<- EOF
@@ -100,8 +109,7 @@ cat > %{buildroot}/etc/hosts <<- EOF
 EOF
 
 cat > %{buildroot}/etc/hostname <<- EOF
-# Set the system hostname. Example:
-# maquilinux
+maquilinux
 EOF
 
 
@@ -143,6 +151,7 @@ chmod -v 600 %{buildroot}/var/log/btmp
 %attr(664,root,root) /etc/nsswitch.conf
 %config(noreplace) /etc/passwd
 %config(noreplace) /etc/group
+%config(noreplace) %attr(0600,root,root) %verify(not md5 size mtime) /etc/shadow
 %config(noreplace) /etc/hosts
 %config(noreplace) /etc/hostname
 # /etc/resolv.conf now owned by maquilinux-release
@@ -152,6 +161,10 @@ chmod -v 600 %{buildroot}/var/log/btmp
 %config(noreplace) /etc/dnf/vars/releasever
 
 %changelog
+* Mon Dec 14 2026 Maqui Linux <info@maquilinux.org> - 2-2.m264
+- Ship /etc/shadow with a locked entry for every account in passwd. Without a root entry pam_unix could not retrieve the account and the live console autologin failed.
+- Default /etc/hostname to maquilinux: its first line was a comment, which the OpenRC hostname service would have applied as the hostname.
+
 * Mon May 04 2026 Maqui Linux <info@maquilinux.org> - 2-1.m264
 - Version 2: directory ownership transferred to filesystem.spec.
 - Now owns only config files (passwd, group, os-release, etc.) and log seeds.

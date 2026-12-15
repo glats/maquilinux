@@ -1,4 +1,4 @@
-#!/sbin/openrc-run
+#!/usr/sbin/openrc-run
 
 description="Run the Maqui qualification hooks of a disposable QEMU guest"
 

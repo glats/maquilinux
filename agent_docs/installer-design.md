@@ -10,7 +10,7 @@ code exists yet. The current ISO is live-bootable only (no installer).
 ## Current State
 
 The ISO produced by `mql release iso` boots into a live environment. It contains:
-- Kernel + initramfs (dracut with livenet)
+- Kernel + initramfs (dracut with dmsquash-live)
 - Squashfs rootfs (all RPMs installed)
 - GRUB bootloader
 

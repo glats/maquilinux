@@ -15,7 +15,7 @@
 
 Name:           ncurses
 Version:        %{ncurses_version}
-Release:        1.m264%{?dist}
+Release:        2.m264%{?dist}
 Summary:        Libraries for terminal-independent character screens
 
 %if "%{_target_cpu}" == "x86_64"
@@ -185,12 +185,14 @@ cd %{buildroot}
 %endif
 %endif
 
-%post
-%{_sbindir}/ldconfig
+# bash needs libncursesw, so the scriptlets must not need /bin/sh.
+%post -p %{_sbindir}/ldconfig
 
-%postun
-%{_sbindir}/ldconfig
+%postun -p %{_sbindir}/ldconfig
 
 %changelog
+* Mon Dec 14 2026 Maqui Linux <info@maquilinux.org> - 6.5-2.m264
+- Run ldconfig as the scriptlet interpreter so installing ncurses needs no /bin/sh
+
 * Tue Dec 23 2025 Juan Cuzmar <juan.cuzmar.s@gmail.com> - 6.5-1.m264
 - Ncurses initial RPM packaging.

@@ -31,9 +31,11 @@ the Maqui Linux boot entry.
 %autosetup -n efibootmgr-%{version}
 
 %build
+export PKG_CONFIG_PATH=/usr/lib/x86_64-linux-gnu/pkgconfig:/usr/lib/pkgconfig:/usr/share/pkgconfig
 make %{?_smp_mflags} %{efibootmgr_make}
 
 %install
+export PKG_CONFIG_PATH=/usr/lib/x86_64-linux-gnu/pkgconfig:/usr/lib/pkgconfig:/usr/share/pkgconfig
 rm -rf %{buildroot}
 make install DESTDIR=%{buildroot} %{efibootmgr_make}
 

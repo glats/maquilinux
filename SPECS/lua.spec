@@ -3,7 +3,7 @@
 
 Name:           lua
 Version:        5.4.8
-Release:        1.m264%{?dist}
+Release:        2.m264%{?dist}
 Summary:        Lightweight, embeddable scripting language
 License:        MIT
 URL:            https://www.lua.org
@@ -83,5 +83,8 @@ Development files for using Lua in other applications.
 /usr/lib/pkgconfig/lua.pc
 
 %changelog
+* Mon Dec 14 2026 Maqui Linux <info@maquilinux.org> - 5.4.8-2.m264
+- Rebuild: the seeded lua-5.4.8-1.m264 was corrupt and is absent from the candidate repository, so rpm could not load liblua.so.5.4 in images.
+
 * Mon May 04 2026 Maqui Linux <info@maquilinux.org> - 5.4.8-1.m264
 - Initial Maqui Linux release with m264 tag

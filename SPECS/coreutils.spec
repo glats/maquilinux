@@ -1,6 +1,6 @@
 Name:           coreutils
 Version:        9.9
-Release:        1.m264%{?dist}
+Release:        3.m264%{?dist}
 Summary:        Basic file, shell, and text manipulation utilities
 
 %define debug_package        %{nil}
@@ -36,6 +36,7 @@ automake -af
 export FORCE_UNSAFE_CONFIGURE=1
 ./configure \
     --prefix=%{_prefix} \
+    --enable-install-program=hostname \
     --enable-no-install-program=kill,uptime
 make %{?_smp_mflags}
 
@@ -67,5 +68,8 @@ find . -type f -o -type l | sed 's|^\.||' > %{_builddir}/coreutils-files.list
 %defattr(-,root,root)
 
 %changelog
+* Mon Dec 14 2026 Maqui Linux <info@maquilinux.org> - 9.9-3.m264
+- Install hostname: the OpenRC hostname service calls it and no other package ships it.
+
 * Tue Dec 23 2025 Juan Cuzmar <juan.cuzmar.s@gmail.com> - 9.9-1.m264
 - Initial packaging Initial packaging for Maqui Linux instructions (i18n patch, chroot relocation).

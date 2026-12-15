@@ -15,7 +15,7 @@
 
 Name:           readline
 Version:        %{readline_version}
-Release:        1.m264%{?dist}
+Release:        3.m264%{?dist}
 Summary:        GNU readline library for command-line editing
 
 %if "%{_target_cpu}" == "x86_64"
@@ -140,12 +140,14 @@ cd %{buildroot}
 %endif
 %endif
 
-%post
-%{_sbindir}/ldconfig
+# bash needs libreadline, so the scriptlets must not need /bin/sh.
+%post -p %{_sbindir}/ldconfig
 
-%postun
-%{_sbindir}/ldconfig
+%postun -p %{_sbindir}/ldconfig
 
 %changelog
+* Mon Dec 14 2026 Maqui Linux <info@maquilinux.org> - 8.3-3.m264
+- Run ldconfig as the scriptlet interpreter so installing readline needs no /bin/sh
+
 * Tue Dec 23 2025 Juan Cuzmar <juan.cuzmar.s@gmail.com> - 8.3-1.m264
 - Readline initial RPM packaging.

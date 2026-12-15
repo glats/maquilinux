@@ -48,6 +48,7 @@ for developing against libbtrfs and libbtrfsutil.
 %autosetup -n btrfs-progs-v%{version}
 
 %build
+export PKG_CONFIG_PATH=%{multilibdir}/pkgconfig:/usr/lib/pkgconfig:/usr/share/pkgconfig
 ./configure \
     --prefix=%{_prefix} \
     --sbindir=%{_sbindir} \

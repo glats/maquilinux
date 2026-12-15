@@ -53,6 +53,7 @@ for developing against libcryptsetup.
 %autosetup -n cryptsetup-%{version}
 
 %build
+export PKG_CONFIG_PATH=%{multilibdir}/pkgconfig:/usr/lib/pkgconfig:/usr/share/pkgconfig
 ./configure \
     --prefix=%{_prefix} \
     --sysconfdir=%{_sysconfdir} \

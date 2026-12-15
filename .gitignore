@@ -22,6 +22,7 @@ SOURCES/*.tar.bz2
 SOURCES/*.tgz
 SOURCES/*.patch
 SOURCES/*.diff
+!SOURCES/grub-2.12-optional-label.patch
 
 # Keep SOURCES directory
 !SOURCES/.gitkeep

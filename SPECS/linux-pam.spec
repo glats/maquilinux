@@ -2,7 +2,7 @@
 
 Name:           linux-pam
 Version:        1.7.4
-Release:        1.m264%{?dist}
+Release:        3.m264%{?dist}
 Summary:        Pluggable Authentication Modules for Linux
 License:        BSD-3-Clause
 URL:            https://github.com/linux-pam/linux-pam
@@ -67,8 +67,7 @@ account     sufficient    pam_localuser.so
 account     sufficient    pam_succeed_if.so uid < 1000 quiet
 account     required      pam_permit.so
 
-password    requisite     pam_pwquality.so try_first_pass local_users_only retry=3 authtok_type=
-password    sufficient    pam_unix.so sha512 shadow nullok try_first_pass use_authtok
+password    sufficient    pam_unix.so sha512 shadow nullok try_first_pass
 password    required      pam_deny.so
 
 session     optional      pam_keyinit.so revoke
@@ -89,8 +88,7 @@ account     sufficient    pam_localuser.so
 account     sufficient    pam_succeed_if.so uid < 1000 quiet
 account     required      pam_permit.so
 
-password    requisite     pam_pwquality.so try_first_pass local_users_only retry=3 authtok_type=
-password    sufficient    pam_unix.so sha512 shadow nullok try_first_pass use_authtok
+password    sufficient    pam_unix.so sha512 shadow nullok try_first_pass
 password    required      pam_deny.so
 
 session     optional      pam_keyinit.so revoke
@@ -194,6 +192,7 @@ cd %{buildroot}
 find . \( -type f -o -type l \) -printf '/%%P\n' | LC_ALL=C sort | awk '
     $0 ~ "^/etc/pam.d/"      { print "%%config(noreplace) " $0; next }
     $0 ~ "^/etc/security/"   { print "%%config(noreplace) " $0; next }
+    $0 == "/usr/sbin/unix_chkpwd" { print "%%attr(4755,root,root) " $0; next }
                              { print }
 ' > %{_builddir}/linux-pam-files.list
 
@@ -201,6 +200,13 @@ find . \( -type f -o -type l \) -printf '/%%P\n' | LC_ALL=C sort | awk '
 %defattr(-,root,root,-)
 
 %changelog
+* Mon Dec 14 2026 Maqui Linux <info@maquilinux.org> - 1.7.4-3.m264
+- Mark unix_chkpwd setuid root in the file manifest: the unprivileged build left it 0755, so pam_unix could not read /etc/shadow for non-root callers.
+
+* Mon Dec 14 2026 Maqui Linux <info@maquilinux.org> - 1.7.4-2.m264
+- Drop pam_pwquality from the password stacks of system-auth and password-auth: no package ships the module, and a missing requisite module made passwd fail with a module-unknown error.
+- Drop use_authtok from pam_unix there, since it needs an earlier module to supply the new password.
+
 * Sat Dec 12 2026 Maqui Linux <info@maquilinux.org> - 1.7.4-1.m264
 - Initial Maqui Linux release with m264 tag
 - PAM configuration for system-auth, password-auth, su, sudo, login, sshd

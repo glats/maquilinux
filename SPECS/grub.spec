@@ -1,6 +1,6 @@
 Name:           grub
 Version:        2.12
-Release:        2.m264%{?dist}
+Release:        3.m264%{?dist}
 Summary:        The GNU GRand Unified Bootloader
 
 %define debug_package        %{nil}
@@ -10,6 +10,7 @@ Summary:        The GNU GRand Unified Bootloader
 License:        GPL-3.0-or-later
 URL:            https://www.gnu.org/software/grub/
 Source0:        https://ftp.gnu.org/gnu/grub/grub-%{version}.tar.xz
+Patch0:         grub-2.12-optional-label.patch
 
 BuildRequires:  gcc
 BuildRequires:  make
@@ -22,7 +23,7 @@ GRUB is the GNU bootloader capable of loading a wide variety of operating
 systems and kernels.
 
 %prep
-%autosetup -n grub-%{version}
+%autosetup -p1 -n grub-%{version}
 echo depends bli part_gpt > grub-core/extra_deps.lst
 
 %build
@@ -75,6 +76,9 @@ find . \( -path ./usr/lib/grub/i386-pc -o -path ./usr/lib/grub/x86_64-efi \) -pr
 /usr/lib/grub/x86_64-efi/
 
 %changelog
+* Mon Dec 14 2026 Maqui Linux <info@maquilinux.org> - 2.12-3.m264
+- Allow grub-mkrescue to build EFI media without a default Apple label font.
+
 * Sat Dec 12 2026 Maqui Linux <info@maquilinux.org> - 2.12-2.m264
 - Build the i386-pc and x86_64-efi platforms from separate build directories.
 - Ship /usr/lib/grub/i386-pc/ and /usr/lib/grub/x86_64-efi/.

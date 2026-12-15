@@ -253,7 +253,7 @@ ISO_OUT() { echo "$PROJ/out/maquilinux-26.4-live-console-x86_64.iso"; }
 @test "the ISO build runs dracut in the installroot with the bind mounts and unmounts them" {
     run mql_release_iso live-console
     [ "$status" -eq 0 ]
-    grep -qx "chroot $IR dracut --force --no-hostonly --add dmsquash-live livenet --kver 6.6.0-maqui /boot/initramfs-live.img" "$STUB_LOG"
+    grep -qx "chroot $IR dracut --force --no-hostonly --add dmsquash-live --kver 6.6.0-maqui /boot/initramfs-live.img" "$STUB_LOG"
     local fs
     for fs in dev proc sys; do
         grep -qx "mount --bind /$fs $IR/$fs" "$STUB_LOG"
@@ -276,7 +276,7 @@ ISO_OUT() { echo "$PROJ/out/maquilinux-26.4-live-console-x86_64.iso"; }
     [ "$status" -eq 0 ]
     grep -E ' mksquashfs "\$@" .* /var/tmp/maqui-compose/live-console /var/tmp/maqui-iso/build\.[^ /]+/tree/LiveOS/squashfs.img -comp zstd -Xcompression-level 15 -noappend$' "$STUB_LOG" |
         grep -Fq "chroot $DISK/merged "
-    grep -E ' grub-mkrescue "\$@" .* -o /var/tmp/maqui-iso/build\.[^ /]+/image.iso /var/tmp/maqui-iso/build\.[^ /]+/tree -- -volid MAQUILINUX_2604$' "$STUB_LOG" |
+    grep -E ' grub-mkrescue "\$@" sh --fonts= -o /var/tmp/maqui-iso/build\.[^ /]+/image.iso /var/tmp/maqui-iso/build\.[^ /]+/tree -- -volid MAQUILINUX_2604$' "$STUB_LOG" |
         grep -Fq "chroot $DISK/merged "
     [ "$(cat "$STUB_LOG.staging")" = "$(printf './LiveOS/squashfs.img\n./boot/grub/grub.cfg\n./boot/initramfs.img\n./boot/vmlinuz')" ]
     [ "$(grep -c 'CDLABEL=MAQUILINUX_2604' "$STUB_LOG.grub.cfg")" -eq 3 ]

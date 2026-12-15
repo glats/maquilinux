@@ -52,11 +52,11 @@ PAM_REBUILD_SPECS=(
     done
 }
 
-@test "every R4a spec names itself and uses Release 1.m264" {
+@test "every R4a spec names itself and carries the m264 release tag" {
     for n in "${R4A_SPECS[@]}"; do
         s=$(spec_of "$n")
         grep -qE "^Name:[[:space:]]+$n$" "$s" || { echo "$n: Name mismatch"; return 1; }
-        grep -qE "^Release:[[:space:]]+1\.m264" "$s" || { echo "$n: Release not 1.m264"; return 1; }
+        grep -qE "^Release:[[:space:]]+[0-9]+\.m264" "$s" || { echo "$n: Release lacks the m264 tag"; return 1; }
     done
 }
 
@@ -153,7 +153,7 @@ PAM_REBUILD_SPECS=(
              CFG80211 MAC80211 IWLWIFI ATH10K_PCI ATH11K_PCI RTW88_PCI RTW89_PCI MT7921E \
              BT BT_HCIBTUSB \
              INPUT_EVDEV; do
-        grep -qE -- "--enable[[:space:]]+${m}" "$s" || { echo "linux.spec: missing --enable ${m}"; return 1; }
+        grep -qE -- "--module[[:space:]]+${m}([[:space:]]|$)" "$s" || { echo "linux.spec: missing --module ${m}"; return 1; }
     done
 }
 
@@ -163,10 +163,15 @@ PAM_REBUILD_SPECS=(
     grep -q 'CONFIG_${s}=m' "$s"
 }
 
-@test "shadow/sudo/openssh rebuilt with PAM enabled and Release bumped to 2.m264" {
+@test "shadow/sudo/openssh keep PAM enabled at release 2.m264 or later" {
+    local n s release
     for n in "${PAM_REBUILD_SPECS[@]}"; do
         s=$(spec_of "$n")
-        grep -qE '^Release:[[:space:]]+2\.m264' "$s" || { echo "$n: Release not bumped to 2.m264"; return 1; }
+        release=$(sed -nE 's/^Release:[[:space:]]+([0-9]+)\.m264([[:space:]]|%|\.[[:alnum:]]|$).*/\1/p' "$s")
+        [[ $release =~ ^[0-9]+$ ]] && (( 10#$release >= 2 )) || {
+            echo "$n: expected a release of at least 2 with the .m264 tag"
+            return 1
+        }
         grep -qE -- '--with-libpam|--with-pam' "$s" || { echo "$n: missing PAM enable"; return 1; }
         ! grep -qE -- '--without-pam' "$s" || { echo "$n: still has --without-pam"; return 1; }
         grep -q 'PAM' "$s" || { echo "$n: changelog missing PAM mention"; return 1; }

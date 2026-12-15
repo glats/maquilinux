@@ -1,6 +1,6 @@
 Name:           bash
 Version:        5.3
-Release:        3.m264%{?dist}
+Release:        4.m264%{?dist}
 Summary:        The GNU Bourne Again shell
 
 # Built inside a minimal Maqui Linux chroot; disable helpers not available here.
@@ -11,6 +11,11 @@ Summary:        The GNU Bourne Again shell
 License:        GPLv3+
 URL:            https://www.gnu.org/software/bash/
 Source0:        bash-%{version}.tar.gz
+
+# Every scriptlet needs /bin/sh, so this edge orders filesystem (which owns
+# the /bin, /lib and /lib64 symlinks) before everything that runs a scriptlet
+# or ships files below those symlinks.
+Requires:       filesystem
 
 # Bash provides /bin/sh symlink for script interpreter requirements
 Provides:       /bin/sh
@@ -58,5 +63,8 @@ find . -type f -o -type l | sed 's|^\.||' > %{_builddir}/bash-files.list
 %defattr(-,root,root)
 
 %changelog
+* Mon Dec 14 2026 Maqui Linux <info@maquilinux.org> - 5.3-4.m264
+- Require filesystem so it is installed before every package whose scriptlets need /bin/sh
+
 * Tue Dec 23 2025 Juan Cuzmar <juan.cuzmar.s@gmail.com> - 5.3-1.m264
 - Initial RPM packaging for bash.

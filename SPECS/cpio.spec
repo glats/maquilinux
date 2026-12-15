@@ -46,6 +46,8 @@ make DESTDIR=%{buildroot} install
 # Remove info dir file
 rm -f %{buildroot}%{_infodir}/dir
 
+rm -f %{buildroot}%{_libexecdir}/rmt %{buildroot}%{_mandir}/man8/rmt.8
+
 cd %{buildroot}
 find . -type f -o -type l | sed 's|^\.||' > %{_builddir}/cpio-files.list
 
@@ -53,5 +55,8 @@ find . -type f -o -type l | sed 's|^\.||' > %{_builddir}/cpio-files.list
 %defattr(-,root,root)
 
 %changelog
+* Mon Dec 14 2026 Maqui Linux <info@maquilinux.org> - 2.15-3.m264
+- Do not ship rmt and rmt.8; tar owns them
+
 * Thu Apr 09 2026 Maqui Linux Team <team@maqui-linux.org> - 2.15-1.m264
 - Initial packaging for Maqui Linux

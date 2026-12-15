@@ -1,6 +1,8 @@
+%global multilibdir %{_prefix}/lib/%{_target_cpu}-linux-gnu
+
 Name:           lvm2
 Version:        2.03.38
-Release:        1.m264%{?dist}
+Release:        2.m264%{?dist}
 Summary:        Logical Volume Management tools and device-mapper
 
 %define debug_package        %{nil}
@@ -27,6 +29,8 @@ dmsquash-live ISO booting, as well as the LVM2 tools (lvcreate, vgchange, etc.).
 
 %build
 %configure \
+    --libdir=%{multilibdir} \
+    --with-usrlibdir=%{multilibdir} \
     --disable-selinux \
     --disable-cmirrord \
     --disable-dmeventd \
@@ -45,7 +49,7 @@ make device-mapper %{?_smp_mflags}
 make install_device-mapper DESTDIR=%{buildroot}
 
 # Remove static libs
-rm -f %{buildroot}%{_libdir}/libdevmapper.a
+rm -f %{buildroot}%{multilibdir}/libdevmapper.a
 
 cd %{buildroot}
 find . -type f -o -type l | sed 's|^\.||' > %{_builddir}/lvm2-files.list
@@ -54,6 +58,9 @@ find . -type f -o -type l | sed 's|^\.||' > %{_builddir}/lvm2-files.list
 %defattr(-,root,root)
 
 %changelog
+* Mon Dec 14 2026 Maqui Linux <info@maquilinux.org> - 2.03.38-2.m264
+- Install the libraries under the multiarch triplet directory instead of /usr/lib64
+
 * Sat Apr 11 2026 Maqui Linux Team <team@maqui-linux.org> - 2.03.38-1.m264
 - Initial packaging for Maqui Linux
 - Provides device-mapper for dracut dmsquash-live

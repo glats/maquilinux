@@ -10,11 +10,11 @@
 Summary:        Initramfs generator for live ISO and installed systems
 Name:           dracut
 Version:        110
-Release:        1.m264%{?dist}
+Release:        2.m264%{?dist}
 License:        GPL-2.0-or-later AND LGPL-2.1-or-later
 Group:          System/Base
 URL:            https://dracut-ng.github.io
-Source0:        https://github.com/dracut-ng/dracut-ng/archive/refs/tags/%{version}.tar.gz
+Source0:        https://github.com/dracut-ng/dracut/archive/refs/tags/%{version}.tar.gz
 
 # Build dependencies
 BuildRequires:  bash
@@ -58,7 +58,7 @@ This package includes the dmsquash-live module for booting Maqui Linux
 from live ISOs (USB drives, DVDs).
 
 %prep
-%setup -q -n dracut-ng-%{version}
+%setup -q -n dracut-%{version}
 
 %build
 # Maqui Linux stores .pc files under the multiarch libdir
@@ -88,7 +88,7 @@ hostonly="no"
 hostonly_cmdline="no"
 
 # Modules for live ISO boot
-add_dracutmodules+=" dmsquash-live livenet rootfs-block "
+add_dracutmodules+=" dmsquash-live rootfs-block "
 
 # Omit systemd — Maqui Linux uses OpenRC
 omit_dracutmodules+=" systemd systemd-initrd "
@@ -129,6 +129,14 @@ fi
 ldconfig || true
 
 %changelog
+* Mon Dec 14 2026 Maqui Linux <info@maquilinux.org> - 110-2.m264
+- Stop forcing the livenet module in maquilinux.conf: livenet requires the
+  network module, whose only backend here would be network-legacy (not
+  installed by upstream by default) and needs ISC dhclient, so every dracut
+  run failed. Live boot (root=live:CDLABEL=...) does not use livenet.
+- Fetch the tarball from the renamed upstream repository (dracut-ng/dracut):
+  the archive now unpacks into dracut-%{version}.
+
 * Wed Nov 11 2026 Maqui Linux <info@maquilinux.org> - 110-1.m264
 - Add the .m264 distribution tag to Release (T19); no payload change.
 

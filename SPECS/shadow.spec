@@ -76,6 +76,8 @@ make -C man exec_prefix=%{_prefix} DESTDIR=%{buildroot} install-man
 # Avoid owning the shared Info directory file to prevent conflicts with glibc
 rm -f %{buildroot}/usr/share/info/dir || :
 
+rm -f %{buildroot}%{_sysconfdir}/pam.d/login %{buildroot}%{_sysconfdir}/pam.d/su
+
 cd %{buildroot}
 find . -type f -perm -4000 -printf '%%%%attr(%%m,root,root) /%%P\n' -o \
     \( -type f -o -type l \) -printf '/%%P\n' > %{_builddir}/shadow-files.list
@@ -86,6 +88,7 @@ find . -type f -perm -4000 -printf '%%%%attr(%%m,root,root) /%%P\n' -o \
 %changelog
 * Mon Dec 14 2026 Maqui Linux <info@maquilinux.org> - 4.18.0-3.m264
 - Preserve upstream setuid permissions in the RPM file manifest
+- Do not ship /etc/pam.d/login and /etc/pam.d/su; linux-pam owns them
 
 * Sat Dec 12 2026 Maqui Linux <info@maquilinux.org> - 4.18.0-2.m264
 - Rebuild with PAM support (--with-libpam)

@@ -12,7 +12,8 @@ Source0:        https://files.libburnia-project.org/releases/libisoburn-%{versio
 
 BuildRequires:  gcc
 BuildRequires:  make
-# libburn and libisofs are installed in the rootfs (not as -devel RPMs)
+BuildRequires:  libburn >= 1.5.6
+BuildRequires:  libisofs >= 1.5.6
 # readline and zlib headers present from LFS build
 
 Requires:       libburn >= 1.5.6

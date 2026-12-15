@@ -15,7 +15,7 @@
 
 Name:           sqlite
 Version:        %{sqlite_version}
-Release:        2.m264%{?dist}
+Release:        4.m264%{?dist}
 Summary:        Self-contained SQL database engine
 
 %if "%{_target_cpu}" == "x86_64"
@@ -34,8 +34,8 @@ Summary:        Development files for sqlite
 Requires:       %{name}%{?_isa} = %{version}-%{release}
 
 %description devel
-Headers, pkg-config metadata, and the unversioned shared library symlink
-for developing against SQLite.
+Headers and pkg-config metadata for developing against SQLite. The
+unversioned shared library symlink ships in the runtime package.
 %endif
 
 %description
@@ -98,9 +98,11 @@ cd %{buildroot}
   find .%{sqlite_multilibdir} -type f -o -type l
 } | sed 's|^\.||' | sed -e 's|//\+|/|g' -e 's|/\+$||' | LC_ALL=C sort -u > %{_builddir}/sqlite-files.list
 %else
-# Runtime: versioned shared libs, binaries, man pages, docs
+# Runtime: shared libs, binaries, man pages, docs. The library carries no
+# SONAME, so consumers such as rpm record NEEDED libsqlite3.so and need the
+# unversioned symlink at run time.
 {
-  find .%{sqlite_multilibdir} -maxdepth 1 \( -type f -o -type l \) -name '*.so.*'
+  find .%{sqlite_multilibdir} -maxdepth 1 \( -type f -o -type l \) \( -name '*.so' -o -name '*.so.*' \)
   if [ -d ./usr/bin ]; then
     find ./usr/bin -type f -o -type l
   fi
@@ -113,12 +115,11 @@ cd %{buildroot}
 } | sed 's|^\.||' | sed -e 's|//\+|/|g' -e 's|/\+$||' | LC_ALL=C sort -u > %{_builddir}/sqlite-runtime.list
 
 %if %{sqlite_enable_devel}
-# Development: headers, pkgconfig, unversioned .so symlink
+# Development: headers, pkgconfig
 {
   if [ -d ./usr/include ]; then
     find ./usr/include -type f -o -type l
   fi
-  find .%{sqlite_multilibdir} -maxdepth 1 \( -type f -o -type l \) -name '*.so' ! -name '*.so.*'
   if [ -d .%{sqlite_multilibdir}/pkgconfig ]; then
     find .%{sqlite_multilibdir}/pkgconfig -type f -o -type l
   fi
@@ -146,5 +147,8 @@ cd %{buildroot}
 %{_sbindir}/ldconfig
 
 %changelog
+* Mon Dec 14 2026 Maqui Linux <info@maquilinux.org> - 3.51.1-4.m264
+- Ship the unversioned libsqlite3.so symlink in the runtime package: the library has no SONAME, so rpm links against libsqlite3.so and failed to start in images without sqlite-devel.
+
 * Tue Dec 23 2025 Juan Cuzmar <juan.cuzmar.s@gmail.com> - 3.51.1-1.m264
 - Initial RPM packaging for sqlite.

@@ -338,7 +338,7 @@ iso_run_dracut() {
     trap 'exit 143' TERM
     _iso_virtual_mount "$root" &&
         PATH="$PATH:/usr/sbin:/usr/bin:/sbin:/bin" "$chroot_bin" "$root" dracut --force --no-hostonly \
-            --add "dmsquash-live livenet" --kver "$krel" /boot/initramfs-live.img || rc=$?
+            --add dmsquash-live --kver "$krel" /boot/initramfs-live.img || rc=$?
     _iso_virtual_umount
     trap - EXIT INT TERM
     return "$rc"
@@ -357,7 +357,7 @@ iso_write_manifest() {
         --name "images/profiles/${profile}.list" || return 1
     "$em" add-artifact "$manifest" "$iso" || return 1
     "$em" add-check "$manifest" compose 0 --command "mql release compose $profile" || return 1
-    "$em" add-check "$manifest" dracut 0 --command "dracut --no-hostonly --add dmsquash-live livenet" || return 1
+    "$em" add-check "$manifest" dracut 0 --command "dracut --no-hostonly --add dmsquash-live" || return 1
     "$em" add-check "$manifest" squashfs 0 --command "mksquashfs -comp zstd" || return 1
     "$em" add-check "$manifest" mkrescue 0 --command "grub-mkrescue" || return 1
     "$em" add-check "$manifest" packages-signed "$signed_exit" \
@@ -401,7 +401,7 @@ _iso_master() (
     fi
 
     log_step "Building ${iso_out##*/} with grub-mkrescue ($volid)"
-    if ! _iso_chroot_exec 'grub-mkrescue "$@"' -o "$inner/image.iso" "$inner/tree" -- -volid "$volid" ||
+    if ! _iso_chroot_exec 'grub-mkrescue "$@"' --fonts= -o "$inner/image.iso" "$inner/tree" -- -volid "$volid" ||
         [[ ! -s "$stage/image.iso" ]]; then
         log_error "grub-mkrescue failed or produced no ISO"
         return 1

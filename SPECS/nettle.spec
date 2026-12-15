@@ -1,5 +1,3 @@
-%define pkg_version 3.10
-
 %global debug_package %{nil}
 %global _enable_debug_packages 0
 %global __debug_install_post %{nil}
@@ -15,7 +13,7 @@
 %endif
 
 Name:           nettle
-Version:        %{pkg_version}
+Version:        3.10
 Release:        1.m264%{?dist}
 Summary:        A low-level cryptographic library
 

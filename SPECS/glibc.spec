@@ -12,7 +12,7 @@
 
 Name:           glibc
 Version:        %{glibc_version}
-Release:        1.m264%{?dist}
+Release:        2.m264%{?dist}
 Summary:        The GNU C Library
 License:        LGPLv2+ and LGPLv2+ with exceptions and GPLv2+ and GPLv2+ with exceptions and BSD and ISC and Public Domain and GFDL
 URL:            https://www.gnu.org/software/libc/
@@ -113,6 +113,8 @@ ln -sv x86_64-linux-gnu/ld-linux-x86-64.so.2 \
     %{buildroot}/usr/lib/ld-linux-x86-64.so.2
 ln -sv ld-linux-x86-64.so.2 \
     %{buildroot}/usr/lib/ld-lsb-x86-64.so.3
+ln -sv x86_64-linux-gnu/libc.so.6 \
+    %{buildroot}/usr/lib/libc.so.6
 
 install -vdm 755 %{buildroot}/usr/lib
 
@@ -145,36 +147,24 @@ cd %{buildroot}
 %else
 cd %{buildroot}
 find . -type f -o -type l | sed 's|^\.||' > %{_builddir}/glibc-files.list
-echo "%ghost /usr/lib/libc.so.6" >> %{_builddir}/glibc-files.list
 %endif
 
 %files -f %{_builddir}/glibc-files.list
 %defattr(-,root,root)
 
-%post
-%if "%{_target_cpu}" != "i686"
-if [ -f /etc/ld.so.conf ]; then
-  case "$(cat /etc/ld.so.conf 2>/dev/null || true)" in
-    *"/etc/ld.so.conf.d/"*) : ;;
-    *) printf '%s\n' 'include /etc/ld.so.conf.d/*.conf' >> /etc/ld.so.conf ;;
-  esac
-else
-  mkdir -p /etc/ld.so.conf.d || :
-  printf '%s\n' 'include /etc/ld.so.conf.d/*.conf' > /etc/ld.so.conf
-fi
+# The scriptlets run ldconfig directly, without /bin/sh: bash needs libc,
+# readline and ncurses, so a shell scriptlet here can never be satisfied in a
+# fresh installroot.
+%post -p %{_sbindir}/ldconfig
 
-if [ -e /usr/lib/x86_64-linux-gnu/libc.so.6 ]; then
-  tmp="/usr/lib/.libc.so.6.tmp.$$"
-  rm -f "$tmp"
-  ln -sf x86_64-linux-gnu/libc.so.6 "$tmp"
-  mv -f "$tmp" /usr/lib/libc.so.6
-fi
-%endif
-%{_sbindir}/ldconfig
+%posttrans -p %{_sbindir}/ldconfig
 
-%postun
-%{_sbindir}/ldconfig
+%postun -p %{_sbindir}/ldconfig
 
 %changelog
+* Mon Dec 14 2026 Maqui Linux <info@maquilinux.org> - 2.42-2.m264
+- Run ldconfig as the scriptlet interpreter so installing glibc needs no /bin/sh
+- Ship /usr/lib/libc.so.6 in the payload instead of creating it in %post
+
 * Tue Dec 23 2025 Juan Cuzmar <juan.cuzmar.s@gmail.com> - 2.42-1.m264
 - Initial RPM packaging for LFS.

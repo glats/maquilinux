@@ -125,6 +125,13 @@ spec_of() { echo "$SPECS_DIR/$1.spec"; }
     grep -q 'pool pool.ntp.org iburst' "$s"
 }
 
+@test "chrony ships sysusers.d so the chrony user and group are provided" {
+    s=$(spec_of chrony)
+    grep -qE '^Source[0-9]*:[[:space:]]+chrony\.sysusers$' "$s"
+    grep -q '^%{_sysusersdir}/chrony\.conf$' "$s"
+    grep -qE '^u[[:space:]]+chrony[[:space:]]' "$SRC_DIR/chrony.sysusers"
+}
+
 @test "maqui-zram is noarch and ships its init script and config" {
     s=$(spec_of maqui-zram)
     grep -qE '^BuildArch:[[:space:]]+noarch' "$s"
@@ -163,7 +170,7 @@ spec_of() { echo "$SPECS_DIR/$1.spec"; }
 
 @test "every new OpenRC script is openrc-run and declares depend()" {
     for f in sshd.initd chronyd.initd maqui-zram.initd; do
-        head -1 "$SRC_DIR/$f" | grep -qx '#!/sbin/openrc-run' || { echo "$f: shebang"; return 1; }
+        head -1 "$SRC_DIR/$f" | grep -qx '#!/usr/sbin/openrc-run' || { echo "$f: shebang"; return 1; }
         grep -qE '^depend\(\)' "$SRC_DIR/$f" || { echo "$f: no depend()"; return 1; }
     done
 }
