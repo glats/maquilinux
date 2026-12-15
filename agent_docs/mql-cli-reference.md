@@ -111,7 +111,7 @@ the file of `--output`, and no variable of a CI vendor is read.
 
 | Job | What it does |
 |-----|--------------|
-| `build-rpms` | Build the RPM packages, run the acceptance tests, publish |
+| `build-rpms` | Build RPM candidates and require package acceptance tests; never publish |
 | `iso` | Build the bootable live ISO and its checksums |
 | `merge-overlay` | Promote the overlay chroot into the base rootfs |
 | `publish-iso` | Validate and publish the ISO to the publisher |

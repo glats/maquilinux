@@ -8,24 +8,22 @@ The Maqui Linux release pipeline has three stages: build, ISO generation, and pu
 
 ### Stage 1: Build (`build-rpms-v2.yml`)
 
-Triggered by `push` to `main` (on `SPECS/*.spec` changes), `workflow_dispatch`, or
-`pull_request`. The `build` job runs `build-chain.sh` with `--continue-on-failure`,
-producing structured per-spec status. Each spec is built, installed, and verified
-via acceptance tests. On success, RPMs are signed and synced to `repo.maquilinux.org`.
+A manual `workflow_dispatch` builds RPMs with `build-chain.sh` and runs package
+acceptance tests. A failed build or acceptance test blocks candidate upload.
+Same-repository pull requests validate spec syntax without entering the build
+chroot. This workflow never signs or publishes RPMs.
 
 ### Stage 2: ISO (`iso.yml`)
 
-Triggered by `workflow_call` from build-rpms-v2.yml (after clean build), `push: tags v*`,
-or `workflow_dispatch`. The `build-iso` job:
+Triggered manually or by a reusable workflow call. The `build-iso` job:
 
 1. Sets up chroot overlay (bind mounts workspace + RPM repo)
 2. Runs `mql release rootfs` -- installs all RPMs into chroot via dnf
 3. Runs `mql release iso`, which checks its mastering tools in the build chroot
 4. Generates SHA-256 and SHA-512 checksums
 5. Uploads ISO as GitHub Actions artifact (90-day retention)
-6. On tag push: attaches ISO and checksums to GitHub Release
 
-If `publish: true`, calls `publish-iso.yml` which:
+Publication is separate from the build. The `publish-iso.yml` workflow:
 
 1. Downloads the `iso` artifact
 2. Validates size (>500 MB), structure, and checksum
@@ -43,7 +41,7 @@ Validates backup integrity and critical files before syncing. See `agent_docs/ba
 
 | URL | Purpose | Source workflow |
 |-----|---------|-----------------|
-| `https://repo.maquilinux.org` | Production RPM repository (DNF5) | `build-rpms-v2.yml` |
+| `https://repo.maquilinux.org` | Production RPM repository (DNF5) | Explicit promotion of qualified RPMs |
 | `https://download.maquilinux.org/latest/` | Latest rootfs tarball | `publish-rootfs.yml` |
 | `https://download.maquilinux.org/history/` | Rootfs archive | `publish-rootfs.yml` |
 | `https://download.maquilinux.org/iso/latest/` | Latest live ISO | `publish-iso.yml` |
@@ -51,16 +49,16 @@ Validates backup integrity and critical files before syncing. See `agent_docs/ba
 
 ## Push vs Read Boundary
 
-- **Push (internal)**: SSH + rsync to the publisher (from the builder runner only)
+- **Push (internal)**: SSH + rsync from an authorized publisher, never from an RPM build job
 - **Read (public)**: HTTPS via `repo.maquilinux.org` (RPMs), `download.maquilinux.org` (rootfs, ISO)
 
 ## Trigger Summary
 
 | Event | ISO build | Publish | GitHub Release |
 |-------|-----------|---------|----------------|
-| Push to main (spec change) | Yes | Yes | No |
-| Tag push `v*` | Yes | Yes (if configured) | Yes |
-| `workflow_dispatch` | Yes | Optional | No |
+| Push to `master` | No (lint only) | No | No |
+| Tag push `v*` | No | No | No |
+| Build `workflow_dispatch` | If ISO build selected | No | No |
 | Pull request | No | No | No |
 
 ## ISO Generation

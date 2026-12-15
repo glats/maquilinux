@@ -68,7 +68,12 @@ unset MQL_ROOTFS MQL_SNAPSHOT_DIR
 exec env "$@"
 EOF
     printf '#!/usr/bin/env bash\nexit 0\n' > "$WORK/bin/createrepo_c"
-    chmod +x "$WORK/bin/"* "$WORK/scripts/"{build-spec,fetch-spec-sources,run-in-chroot}.sh
+    cat > "$WORK/scripts/acceptance-test.sh" <<'EOF'
+#!/usr/bin/env bash
+printf 'accept-%s\n' "$1" >> "$CALLS"
+[[ "$1" != "${FAIL_ACCEPTANCE:-}" ]]
+EOF
+    chmod +x "$WORK/bin/"* "$WORK/scripts/"{acceptance-test,build-spec,fetch-spec-sources,run-in-chroot}.sh
     export PATH="$WORK/bin:$PATH"
 }
 
@@ -80,9 +85,8 @@ ci_build() {
         ci_clean_workspace() { :; }
         ci_setup_build_chroot() { :; }
         ci_check_disk_space() { :; }
-        ci_run_acceptance_tests() { :; }
-        ci_publish_rpms() { echo publish >> "$CALLS"; }
-        mql_ci build-rpms --specs fixture,other --mode publish
+        ci_setup_publisher_ssh() { echo publisher-access >> "$CALLS"; }
+        mql_ci build-rpms --specs fixture,other
     '
 }
 
@@ -144,8 +148,37 @@ ci_build() {
     [ "$(< "$WORK/RPMS/x86_64/fixture-1.rpm")" = 'built RPM' ]
 }
 
-@test "CI takes verified snapshots around each spec build before publication" {
+@test "CI takes verified snapshots around each build and tests each result without publisher access" {
     run ci_build
     [ "$status" -eq 0 ]
-    [ "$(< "$CALLS")" = $'pre-fixture\nbuild-fixture\npost-fixture\npre-other\nbuild-other\npost-other\npublish' ]
+    [ "$(< "$CALLS")" = $'pre-fixture\nbuild-fixture\npost-fixture\npre-other\nbuild-other\npost-other\naccept-fixture\naccept-other' ]
+}
+
+@test "CI treats an ordinary build failure as a job failure" {
+    export FAIL_BUILD=fixture
+    run ci_build
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"Build chain failed"* ]]
+    ! grep -Eq '^(accept-|publisher-access)' "$CALLS"
+}
+
+@test "CI tests remaining packages but fails the job if acceptance fails" {
+    export FAIL_ACCEPTANCE=fixture
+    run ci_build
+    [ "$status" -eq 1 ]
+    grep -qx 'accept-fixture' "$CALLS"
+    grep -qx 'accept-other' "$CALLS"
+    ! grep -qx 'publisher-access' "$CALLS"
+}
+
+@test "CI refuses missing, invalid, or unsuccessful build state" {
+    cd "$WORK"
+    for state in '' '{invalid' '{"specs":[{"name":"fixture","status":"FAILED"}]}'; do
+        if [[ -n "$state" ]]; then
+            printf '%s\n' "$state" > .ci-build-state.json
+        fi
+        run bash -c 'source lib/ci.sh; ci_run_acceptance_tests'
+        [ "$status" -eq 1 ]
+        [ ! -s "$CALLS" ]
+    done
 }

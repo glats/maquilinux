@@ -8,8 +8,7 @@
 # THIN CALLER:
 #   This workflow is a thin caller. It checks out the repository and calls
 #   `./mql ci build-rpms`, which owns the whole job: the workspace cleanup,
-#   the chroot, the build, the acceptance tests, the publish and the comment
-#   of the pull request. The same command runs by hand, from a systemd unit,
+#   the chroot, the build and the acceptance tests. The same command runs by hand, from a systemd unit,
 #   over ssh or in any CI (see docs/runner-model.md, option (a)).
 #
 #   The inputs of the job travel in the env map of the job, the outputs come
@@ -21,7 +20,6 @@
 #   to run before the checkout now runs inside `mql ci build-rpms`.
 #
 # PUSH-VS-READ BOUNDARY:
-#   Push (internal): SSH + rsync to the publisher (builder runner only)
 #   Push (internal): bind-mount host workspace into chroot
 #   Read (public):   HTTPS via repo.maquilinux.org
 #   Artifacts:       GitHub Actions artifact storage (internal to GitHub)
@@ -44,19 +42,6 @@ on:
         required: false
         type: string
         default: 'manual'
-      mode:
-        description: 'Build mode (publish: build+sign+sync; build-only: build without publishing)'
-        required: true
-        type: choice
-        default: 'build-only'
-        options:
-          - build-only
-          - publish
-  push:
-    branches: [main]
-    paths:
-      - 'SPECS/*.spec'
-      - 'SOURCES/*'
   pull_request:
     paths:
       - 'SPECS/*.spec'
@@ -70,14 +55,6 @@ jobs:
     runs-on: [self-hosted, maquilinux]
     timeout-minutes: 360
 
-    outputs:
-      chain_exit_code:
-        description: 'build-chain.sh exit code (0 = all specs passed)'
-        value: ${{ steps.ci.outputs.chain_exit_code }}
-      tag:
-        description: 'Build tag from step output'
-        value: ${{ steps.ci.outputs.tag }}
-
     env:
       # NixOS: ensure wrappers bin is first for sudo with setuid
       PATH: "/run/wrappers/bin:/run/current-system/sw/bin:/usr/bin:/bin"
@@ -86,9 +63,6 @@ jobs:
       MQL_CI_EVENT: ${{ github.event_name }}
       MQL_CI_SPECS: ${{ inputs.specs }}
       MQL_CI_TAG: ${{ inputs.tag }}
-      MQL_CI_MODE: ${{ inputs.mode }}
-      MQL_CI_PUBLISHER_HOST: ${{ vars.MQL_PUBLISHER_HOST }}
-      MQL_CI_ARTIFACT_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
 
     steps:
       - name: Checkout
@@ -101,9 +75,8 @@ jobs:
         id: ci
         run: ./mql ci build-rpms --output "$GITHUB_OUTPUT"
 
-      # PUSH: Build artifacts and logs uploaded to GitHub Actions (internal)
       - name: Upload build logs
-        if: always() && steps.ci.outputs.specs != ''
+        if: always() && github.event_name == 'workflow_dispatch' && steps.ci.outputs.specs != ''
         uses: actions/upload-artifact@v4
         with:
           name: build-logs-${{ steps.ci.outputs.tag }}
@@ -114,45 +87,14 @@ jobs:
             .ci-build-state
           if-no-files-found: warn
 
-      # PUSH: Upload RPMs as artifact for downstream ISO workflow
-      - name: Upload RPMs for ISO build
-        if: steps.ci.outputs.specs != '' && steps.ci.outputs.publish == 'true'
+      - name: Upload candidate RPMs
+        if: github.event_name == 'workflow_dispatch' && steps.ci.outputs.specs != ''
         uses: actions/upload-artifact@v4
         with:
           name: rpms
           path: |
             RPMS/x86_64/*.rpm
             RPMS/i686/*.rpm
-          if-no-files-found: warn
+            RPMS/noarch/*.rpm
+          if-no-files-found: error
 
-      # PR comment with per-spec status. The body is written by the job, the
-      # step only posts it.
-      - name: Post PR comment with build results
-        if: always() && steps.ci.outputs.specs != '' && github.event_name == 'pull_request'
-        uses: actions/github-script@v6
-        with:
-          script: |
-            const fs = require('fs');
-            const body = fs.readFileSync('.ci-pr-comment.md', 'utf8');
-            await github.rest.issues.createComment({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              issue_number: context.issue.number,
-              body
-            });
-
-  # ======================================================================
-  # ISO build (downstream artifact, run only after clean build)
-  # ======================================================================
-  iso-build:
-    name: Build and publish ISO
-    needs: build
-    if: |
-      github.event_name != 'pull_request'
-      && needs.build.outputs.chain_exit_code == '0'
-      && needs.build.result == 'success'
-    uses: ./.github/workflows/iso.yml
-    with:
-      version: ${{ needs.build.outputs.tag }}
-      publish: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'publish') }}
-      caller_run_id: ${{ github.run_id }}

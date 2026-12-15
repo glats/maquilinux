@@ -35,7 +35,7 @@ if [[ ! -d "$REPO_DIR" ]]; then
 else
     log_info "Repository already exists at $REPO_DIR"
     cd "$REPO_DIR"
-    git pull origin main
+    git pull origin master
 fi
 
 # Step 2: Configure mql.local

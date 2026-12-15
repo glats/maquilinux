@@ -50,7 +50,6 @@ CI_CONFIRM=""            # confirmation word of a destructive job
 CI_CREATE_BACKUP="true"  # create a backup around a destructive job
 CI_ARTIFACT_DIR=""       # directory the artifact was downloaded into
 CI_PUBLISHER_HOST=""     # publisher of the job
-CI_ARTIFACT_URL=""       # URL of the artifacts of the run
 
 # ============================================================================
 # Helpers
@@ -124,7 +123,6 @@ ci_parse_args() {
     CI_CREATE_BACKUP="${MQL_CI_CREATE_BACKUP:-true}"
     CI_ARTIFACT_DIR="${MQL_CI_ARTIFACT_DIR:-}"
     CI_PUBLISHER_HOST="${MQL_CI_PUBLISHER_HOST:-}"
-    CI_ARTIFACT_URL="${MQL_CI_ARTIFACT_URL:-}"
 
     while [[ $# -gt 0 ]]; do
         case "$1" in
@@ -183,10 +181,6 @@ ci_parse_args() {
                 ci_flag_allowed "$accepted" publisher-host || { ci_usage_error "$job" "$1"; return 2; }
                 [[ $# -ge 2 ]] || { log_error "--publisher-host needs a value"; return 2; }
                 CI_PUBLISHER_HOST="$2"; shift 2 ;;
-            --artifact-url)
-                ci_flag_allowed "$accepted" artifact-url || { ci_usage_error "$job" "$1"; return 2; }
-                [[ $# -ge 2 ]] || { log_error "--artifact-url needs a value"; return 2; }
-                CI_ARTIFACT_URL="$2"; shift 2 ;;
             *)
                 ci_usage_error "$job" "$1"; return 2 ;;
         esac
@@ -244,9 +238,8 @@ ci_clean_workspace() {
     rm -rf "$root/.git/config.lock" || true
 
     # The state of the previous run of the job.
-    rm -rf "$root/logs" "$root/acceptance-results" "$root/repo-staging" || true
+    rm -rf "$root/logs" "$root/acceptance-results" || true
     rm -f "$root/.ci-build-state.json" "$root/.ci-build-state" || true
-    rm -f "$root/.ci-pr-comment.md" || true
 }
 
 # ci_setup_build_chroot
@@ -353,7 +346,7 @@ ci_setup_publisher_ssh() {
 # Build the RPM packages, run the acceptance tests and publish the result.
 # This is the job of .github/workflows/build-rpms-v2.yml.
 ci_build_rpms() {
-    ci_parse_args build-rpms "specs tag mode event publisher-host artifact-url" "$@" || return $?
+    ci_parse_args build-rpms "specs tag mode event" "$@" || return $?
     if [[ "$CI_HELP" == "true" ]]; then
         ci_help
         return 0
@@ -363,6 +356,10 @@ ci_build_rpms() {
     local tag="$CI_TAG"
     local mode="$CI_MODE"
     local event="$CI_EVENT"
+    if [[ -n "$mode" && "$mode" != build-only ]]; then
+        log_error "The RPM builder only accepts --mode build-only"
+        return 2
+    fi
 
     # The build list: the given specs, else the specs of the last commit.
     if [[ -z "$specs" ]]; then
@@ -374,7 +371,6 @@ ci_build_rpms() {
         ci_output_set specs ""
         ci_output_set tag ""
         ci_output_set chain_exit_code 0
-        ci_output_set publish false
         return 0
     fi
 
@@ -383,33 +379,27 @@ ci_build_rpms() {
         tag="auto-$(date +%Y%m%d-%H%M%S)"
     fi
 
-    # Publishing happens on a push, and on a manual run in publish mode.
-    local publish=false
-    if [[ "$event" == "push" ]] || [[ "$mode" == "publish" ]]; then
-        publish=true
-    fi
-
     ci_output_set specs "$specs"
     ci_output_set tag "$tag"
-    ci_output_set publish "$publish"
 
     if [[ "$CI_PLAN" == "true" ]]; then
-        ci_plan "event=${event:-none} specs=$specs tag=$tag mode=${mode:-none} publish=$publish"
-        ci_plan "step=verify the runner environment"
-        ci_plan "step=clean the workspace artifacts"
-        ci_plan "step=set up the chroot"
-        ci_plan "step=check the disk space"
-        if [[ "$event" == "pull_request" ]]; then
+        ci_plan "event=${event:-none} specs=$specs tag=$tag mode=build-only"
+        if [[ "$event" == "pull_request" || "$event" == "push" ]]; then
             ci_plan "step=validate the spec syntax"
-            ci_plan "step=write the pull request comment"
         else
+            ci_plan "step=verify the runner environment"
+            ci_plan "step=clean the workspace artifacts"
+            ci_plan "step=set up the chroot"
+            ci_plan "step=check the disk space"
             ci_plan "step=build the specs with scripts/build-chain.sh, verifying host snapshots before and after each spec"
             ci_plan "step=run the acceptance tests"
         fi
-        if [[ "$publish" == "true" ]]; then
-            ci_plan "step=publish the RPMs to the repository"
-        fi
         return 0
+    fi
+
+    if [[ "$event" == "pull_request" || "$event" == "push" ]]; then
+        ci_validate_specs "$specs"
+        return $?
     fi
 
     ci_verify_runner || return 1
@@ -417,30 +407,19 @@ ci_build_rpms() {
     ci_setup_build_chroot || return 1
     ci_check_disk_space || return 1
 
-    # A pull request never builds on the runner: the specs are only validated
-    # and the result is written to the comment of the pull request.
-    if [[ "$event" == "pull_request" ]]; then
-        ci_validate_specs "$specs" || return 1
-        ci_write_pr_comment
-        return 0
-    fi
-
-    # Ordinary spec failures are reported as an output without stopping the job.
     local chain_exit_code=0
     ci_build_chain "$specs" || chain_exit_code=$?
     ci_output_set chain_exit_code "$chain_exit_code"
-    if (( chain_exit_code == BUILD_BACKUP_FAILURE )); then
-        log_error "Build job stopped because a snapshot failed"
+    if (( chain_exit_code != 0 )); then
+        if (( chain_exit_code == BUILD_BACKUP_FAILURE )); then
+            log_error "Build job stopped because a snapshot failed"
+        else
+            log_error "Build chain failed (exit $chain_exit_code)"
+        fi
         return 1
     fi
 
     ci_run_acceptance_tests
-
-    if [[ "$publish" == "true" ]]; then
-        ci_publish_rpms || return 1
-    fi
-
-    return 0
 }
 
 # ci_validate_specs <specs>
@@ -497,20 +476,13 @@ ci_run_acceptance_tests() {
 
     mkdir -p "$root/acceptance-results"
 
-    if [[ ! -f "$root/.ci-build-state.json" ]]; then
-        log_info "No build state file found. Skipping the acceptance tests."
-        return 0
-    fi
-
     local successful
-    successful="$(jq -r '.specs[] | select(.status == "SUCCESS") | .name' "$root/.ci-build-state.json" 2>/dev/null || echo "")"
-
-    if [[ -z "$successful" ]]; then
-        log_warn "No successful builds to test"
-        return 0
+    if ! successful="$(jq -er '.specs[] | select(.status == "SUCCESS") | .name | strings | select(length > 0)' "$root/.ci-build-state.json")"; then
+        log_error "Missing or invalid build state, or no successful builds to test"
+        return 1
     fi
 
-    local spec
+    local spec failed=0
     while IFS= read -r spec; do
         [[ -n "$spec" ]] || continue
         log_info "Running the acceptance tests for: $spec"
@@ -518,114 +490,12 @@ ci_run_acceptance_tests() {
             log_ok "PASS: $spec"
         else
             log_error "FAIL: $spec"
+            failed=1
         fi
         cat "$root/acceptance-results/${spec}.json"
     done <<< "$successful"
 
-    log_info "Acceptance test summary:"
-    ls -la "$root/acceptance-results/"
-}
-
-# ci_publish_rpms
-# Sign the RPMs, rebuild the metadata of the repository and sync it to the
-# publisher.
-ci_publish_rpms() {
-    local root="$MQL_PROJECT_ROOT"
-    local releasever="${MQL_RELEASEVER:-26.4}"
-    local staging="$root/repo-staging/$releasever"
-
-    # Collect the RPMs of the build.
-    sudo mkdir -p "$root/RPMS/x86_64" "$root/RPMS/i686"
-    sudo cp /workspace/RPMS/x86_64/*.rpm "$root/RPMS/x86_64/" 2>/dev/null || true
-    sudo cp /workspace/RPMS/i686/*.rpm "$root/RPMS/i686/" 2>/dev/null || true
-    ls -la "$root/RPMS/x86_64/" 2>/dev/null || log_info "No x86_64 RPMs"
-
-    # Sign the RPMs. The RPMs of the chroot build are owned by root, the
-    # signing key needs to read them.
-    sudo chown -R "$(id -u):$(id -g)" "$root/RPMS/" 2>/dev/null || true
-
-    local rpm
-    for rpm in "$root"/RPMS/x86_64/*.rpm; do
-        [[ -f "$rpm" ]] || continue
-        nix shell nixpkgs#rpm -c rpmsign \
-            --define '_gpg_name Maqui Linux <security@maqui-linux.org>' \
-            --addsign "$rpm" 2>&1 || log_warn "Signing failed or skipped for $(basename "$rpm")"
-    done
-
-    # Rebuild the metadata of the repository.
-    sudo mkdir -p "$staging/x86_64/stable/" "$staging/i686/stable/"
-    sudo cp "$root"/RPMS/x86_64/*.rpm "$staging/x86_64/stable/" 2>/dev/null || true
-    sudo cp "$root"/RPMS/i686/*.rpm "$staging/i686/stable/" 2>/dev/null || true
-
-    nix shell nixpkgs#createrepo_c -c createrepo_c "$staging/x86_64/stable/"
-    nix shell nixpkgs#createrepo_c -c createrepo_c "$staging/i686/stable/"
-
-    ci_setup_publisher_ssh || return 1
-
-    # Sync to the publisher. The sync is additive: it never removes a package
-    # that is already published.
-    local publisher remote_base
-    publisher="$(ci_publisher_host)"
-    if [[ -z "$publisher" ]]; then
-        log_error "PUBLISHER_HOST is empty - set MQL_PUBLISHER_HOST (or MQL_REPO_SYNC_HOST) in mql.local or as a CI variable"
-        return 1
-    fi
-    remote_base="${MQL_REPO_SYNC_PATH:-/srv/glats/nginx/repo/linux/maquilinux}/$releasever"
-
-    rsync -rlDvz --no-times --omit-dir-times --ignore-existing "$staging/x86_64/stable/" "$publisher:$remote_base/x86_64/stable/"
-    rsync -rlDvz --no-times --omit-dir-times --ignore-existing "$staging/i686/stable/" "$publisher:$remote_base/i686/stable/"
-
-    log_ok "Synced to the repository"
-}
-
-# ci_write_pr_comment
-# Write the comment of the pull request. The body is a file: the workflow only
-# posts it.
-ci_write_pr_comment() {
-    local root="$MQL_PROJECT_ROOT"
-    local body="$root/.ci-pr-comment.md"
-
-    {
-        echo "## Build RPMs v2 Results"
-        echo ""
-
-        if [[ -f "$root/.ci-build-state.json" ]]; then
-            jq -r '
-                "| Spec | Status | Duration |",
-                "|------|--------|----------|",
-                (.specs[]? |
-                    "| \(.name) | \(if .status == "SUCCESS" then "PASS" elif .status == "FAILED" then "FAIL" else .status end) | \(if .duration_s then "\(.duration_s)s" else "-" end) |"),
-                "",
-                "**Summary**: \(.summary.success // 0) passed, \(.summary.failed // 0) failed, \(.summary.skipped // 0) skipped (\(.summary.total // 0) total)"
-            ' "$root/.ci-build-state.json" 2>/dev/null || echo "The build state file could not be read."
-
-            local file
-            local acceptance_header_written=false
-            for file in "$root"/acceptance-results/*.json; do
-                [[ -f "$file" ]] || continue
-                if [[ "$acceptance_header_written" == "false" ]]; then
-                    echo ""
-                    echo "### Acceptance Tests"
-                    echo ""
-                    echo "| Spec | Status |"
-                    echo "|------|--------|"
-                    acceptance_header_written=true
-                fi
-                jq -r '"| \(.spec // "unknown") | \(if .status == "pass" then "PASS" else "FAIL" end) |"' "$file" 2>/dev/null || true
-            done
-        else
-            echo "No build state file found. The build may have been skipped."
-        fi
-
-        if [[ -n "$CI_ARTIFACT_URL" ]]; then
-            echo ""
-            echo "### Artifacts"
-            echo ""
-            echo "Build logs and acceptance test results are available as [CI artifacts]($CI_ARTIFACT_URL)."
-        fi
-    } > "$body"
-
-    log_ok "Pull request comment written: $body"
+    return "$failed"
 }
 
 # ============================================================================
@@ -1430,7 +1300,7 @@ mql ci - run one CI job
 USAGE: mql ci <job> [options]
 
 JOBS:
-  build-rpms       Build the RPM packages, run the acceptance tests, publish
+  build-rpms       Build the RPM packages and run the acceptance tests
   iso              Build the bootable live ISO and its checksums
   merge-overlay    Promote the overlay chroot into the base rootfs
   publish-iso      Validate and publish the ISO to the publisher
@@ -1452,7 +1322,7 @@ ENVIRONMENT:
   MQL_CI_SPECS, MQL_CI_TAG, MQL_CI_MODE, MQL_CI_EVENT, MQL_CI_VERSION,
   MQL_CI_DRY_RUN, MQL_CI_SKIP_VALIDATION, MQL_CI_BACKUP_TAG, MQL_CI_CONFIRM,
   MQL_CI_CREATE_BACKUP, MQL_CI_ARTIFACT_DIR, MQL_CI_PUBLISHER_HOST,
-  MQL_CI_ARTIFACT_URL, MQL_CI_OUTPUT
+  MQL_CI_OUTPUT
 
 EXIT CODES:
   0 success, 1 the job failed, 2 usage error

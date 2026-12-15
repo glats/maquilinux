@@ -622,11 +622,11 @@ generate_json_output() {
     local success=0 failed=0 skipped=0 total=0
     while IFS='|' read -r name status timestamp log_file duration; do
         case "$status" in
-            SUCCESS) ((success++));;
-            FAILED) ((failed++));;
-            SKIPPED) ((skipped++));;
+            SUCCESS) ((++success));;
+            FAILED) ((++failed));;
+            SKIPPED) ((++skipped));;
         esac
-        ((total++))
+        ((++total))
     done < "$STATE_FILE"
 
     json+='"summary":{"success":'"$success"',"failed":'"$failed"',"skipped":'"$skipped"',"total":'"$total"'}'
