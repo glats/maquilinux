@@ -27,6 +27,56 @@ backup is kept on a separate disk, with its revocation certificate next to it.
 The published primary fingerprint never changes; routine rotation replaces
 the signing subkey, not the primary trust anchor.
 
+## Where to build and sign
+
+| Task | Host | Offline primary backup |
+|------|------|------------------------|
+| Build RPMs | `thinkcentre.lan` | Never connect it to the builder. |
+| Set up or rotate the automation subkey | `rog`, by the release key holder | Required for this ceremony only. |
+| Sign preview RPMs | `rog`, with the dedicated automation subkey | Not needed. Disconnect the backup after the ceremony. |
+
+Check `hostname -s` before the ceremony; it must print `rog`. Use the actual
+mounted backup directory, not a guessed device or mount path. The directory
+must contain `maqui-primary-and-subkeys.asc`. If you cannot identify the backup,
+stop; do not mount a device based only on its label or create a new primary key.
+
+After the one-time ceremony below, keep its printed automation signing
+fingerprint. From the Maqui checkout on `rog`, run:
+
+```sh
+./scripts/sign-preview-rpms.sh "$AUTOSIGN_FINGERPRINT"
+```
+
+Set `AUTOSIGN_FINGERPRINT` to that full 40-character public fingerprint, not
+the primary fingerprint. The wrapper copies the selected build outputs from
+ThinkCentre to a fresh local staging directory, signs them and checks their
+signature metadata. It does not run the ceremony, request a passphrase or
+publish anything. The staged RPMs still need cryptographic verification and
+release qualification.
+
+## Work directory
+
+Signing and verification tooling keeps per-run state under one base directory,
+`MAQUI_WORK_DIR`, defaulting to `${XDG_CACHE_HOME:-$HOME/.cache}/maqui` and
+created mode 0700. Purpose subdirectories are `sign/` for staging pulled from
+the builder, `keyrings/` for isolated temporary RPM keyrings, and
+`candidates/` for candidate trees. Every temporary directory is created as
+`mktemp -d "$MAQUI_WORK_DIR/<purpose>/XXXXXX"`, never directly in `$HOME`.
+
+Each script removes the temporary directories it created with an
+EXIT/INT/TERM trap, and only when the resolved path lies under the base
+directory; anything created elsewhere is never removed. The final signed
+output directory that the caller consumes is kept and printed. Set
+`MAQUI_KEEP_WORK=1` to disable cleanup and inspect a run.
+
+Legacy directories left in `$HOME` by older runs are reported read-only by
+`scripts/maqui-work-report.sh`, which lists `maqui-sign-*`,
+`maqui-sign-staging.*`, `kr-*`, `maqui-sign-compat.*` and
+`maqui-console-candidate.*` with size and mtime, and prints (never runs) the
+`rm` command. `maqui-sign-staging` without a suffix,
+`maqui-console-candidate.Jecj206V`, `.gnupg-maqui-*` and
+`RPM-GPG-KEY-maquilinux` are marked KEEP and never proposed for removal.
+
 ## Custody
 
 This is the amendment to runner decision 10: until the user has another
@@ -63,10 +113,12 @@ The user runs the ceremony and types the passphrase; the offline primary
 certifies the new subkey. Old and new signing subkeys overlap until the old
 one expires on 2028-11-13.
 
-For the automation subkey, mount the offline disk and run this command yourself:
+For the automation subkey, the release key holder runs this command on `rog`
+after mounting the offline backup. Set `OFFLINE_BACKUP_DIR` to the actual
+mounted backup directory:
 
 ```sh
-scripts/release-key-ceremony.sh add-autosign-subkey /run/media/stuff/maqui-release-offline
+scripts/release-key-ceremony.sh add-autosign-subkey "$OFFLINE_BACKUP_DIR"
 ```
 
 Type the primary passphrase only in pinentry. When prompted, set the new
@@ -111,7 +163,9 @@ The decision to revoke the old keys is separate and remains OPEN.
 
 Snapshot as of 2026-11-14: the repository has 269 RPMs, of which 138 are signed
 with `F2008A80753F302A`, 31 with `D8B34636E6A25C8C`, and 100 are unsigned.
-`SOURCES/maquilinux.repo` sets `gpgcheck=1`.
+`SOURCES/maquilinux.repo` sets `gpgcheck=1` and lists the public certificates
+DNF can import when verifying repository packages. The release RPM installs
+the certificates without opening a second RPM transaction from a scriptlet.
 
 Re-signing belongs to the user, including this mandatory order:
 

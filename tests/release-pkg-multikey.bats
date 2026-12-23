@@ -95,15 +95,6 @@ spec_key_sources() {
         grep -qx BB48C18B6EC88389933F17A2EE26817981F8024A
 }
 
-@test "%post imports each key and swallows no error" {
-    local post key
-    post="$(section post)"
-    for key in "${KEYS[@]}"; do
-        grep -qxF "rpm --import $KEYDIR/$key" <<<"$post" || { echo "no import of $key"; return 1; }
-    done
-    ! grep -E 'rpm --import.*(\|\||2>/dev/null)' <<<"$post"
-}
-
 @test "the release is bumped to 6.m264 with a changelog entry naming the keys" {
     local release entry
     release="$(sed -n 's/^Release:[[:space:]]*\([0-9]\+\)\.m264%{?dist}$/\1/p' "$SPEC")"

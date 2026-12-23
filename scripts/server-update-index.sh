@@ -7,56 +7,40 @@ set -euo pipefail
 BASE_DIR="${1:-/var/www/maquiroot}"
 INDEX_FILE="$BASE_DIR/index.json"
 
+[[ -d "$BASE_DIR" ]] || exit 1
 cd "$BASE_DIR" || exit 1
 
-# Generate index
-echo '{' > "$INDEX_FILE.tmp"
-echo "  \"generated_at\": \"$(date -Iseconds)\"," >> "$INDEX_FILE.tmp"
-echo '  "backups": [' >> "$INDEX_FILE.tmp"
+entries_file="$(mktemp "$BASE_DIR/.index.json.entries.XXXXXX")"
+index_tmp="$(mktemp "$BASE_DIR/.index.json.tmp.XXXXXX")"
+trap 'rm -f "$entries_file" "$index_tmp"' EXIT
 
-FIRST=true
-# Find all tar.xz files
-for file in $(find . -name '*.tar.xz' -type f | sort); do
-    [[ "$file" == ./index.json* ]] && continue
-    
-    filepath="${file#./}"
-    dir="$(dirname "$filepath")"
-    filename="$(basename "$filepath")"
-    
-    # Get metadata if available
-    meta_file="${file%.tar.xz}.meta"
-    if [[ -f "$meta_file" ]]; then
-        size=$(stat -c%s "$file" 2>/dev/null || stat -f%z "$file" 2>/dev/null || echo 0)
-        mtime=$(stat -c%Y "$file" 2>/dev/null || stat -f%m "$file" 2>/dev/null || echo 0)
-        mtime_iso=$(date -d "@$mtime" -Iseconds 2>/dev/null || date -r "$mtime" -Iseconds 2>/dev/null || echo "unknown")
-    else
-        size=$(stat -c%s "$file" 2>/dev/null || echo 0)
-        mtime_iso="$(date -r "$file" -Iseconds 2>/dev/null || echo 'unknown')"
-    fi
-    
-    # Add comma separator
-    if ! $FIRST; then
-        echo ',' >> "$INDEX_FILE.tmp"
-    fi
-    FIRST=false
-    
-    # Output entry
-    cat >> "$INDEX_FILE.tmp" << ENTRY
-    {
-      "path": "$filepath",
-      "directory": "$dir",
-      "filename": "$filename",
-      "size_bytes": $size,
-      "modified": "$mtime_iso"
-    }
-ENTRY
-done
+collect() {
+    local dir="$1" type="$2" suffix="$3" file
+    [[ -d "$dir" && ! -L "$dir" ]] || return 0
+    for file in "$dir"/*"$suffix"; do
+        [[ -f "$file" && ! -L "$file" ]] || continue
+        printf '%s\t%s\n' "${file#./}" "$type" >> "$entries_file"
+    done
+}
 
-echo '' >> "$INDEX_FILE.tmp"
-echo '  ]' >> "$INDEX_FILE.tmp"
-echo '}' >> "$INDEX_FILE.tmp"
+collect latest latest .tar.gz
+collect latest latest .tar.xz
+collect history history .tar.gz
+collect history history .tar.xz
+collect iso/latest latest .iso
+collect iso/history history .iso
 
-# Atomic move
-mv "$INDEX_FILE.tmp" "$INDEX_FILE"
+[[ -s "$entries_file" ]] || exit 1
+sort -u "$entries_file" -o "$entries_file"
+
+jq -R -s '
+    split("\n")
+    | map(select(length > 0) | split("\t") | {file: .[0], type: .[1]})
+' "$entries_file" > "$index_tmp"
+
+jq -e 'type == "array" and all(.[]; has("file") and has("type"))' "$index_tmp" > /dev/null
+mv "$index_tmp" "$INDEX_FILE"
+trap - EXIT
+rm -f "$entries_file"
 
 echo "Index updated: $INDEX_FILE"

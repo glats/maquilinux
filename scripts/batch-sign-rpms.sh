@@ -15,7 +15,10 @@
 #   MQL_SIGN_REPO         [host:]path of the release tree that holds <arch>/<channel>
 #                         (default: the publisher target, see below)
 #   MQL_SIGN_STAGING      directory the RPMs are pulled into; absent or empty
-#                         (default: a temporary directory)
+#                         (default: a per-run directory under MAQUI_WORK_DIR)
+#   MAQUI_WORK_DIR        base for temporary work (default:
+#                         ${XDG_CACHE_HOME:-$HOME/.cache}/maqui)
+#   MAQUI_KEEP_WORK=1     keep per-run directories for debugging
 # Publisher default for MQL_SIGN_REPO: MQL_REPO_SYNC_HOST (legacy, wins when
 # set), else MQL_PUBLISHER_HOST, with MQL_REPO_SYNC_PATH/MQL_RELEASEVER.
 #
@@ -27,6 +30,11 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 VERIFY="$SCRIPT_DIR/verify-repo-signatures.sh"
 ORIG_ARGS=("$@")
+# shellcheck source=lib/maqui-work.sh
+source "$SCRIPT_DIR/lib/maqui-work.sh"
+trap maqui_cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 usage() {
     cat >&2 <<'EOF'
@@ -105,7 +113,8 @@ staging_created=0
 
 prepare_staging() {
     if [[ -z "$staging" ]]; then
-        staging="$(mktemp -d "${TMPDIR:-/tmp}/mql-sign-XXXXXX")"
+        maqui_temp_dir sign XXXXXX || die "could not create a staging directory under $MAQUI_WORK_DIR/sign"
+        staging="$MAQUI_LAST_TEMP_DIR"
         staging_created=1
         return
     fi
@@ -118,6 +127,7 @@ prepare_staging() {
 }
 
 cleanup_staging() {
+    [[ "${MAQUI_KEEP_WORK:-0}" == "1" ]] && return 0
     [[ -n "$staging" && -d "$staging" ]] || return 0
     find "$staging" -maxdepth 1 -type f -name '*.rpm' -delete
     if ((staging_created)); then
@@ -169,7 +179,6 @@ if ((dry_run)); then
     audit_dir="$source_dir"
     if is_remote "$source_dir"; then
         prepare_staging
-        trap cleanup_staging EXIT
         pull_source
         audit_dir="$staging"
     fi
@@ -178,6 +187,7 @@ if ((dry_run)); then
     if ((plan_corrupt > 0)); then
         die "$plan_corrupt corrupt RPM(s); fix the repository before signing"
     fi
+    cleanup_staging
     echo "dry-run: nothing was signed and nothing was modified"
     exit 0
 fi
@@ -252,15 +262,15 @@ signed=0
 for line in "${plan_lines[@]}"; do
     rpm_file="$staging/$(basename "${line##*$'\t'}")"
     echo "  Signing: $(basename "$rpm_file")"
-    rpmsign "${define_args[@]}" "${sign_flags[@]}" --resign "$rpm_file" || die "rpmsign failed on $rpm_file; staged RPMs kept in $staging, nothing was pushed"
+    rpmsign "${define_args[@]}" "${sign_flags[@]}" --resign "$rpm_file" || die "rpmsign failed on $rpm_file; nothing was pushed"
     signed=$((signed + 1))
 done
 
 echo "[4/5] Verifying the staged RPMs against $fingerprint"
-"$VERIFY" --expect "$fingerprint" "$staging" || die "verification failed; staged RPMs kept in $staging, nothing was pushed"
+"$VERIFY" --expect "$fingerprint" "$staging" || die "verification failed; nothing was pushed"
 
 echo "[5/5] Pushing signed RPMs back to $source_dir"
-rsync -a --checksum --include='*.rpm' --exclude='*' "${staging}/" "${source_dir}/" || die "push to $source_dir failed; staged RPMs kept in $staging"
+rsync -a --checksum --include='*.rpm' --exclude='*' "${staging}/" "${source_dir}/" || die "push to $source_dir failed; nothing was pushed"
 cleanup_staging
 
 echo "=== Done. ${signed} RPM(s) signed, $((plan_total - signed)) already carried the target signature. ==="

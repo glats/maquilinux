@@ -9,6 +9,8 @@ setup() {
 REQUIRED_HEADINGS=(
     "## Scope"
     "## Keys and fingerprints"
+    "## Where to build and sign"
+    "## Work directory"
     "## Custody"
     "## Fingerprint publication"
     "## Rotation"
@@ -22,7 +24,7 @@ REQUIRED_HEADINGS=(
     [ -f "$DOC" ]
 }
 
-@test "signing policy has exactly the nine required headings in order" {
+@test "signing policy has exactly the required headings in order" {
     [ -f "$DOC" ]
     local expected actual
     expected="$(printf '%s\n' "${REQUIRED_HEADINGS[@]}")"
