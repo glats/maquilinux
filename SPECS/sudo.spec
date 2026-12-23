@@ -1,3 +1,4 @@
+%global source0_sha256 4a38a1ab3adb1199257edc2a7c4a2bd714665eb605b04368843b06dada2cfcfb
 %global debug_package %{nil}
 %global _enable_debug_packages 0
 %global __debug_install_post %{nil}
@@ -30,6 +31,7 @@ against the local passwd and shadow databases. Members of the wheel group
 may run any command through /etc/sudoers.d/10-wheel.
 
 %prep
+echo "%{source0_sha256}  %{SOURCE0}" | sha256sum -c -
 %autosetup -n sudo-%{version}
 
 %build

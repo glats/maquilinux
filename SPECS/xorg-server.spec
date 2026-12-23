@@ -13,7 +13,7 @@
 
 Name:           xorg-server
 Version:        21.1.26
-Release:        1.m264%{?dist}
+Release:        3.m264%{?dist}
 Summary:        X.Org X Server
 License:        MIT
 URL:            https://xorg.freedesktop.org/
@@ -34,12 +34,14 @@ BuildRequires:  libXtst-devel
 BuildRequires:  libXfont2-devel
 BuildRequires:  libpciaccess-devel
 BuildRequires:  pixman-devel
-BuildRequires:  mesa-devel
 BuildRequires:  libglvnd-devel
-BuildRequires:  systemd-devel
+BuildRequires:  libdrm-devel
+BuildRequires:  libepoxy-devel
+BuildRequires:  elogind
 BuildRequires:  libudev-devel
 
 %if "%{_target_cpu}" == "x86_64"
+Requires:       xkbcomp
 Provides:       xserver-abi(videodrv-25.2) = 25.2
 Provides:       xserver-abi(xinput-24.4) = 24.4
 Provides:       xserver-abi(extension-10.0) = 10.0
@@ -57,44 +59,34 @@ export CC="gcc -m32"
 export CXX="g++ -m32"
 export PKG_CONFIG_LIBDIR="/usr/lib/i386-linux-gnu/pkgconfig:/usr/lib/pkgconfig:/usr/share/pkgconfig"
 %meson \
-    -Dipv6=true \
-    -Ddri1=false \
     -Ddri2=true \
     -Ddri3=true \
     -Dglamor=true \
-    -Dglx=dri \
-    -Dxwayland=false \
-    -Dxwayland-eglstream=false \
+    -Dglx=false \
     -Dudev=true \
-    -Dsystemd-logind=true \
-    -Dsuid-wrapper=true \
-    -Dxkb-dir=%{_datadir}/X11/xkb \
-    -Dxkb-output=%{_localstatedir}/lib/xkb \
-    -Ddocs=false \
-    -Ddeveloper-docs=false
+    -Dsecure-rpc=false \
+    -Dipv6=true \
+    -Dsystemd_logind=true \
+    -Dxkb_dir=%{_datadir}/X11/xkb \
+    -Dxkb_output_dir=%{_localstatedir}/lib/xkb
 %else
 export PKG_CONFIG_LIBDIR="/usr/lib/x86_64-linux-gnu/pkgconfig:/usr/lib/pkgconfig:/usr/share/pkgconfig"
 %meson \
-    -Dipv6=true \
-    -Ddri1=false \
     -Ddri2=true \
     -Ddri3=true \
     -Dglamor=true \
-    -Dglx=dri \
-    -Dxwayland=false \
-    -Dxwayland-eglstream=false \
+    -Dglx=false \
     -Dudev=true \
-    -Dsystemd-logind=true \
-    -Dsuid-wrapper=true \
-    -Dxkb-dir=%{_datadir}/X11/xkb \
-    -Dxkb-output=%{_localstatedir}/lib/xkb \
-    -Ddocs=false \
-    -Ddeveloper-docs=false
+    -Dsecure-rpc=false \
+    -Dipv6=true \
+    -Dsystemd_logind=true \
+    -Dxkb_dir=%{_datadir}/X11/xkb \
+    -Dxkb_output_dir=%{_localstatedir}/lib/xkb
 %endif
-%meson_build
+ninja -C %{_meson_builddir} %{?_smp_mflags}
 
 %install
-%meson_install
+DESTDIR=%{buildroot} ninja -C %{_meson_builddir} install
 rm -f %{buildroot}%{multilibdir}/*.la
 
 %if "%{_target_cpu}" == "i686"
@@ -117,20 +109,32 @@ Headers and libraries for developing against xorg-server.
 %files devel
 %license COPYING
 %{_includedir}/xorg/
-%{_datadir}/pkgconfig/xorg-server.pc
-%{_datadir}/pkgconfig/xorg-server-xwayland.pc
+%{multilibdir}/pkgconfig/xorg-server.pc
 %endif
 
 %files
 %license COPYING
 %doc README.md
 %{_bindir}/X*
-%{_libdir}/xorg/
+%{_bindir}/gtf
+%{_bindir}/Xnest
+%{_bindir}/Xvfb
+%{_bindir}/Xorg
+%{multilibdir}/xorg/
 %{_datadir}/X11/
 %{_mandir}/man1/X*.1*
-%{_localstatedir}/lib/xkb/
-%{_sysconfdir}/X11/
+%{_mandir}/man1/gtf.1*
+%{_mandir}/man4/*.4*
+%{_mandir}/man5/*.5*
+%{_datadir}/aclocal/xorg-server.m4
 
 %changelog
+* Wed Dec 23 2026 Maqui Linux <info@maquilinux.org> - 21.1.26-3.m264
+- Require xkbcomp; the server aborts at startup without it.
+
+* Mon Dec 21 2026 Maqui Linux <info@maquilinux.org> - 21.1.26-2.m264
+- Use libglvnd, libdrm and libepoxy instead of mesa-devel, build logind
+  support against elogind, and leave GLX off until Mesa is packaged.
+
 * Sat Dec 12 2026 Maqui Linux <info@maquilinux.org> - 21.1.26-1.m264
 - Initial package for Maqui Linux 26.4

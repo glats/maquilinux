@@ -75,6 +75,7 @@ Headers and libraries for developing against libXxf86vm.
 %license COPYING
 %doc README.md
 %{multilibdir}/libXxf86vm.so.1*
+%{_mandir}/man3/*.3*
 
 %changelog
 * Sat Dec 12 2026 Maqui Linux <info@maquilinux.org> - 1.1.7-1.m264

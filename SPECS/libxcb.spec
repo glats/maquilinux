@@ -13,7 +13,7 @@
 
 Name:           libxcb
 Version:        1.17.0
-Release:        1.m264%{?dist}
+Release:        2.m264%{?dist}
 Summary:        X C Binding library
 License:        MIT
 URL:            https://xcb.freedesktop.org/
@@ -24,7 +24,6 @@ BuildRequires:  xorgproto
 BuildRequires:  xcb-proto
 BuildRequires:  libXau-devel
 BuildRequires:  libXdmcp-devel
-BuildRequires:  libpthread-stubs-devel
 
 %if "%{_target_cpu}" == "x86_64"
 Provides:       libxcb.so.1()(64bit)
@@ -73,6 +72,7 @@ make %{?_smp_mflags}
 %install
 make DESTDIR=%{buildroot} install
 rm -f %{buildroot}%{multilibdir}/*.la
+rm -rf %{buildroot}%{_docdir}/libxcb
 
 %if "%{_target_cpu}" == "i686"
 rm -rf %{buildroot}%{_includedir}
@@ -93,7 +93,6 @@ Headers and libraries for developing against libxcb.
 %{_includedir}/xcb/
 %{multilibdir}/libxcb*.so
 %{multilibdir}/pkgconfig/xcb*.pc
-%{_datadir}/xcb/
 %endif
 
 %files
@@ -101,7 +100,10 @@ Headers and libraries for developing against libxcb.
 %doc README.md
 %{multilibdir}/libxcb.so.1*
 %{multilibdir}/libxcb-*.so.*
+%{_mandir}/*
 
 %changelog
+* Tue Dec 22 2026 Maqui Linux <info@maquilinux.org> - 1.17.0-2.m264
+- Rebuild so pkgconfig() Provides are generated
 * Sat Dec 12 2026 Maqui Linux <info@maquilinux.org> - 1.17.0-1.m264
 - Initial package for Maqui Linux 26.4

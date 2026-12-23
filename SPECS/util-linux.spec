@@ -13,6 +13,7 @@ Provides: pkgconfig(fdisk) = %{version}
 Provides: pkgconfig(mount) = %{version}
 Provides: pkgconfig(smartcols) = %{version}
 Provides: pkgconfig(uuid) = %{version}
+Provides: libuuid-devel = %{version}-%{release}
 
 License: GPL-2.0-or-later and BSD and Public Domain
 URL:            https://www.kernel.org/pub/linux/utils/util-linux/

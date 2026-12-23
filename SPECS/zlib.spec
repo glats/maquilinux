@@ -1,5 +1,3 @@
-%define zlib_version 1.3.1
-
 %global debug_package %{nil}
 %global _enable_debug_packages 0
 %global __debug_install_post %{nil}
@@ -14,7 +12,7 @@
 %endif
 
 Name:           zlib
-Version:        %{zlib_version}
+Version:        1.3.1
 Release:        2.m264%{?dist}
 Summary:        Compression and decompression library
 
@@ -125,6 +123,10 @@ cd %{buildroot}
 %postun -p %{_sbindir}/ldconfig
 
 %changelog
+* Mon Dec 21 2026 Maqui Linux <info@maquilinux.org> - 1.3.1-2.m264
+- Rebuild so pkgconfig(zlib) is generated from the multiarch pkgconfig
+  directory.
+
 * Mon Dec 14 2026 Maqui Linux <info@maquilinux.org> - 1.3.1-2.m264
 - Run ldconfig as the scriptlet interpreter so installing zlib needs no /bin/sh
 

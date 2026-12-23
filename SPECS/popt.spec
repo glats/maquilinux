@@ -15,7 +15,7 @@
 
 Name:           popt
 Version:        %{popt_version}
-Release:        1.m264%{?dist}
+Release:        2.m264%{?dist}
 Summary:        Command line option parsing library
 
 %if "%{_target_cpu}" == "x86_64"
@@ -33,6 +33,7 @@ BuildRequires:  make
 %package devel
 Summary:        Development files for popt
 Requires:       %{name}%{?_isa} = %{version}-%{release}
+Provides:       pkgconfig(popt) = %{version}
 
 %description devel
 Headers, pkg-config metadata, and the unversioned shared library symlink
@@ -135,5 +136,8 @@ cd %{buildroot}
 %{_sbindir}/ldconfig
 
 %changelog
+* Tue Dec 22 2026 Maqui Linux <info@maquilinux.org> - 1.19-2.m264
+- Provide pkgconfig(popt) from the devel subpackage
+
 * Tue Dec 23 2025 Juan Cuzmar <juan.cuzmar.s@gmail.com> - 1.19-1.m264
 - popt initial RPM packaging.

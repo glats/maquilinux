@@ -24,13 +24,12 @@ BuildRequires:  ninja
 BuildRequires:  pkgconf
 BuildRequires:  freetype-devel
 BuildRequires:  glib2-devel
-BuildRequires:  cairo-devel
-BuildRequires:  icu-devel
+BuildRequires:  gobject-introspection-devel
 
 %if "%{_target_cpu}" == "x86_64"
 Provides:       libharfbuzz.so.0()(64bit)
 Provides:       libharfbuzz-gobject.so.0()(64bit)
-Provides:       libharfbuzz-icu.so.0()(64bit)
+
 Provides:       libharfbuzz-subset.so.0()(64bit)
 %endif
 
@@ -45,10 +44,10 @@ HarfBuzz is an OpenType text shaping engine.
 export CC="gcc -m32"
 export CXX="g++ -m32"
 export PKG_CONFIG_LIBDIR="/usr/lib/i386-linux-gnu/pkgconfig:/usr/lib/pkgconfig:/usr/share/pkgconfig"
-%meson -Dgobject=enabled -Dicu=enabled -Dfreetype=enabled -Dcairo=enabled -Dtests=disabled
+%meson -Dgobject=enabled -Dicu=disabled -Dfreetype=enabled -Dcairo=disabled -Dtests=disabled -Dintrospection=enabled
 %else
 export PKG_CONFIG_LIBDIR="/usr/lib/x86_64-linux-gnu/pkgconfig:/usr/lib/pkgconfig:/usr/share/pkgconfig"
-%meson -Dgobject=enabled -Dicu=enabled -Dfreetype=enabled -Dcairo=enabled -Dtests=disabled
+%meson -Dgobject=enabled -Dicu=disabled -Dfreetype=enabled -Dcairo=disabled -Dtests=disabled -Dintrospection=enabled
 %endif
 %meson_build
 
@@ -75,12 +74,24 @@ Headers and libraries for developing against harfbuzz.
 %{_includedir}/harfbuzz/
 %{multilibdir}/libharfbuzz.so
 %{multilibdir}/libharfbuzz-gobject.so
-%{multilibdir}/libharfbuzz-icu.so
+
 %{multilibdir}/libharfbuzz-subset.so
 %{multilibdir}/pkgconfig/harfbuzz.pc
 %{multilibdir}/pkgconfig/harfbuzz-gobject.pc
-%{multilibdir}/pkgconfig/harfbuzz-icu.pc
+
 %{multilibdir}/pkgconfig/harfbuzz-subset.pc
+%{multilibdir}/pkgconfig/harfbuzz-raster.pc
+%{multilibdir}/pkgconfig/harfbuzz-vector.pc
+%{multilibdir}/pkgconfig/harfbuzz-gpu.pc
+%{multilibdir}/libharfbuzz-vector.so.0*
+%{multilibdir}/libharfbuzz-vector.so
+%{multilibdir}/libharfbuzz-raster.so.0*
+%{multilibdir}/libharfbuzz-raster.so
+%{multilibdir}/libharfbuzz-gpu.so.0*
+%{multilibdir}/libharfbuzz-gpu.so
+%{multilibdir}/cmake/harfbuzz/
+%{_datadir}/gir-1.0/HarfBuzz-0.0.gir
+%{multilibdir}/girepository-1.0/HarfBuzz-0.0.typelib
 %endif
 
 %files
@@ -88,10 +99,15 @@ Headers and libraries for developing against harfbuzz.
 %doc README.md
 %{multilibdir}/libharfbuzz.so.0*
 %{multilibdir}/libharfbuzz-gobject.so.0*
-%{multilibdir}/libharfbuzz-icu.so.0*
+
 %{multilibdir}/libharfbuzz-subset.so.0*
+%{multilibdir}/libharfbuzz-raster.so.0*
+%{multilibdir}/libharfbuzz-vector.so.0*
 %{_bindir}/hb-*
 
 %changelog
+* Fri Dec 18 2026 Maqui Linux <info@maquilinux.org> - 15.2.0-1.m264
+- Enable introspection for Pango GIR generation
+
 * Sat Dec 12 2026 Maqui Linux <info@maquilinux.org> - 15.2.0-1.m264
 - Initial package for Maqui Linux 26.4

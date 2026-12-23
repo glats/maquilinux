@@ -103,12 +103,13 @@ PAM_REBUILD_SPECS=(
     grep -qE 'BuildRequires:[[:space:]]+duktape' "$s"
 }
 
-@test "NetworkManager spec uses -Dsystemd=false -Dsession_tracking=elogind -Dcrypto=gnutls -Dnmtui=true and ships NetworkManager.initd" {
+@test "NetworkManager spec disables systemd integration, uses elogind and gnutls, and ships NetworkManager.initd" {
     s=$(spec_of NetworkManager)
-    grep -qE -- '-Dsystemd=false' "$s"
+    grep -qE -- '-Dsystemd_journal=false' "$s"
+    grep -qE -- '-Dsystemdsystemunitdir=no' "$s"
+    grep -qE -- '-Dsystemdsystemgeneratordir=no' "$s"
     grep -qE -- '-Dsession_tracking=elogind' "$s"
     grep -qE -- '-Dcrypto=gnutls' "$s"
-    grep -qE -- '-Dnmtui=true' "$s"
     grep -qE '^Source[0-9]*:[[:space:]]+NetworkManager\.initd$' "$s"
 }
 

@@ -217,46 +217,69 @@ FWUPD_SPECS=(
     grep -q '<id>maqui-fwupd</id>' "$IMAGES/comps/comps.xml" || { echo "maqui-fwupd group missing"; exit 1; }
 }
 
-# ============================================================================
-# 6. netinstall.yaml tests
-# ============================================================================
-
-@test "netinstall.yaml has five desktop groups in order xfce, mate, lxqt, cinnamon, gnome" {
-    [ -f "$SOURCES/calamares/netinstall.yaml" ] || { echo "netinstall.yaml missing"; exit 1; }
-    
-    # Check all five groups exist
-    for grp in maqui-desktop-xfce maqui-desktop-mate maqui-desktop-lxqt maqui-desktop-cinnamon maqui-desktop-gnome; do
-        grep -q "@$grp" "$SOURCES/calamares/netinstall.yaml" || { echo "Missing @$grp in netinstall.yaml"; exit 1; }
+@test "every package listed by a Maqui group resolves to a spec in SPECS" {
+    local group missing=()
+    for group in $(grep -oE '<id>[^<]+</id>' "$IMAGES/comps/comps.xml" | sed 's|</\?id>||g'); do
+        case "$group" in
+            maqui-*) ;;
+            *) continue ;;
+        esac
+        while read -r pkg; do
+            [ -z "$pkg" ] && continue
+            [ -f "$SPECS/$pkg.spec" ] || missing+=("$group:$pkg")
+        done < <(awk -v g="$group" '
+            $0 ~ "<id>" g "</id>" { ing=1; next }
+            ing && /<\/group>/ { ing=0 }
+            ing && /<packagereq/ { line=$0; sub(/.*<packagereq[^>]*>/, "", line); sub(/<.*/, "", line); gsub(/[[:space:]]/, "", line); if (line != "") print line }
+        ' "$IMAGES/comps/comps.xml")
     done
-    
-    # Check order
-    xfce_line=$(grep -n '@maqui-desktop-xfce' "$SOURCES/calamares/netinstall.yaml" | cut -d: -f1)
-    mate_line=$(grep -n '@maqui-desktop-mate' "$SOURCES/calamares/netinstall.yaml" | cut -d: -f1)
-    lxqt_line=$(grep -n '@maqui-desktop-lxqt' "$SOURCES/calamares/netinstall.yaml" | cut -d: -f1)
-    cinnamon_line=$(grep -n '@maqui-desktop-cinnamon' "$SOURCES/calamares/netinstall.yaml" | cut -d: -f1)
-    gnome_line=$(grep -n '@maqui-desktop-gnome' "$SOURCES/calamares/netinstall.yaml" | cut -d: -f1)
-    
-    [ "$xfce_line" -lt "$mate_line" ] || { echo "xfce not before mate"; exit 1; }
-    [ "$mate_line" -lt "$lxqt_line" ] || { echo "mate not before lxqt"; exit 1; }
-    [ "$lxqt_line" -lt "$cinnamon_line" ] || { echo "lxqt not before cinnamon"; exit 1; }
-    [ "$cinnamon_line" -lt "$gnome_line" ] || { echo "cinnamon not before gnome"; exit 1; }
+    if (( ${#missing[@]} )); then
+        printf 'unresolved group members: %s\n' "${missing[@]}"
+        return 1
+    fi
 }
 
-@test "netinstall.yaml has option groups" {
-    grep -q '@maqui-flatpak' "$SOURCES/calamares/netinstall.yaml" || { echo "Missing @maqui-flatpak"; exit 1; }
-    grep -q '@maqui-snapshots' "$SOURCES/calamares/netinstall.yaml" || { echo "Missing @maqui-snapshots"; exit 1; }
-    grep -q '@maqui-fwupd' "$SOURCES/calamares/netinstall.yaml" || { echo "Missing @maqui-fwupd"; exit 1; }
+@test "the maqui-desktop-mate group lists runtime packages only" {
+    local pkg
+    while read -r pkg; do
+        [ -z "$pkg" ] && continue
+        case "$pkg" in
+            *-devel|*-devel.*) echo "maqui-desktop-mate must not request $pkg"; return 1 ;;
+        esac
+        [ -f "$SPECS/$pkg.spec" ] || { echo "no spec for $pkg"; return 1; }
+    done < <(awk '
+        /<id>maqui-desktop-mate<\/id>/ { ing=1; next }
+        ing && /<\/group>/ { ing=0 }
+        ing && /<packagereq/ { line=$0; sub(/.*<packagereq[^>]*>/, "", line); sub(/<.*/, "", line); gsub(/[[:space:]]/, "", line); if (line != "") print line }
+    ' "$IMAGES/comps/comps.xml")
 }
 
-@test "every @group in netinstall.yaml exists in comps.xml" {
-    [ -f "$SOURCES/calamares/netinstall.yaml" ] || { echo "netinstall.yaml missing"; exit 1; }
-    [ -f "$IMAGES/comps/comps.xml" ] || { echo "comps.xml missing"; exit 1; }
+@test "the live-mate profile group reference resolves to a populated group" {
+    local group members
+    while read -r group; do
+        [ -z "$group" ] && continue
+        members=$(awk -v g="$group" '
+            $0 ~ "<id>" g "</id>" { ing=1; next }
+            ing && /<\/group>/ { ing=0 }
+            ing && /<packagereq/ { n++ }
+            END { print n+0 }
+        ' "$IMAGES/comps/comps.xml")
+        [ "$members" -gt 0 ] || {
+            echo "@$group in live-mate.list resolves to an empty group"
+            return 1
+        }
+    done < <(awk '$1 ~ /^@maqui-/ {print substr($1, 2)}' "$IMAGES/profiles/live-mate.list")
+}
 
-    # Extract all @group names from netinstall.yaml
-    groups=$(grep -oE '@maqui-[a-z-]+' "$SOURCES/calamares/netinstall.yaml" | sort -u)
-    for g in $groups; do
-        gid="${g#@}"
-        grep -q "<id>$gid</id>" "$IMAGES/comps/comps.xml" || { echo "Group $gid from netinstall.yaml not found in comps.xml"; exit 1; }
+@test "every Maqui group referenced by an image profile exists in comps.xml" {
+    local group profile
+    for profile in "$IMAGES"/profiles/*.list; do
+        while read -r group; do
+            grep -Fq "<id>$group</id>" "$IMAGES/comps/comps.xml" || {
+                echo "Group $group from ${profile##*/} not found in comps.xml"
+                return 1
+            }
+        done < <(awk '$1 ~ /^@maqui-/ {print substr($1, 2)}' "$profile")
     done
 }
 

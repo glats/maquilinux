@@ -64,6 +64,7 @@ find %{buildroot} -name '*.a' -delete
 # Remove python bindings
 rm -rf %{buildroot}/usr/lib/python*
 
+rm -f %{buildroot}%{_datadir}/info/dir
 cd %{buildroot}
 find . \( -type f -o -type l \) -printf '/%%P\n' | LC_ALL=C sort > %{_builddir}/alsa-lib-files.list
 

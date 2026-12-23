@@ -16,23 +16,21 @@ Version:        1.18.0
 Release:        1.m264%{?dist}
 Summary:        2D graphics library
 License:        LGPL-2.1-only OR MPL-1.1
-URL:            https://cairographics.org/
-Source0:        https://cairographics.org/releases/cairo-%{version}.tar.xz
+URL:            https://www.cairographics.org/
+Source0:        https://www.cairographics.org/releases/cairo-%{version}.tar.xz
 
 BuildRequires:  meson
 BuildRequires:  ninja
 BuildRequires:  pkgconf
-BuildRequires:  freetype-devel
-BuildRequires:  fontconfig-devel
-BuildRequires:  pixman-devel
-BuildRequires:  libpng-devel
 BuildRequires:  glib2-devel
-BuildRequires:  harfbuzz-devel
-
-%if "%{_target_cpu}" == "x86_64"
-Provides:       libcairo.so.2()(64bit)
-Provides:       libcairo-gobject.so.2()(64bit)
-%endif
+BuildRequires:  libpng-devel
+BuildRequires:  pixman-devel
+BuildRequires:  fontconfig-devel
+BuildRequires:  freetype-devel
+BuildRequires:  lzo-devel
+BuildRequires:  zlib-devel
+BuildRequires:  perl
+BuildRequires:  python3
 
 %description
 Cairo is a 2D graphics library with support for multiple output devices.
@@ -45,10 +43,10 @@ Cairo is a 2D graphics library with support for multiple output devices.
 export CC="gcc -m32"
 export CXX="g++ -m32"
 export PKG_CONFIG_LIBDIR="/usr/lib/i386-linux-gnu/pkgconfig:/usr/lib/pkgconfig:/usr/share/pkgconfig"
-%meson -Dfontconfig=enabled -Dfreetype=enabled -Dpng=enabled -Dtee=enabled -Dgobject=enabled -Dtests=disabled
+%meson -Dgtk_doc=false -Dtests=disabled -Ddwrite=disabled -Dfontconfig=enabled -Dfreetype=enabled -Dpng=enabled -Dxcb=disabled -Dxlib=enabled  -Dglib=enabled
 %else
 export PKG_CONFIG_LIBDIR="/usr/lib/x86_64-linux-gnu/pkgconfig:/usr/lib/pkgconfig:/usr/share/pkgconfig"
-%meson -Dfontconfig=enabled -Dfreetype=enabled -Dpng=enabled -Dtee=enabled -Dgobject=enabled -Dtests=disabled
+%meson -Dgtk_doc=false -Dtests=disabled -Ddwrite=disabled -Dfontconfig=enabled -Dfreetype=enabled -Dpng=enabled -Dxcb=disabled -Dxlib=enabled  -Dglib=enabled
 %endif
 %meson_build
 
@@ -75,16 +73,17 @@ Headers and libraries for developing against cairo.
 %{_includedir}/cairo/
 %{multilibdir}/libcairo.so
 %{multilibdir}/libcairo-gobject.so
-%{multilibdir}/pkgconfig/cairo.pc
-%{multilibdir}/pkgconfig/cairo-gobject.pc
+%{multilibdir}/libcairo-script-interpreter.so
+%{multilibdir}/cairo/
+%{multilibdir}/pkgconfig/cairo*.pc
 %endif
 
 %files
 %license COPYING
-%doc README.md
-%{multilibdir}/libcairo.so.2*
-%{multilibdir}/libcairo-gobject.so.2*
+%doc NEWS README.md
+%{_bindir}/cairo-trace
+%{multilibdir}/libcairo*.so.*
 
 %changelog
-* Sat Dec 12 2026 Maqui Linux <info@maquilinux.org> - 1.18.0-1.m264
+* Thu Dec 17 2026 Maqui Linux <info@maquilinux.org> - 1.18.0-1.m264
 - Initial package for Maqui Linux 26.4

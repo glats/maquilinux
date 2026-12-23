@@ -1,3 +1,4 @@
+%global source0_sha256 fe89007a8a414ae4790b816b86859e877d3ab135db3c37f06541ff7e85ac344b
 %global debug_package %{nil}
 
 Name:           libunistring
@@ -12,12 +13,14 @@ BuildRequires:  gcc
 BuildRequires:  make
 BuildRequires:  maquilinux-macros
 Requires:       maquilinux-macros
+Provides:       libunistring-devel = %{version}-%{release}
 
 %description
 libunistring is a library providing functions for manipulating Unicode
 strings and for manipulating C strings according to the Unicode standard.
 
 %prep
+echo "%{source0_sha256}  %{SOURCE0}" | sha256sum -c -
 %autosetup -n libunistring-%{version}
 
 %build
@@ -58,9 +61,10 @@ cd ..
 # Remove static libraries and .la files
 find %{buildroot} -name '*.la' -delete
 find %{buildroot} -name '*.a' -delete
+rm -f %{buildroot}%{_infodir}/dir
 
 cd %{buildroot}
-find . \( -type f -o -type l \) -printf '/%%P\n' | LC_ALL=C sort > %{_builddir}/libunistring-files.list
+find . \( -type f -o -type l \) -printf '/%%P\n' | LC_ALL=C sort | sed -E 's#^(/usr/share/(man|info)/.*)$#\1*#' > %{_builddir}/libunistring-files.list
 
 %files -f %{_builddir}/libunistring-files.list
 %defattr(-,root,root,-)

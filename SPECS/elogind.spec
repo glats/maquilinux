@@ -2,11 +2,13 @@
 
 Name:           elogind
 Version:        257.16
-Release:        1.m264%{?dist}
+Release:        5.m264%{?dist}
 Summary:        The systemd project's logind, extracted to a standalone package
 License:        LGPL-2.1-or-later
 URL:            https://github.com/elogind/elogind
 Source0:        https://github.com/elogind/elogind/archive/refs/tags/v%{version}.tar.gz
+Requires(pre):  shadow
+Requires(pre):  maquilinux
 Source1:        elogind.initd
 
 BuildRequires:  gcc
@@ -17,13 +19,11 @@ BuildRequires:  pkgconfig
 BuildRequires:  dbus-devel
 BuildRequires:  libcap-devel
 BuildRequires:  linux-pam-devel
-BuildRequires:  audit-libs-devel
 BuildRequires:  acl-devel
 BuildRequires:  maquilinux-macros
 Requires:       dbus
 Requires:       libcap
 Requires:       linux-pam
-Requires:       audit-libs
 Requires:       acl
 Requires:       maquilinux-macros
 
@@ -48,10 +48,10 @@ meson setup .. \
     --localstatedir=/var \
     -Dcgroup-controller=openrc \
     -Dpam=true \
+    -Daudit=disabled \
     -Dpamlibdir=/usr/lib/i386-linux-gnu/security \
-    -Ddbus-policy-dir=/etc/dbus-1/system.d \
-    -Dman=false \
-    -Ddoc=false \
+    -Dman=disabled \
+    -Dhtml=disabled \
     --buildtype=plain
 ninja -v
 cd ..
@@ -66,10 +66,10 @@ meson setup .. \
     --localstatedir=/var \
     -Dcgroup-controller=openrc \
     -Dpam=true \
+    -Daudit=disabled \
     -Dpamlibdir=/usr/lib/x86_64-linux-gnu/security \
-    -Ddbus-policy-dir=/etc/dbus-1/system.d \
-    -Dman=false \
-    -Ddoc=false \
+    -Dman=disabled \
+    -Dhtml=disabled \
     --buildtype=plain
 ninja -v
 cd ..
@@ -93,6 +93,11 @@ find %{buildroot} -name '*.a' -delete
 
 # Install init script
 install -D -m 0755 %{SOURCE1} %{buildroot}/etc/init.d/elogind
+%if "%{_target_cpu}" == "i686"
+sed -i 's|^command=.*|command="/usr/lib/i386-linux-gnu/elogind/elogind"|' %{buildroot}/etc/init.d/elogind
+%else
+sed -i 's|^command=.*|command="/usr/lib/x86_64-linux-gnu/elogind/elogind"|' %{buildroot}/etc/init.d/elogind
+%endif
 
 # Create required directories
 install -d -m 0755 %{buildroot}/run/elogind
@@ -102,6 +107,7 @@ install -d -m 0755 %{buildroot}/etc/elogind
 # Remove systemd units
 rm -rf %{buildroot}/usr/lib/systemd
 
+rm -f %{buildroot}%{_datadir}/info/dir
 cd %{buildroot}
 find . \( -type f -o -type l \) -printf '/%%P\n' | LC_ALL=C sort | awk '
     $0 == "/etc/init.d/elogind" { print; next }
@@ -128,6 +134,19 @@ getent passwd elogind >/dev/null || useradd -r -g elogind -d / -s /usr/sbin/nolo
 %dir %attr(0755,root,root) /run/user
 
 %changelog
+* Wed Dec 23 2026 Maqui Linux <info@maquilinux.org> - %{version}-5.m264
+- Point /etc/init.d/elogind command= at the multilib elogind binary path
+
+* Wed Dec 23 2026 Maqui Linux <info@maquilinux.org> - %{version}-4.m264
+- Install the accounts database package before the %pre scriptlet adds the service account; installing it later replaced the account
+
+* Wed Dec 23 2026 Maqui Linux <info@maquilinux.org> - %{version}-3.m264
+- Require shadow before the user and group creating %pre scriptlet runs
+
+* Mon Dec 21 2026 Maqui Linux <info@maquilinux.org> - 257.16-2.m264
+- Build with -Daudit=disabled: Maqui Linux does not ship the audit userspace,
+  and libaudit support is an optional elogind feature.
+
 * Sat Dec 12 2026 Maqui Linux <info@maquilinux.org> - 257.16-1.m264
 - Initial Maqui Linux release with m264 tag
 - Meson option -Dcgroup-controller=openrc

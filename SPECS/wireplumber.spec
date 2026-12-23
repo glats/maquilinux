@@ -14,7 +14,8 @@ BuildRequires:  meson
 BuildRequires:  ninja
 BuildRequires:  pkgconfig
 BuildRequires:  glib2-devel
-BuildRequires:  pipewire-devel
+BuildRequires:  pipewire
+BuildRequires:  lua
 BuildRequires:  maquilinux-macros
 Requires:       glib2
 Requires:       pipewire
@@ -39,9 +40,11 @@ meson setup .. \
     --sysconfdir=/etc \
     --localstatedir=/var \
     -Dsystemd=disabled \
-    -Ddocs=disabled \
-    -Dman=disabled \
-    -Dlua=disabled \
+    -Ddoc=disabled \
+    -Dintrospection=disabled \
+    -Delogind=disabled \
+    -Dsystemd-user-service=false \
+    -Dsystem-lua=true \
     --buildtype=plain
 ninja -v
 cd ..
@@ -55,9 +58,11 @@ meson setup .. \
     --sysconfdir=/etc \
     --localstatedir=/var \
     -Dsystemd=disabled \
-    -Ddocs=disabled \
-    -Dman=disabled \
-    -Dlua=disabled \
+    -Ddoc=disabled \
+    -Dintrospection=disabled \
+    -Delogind=disabled \
+    -Dsystemd-user-service=false \
+    -Dsystem-lua=true \
     --buildtype=plain
 ninja -v
 cd ..

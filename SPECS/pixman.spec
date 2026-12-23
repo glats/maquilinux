@@ -13,23 +13,18 @@
 
 Name:           pixman
 Version:        0.46.4
-Release:        1.m264%{?dist}
-Summary:        Low-level library for pixel manipulation
+Release:        2.m264%{?dist}
+Summary:        Pixel manipulation library
 License:        MIT
 URL:            https://cairographics.org/
-Source0:        https://cairographics.org/releases/pixman-%{version}.tar.gz
+Source0:        https://cairographics.org/releases/pixman-%{version}.tar.xz
 
 BuildRequires:  meson
 BuildRequires:  ninja
 BuildRequires:  pkgconf
 
-%if "%{_target_cpu}" == "x86_64"
-Provides:       libpixman-1.so.0()(64bit)
-%endif
-
 %description
-Pixman is a low-level library for pixel manipulation, used by cairo and other
-graphics libraries.
+Pixman is a low-level software library for pixel manipulation.
 
 %prep
 %setup -q -n pixman-%{version}
@@ -39,15 +34,24 @@ graphics libraries.
 export CC="gcc -m32"
 export CXX="g++ -m32"
 export PKG_CONFIG_LIBDIR="/usr/lib/i386-linux-gnu/pkgconfig:/usr/lib/pkgconfig:/usr/share/pkgconfig"
-%meson
+meson setup build \
+    --prefix=%{_prefix} \
+    --libdir=%{multilibdir} \
+    -Dtests=disabled \
+    -Dlibpng=disabled
+meson compile -C build %{?_smp_mflags}
 %else
 export PKG_CONFIG_LIBDIR="/usr/lib/x86_64-linux-gnu/pkgconfig:/usr/lib/pkgconfig:/usr/share/pkgconfig"
-%meson
+meson setup build \
+    --prefix=%{_prefix} \
+    --libdir=%{multilibdir} \
+    -Dtests=disabled \
+    -Dlibpng=disabled
+meson compile -C build %{?_smp_mflags}
 %endif
-%meson_build
 
 %install
-%meson_install
+DESTDIR=%{buildroot} meson install -C build
 rm -f %{buildroot}%{multilibdir}/*.la
 
 %if "%{_target_cpu}" == "i686"
@@ -60,6 +64,7 @@ rm -rf %{buildroot}%{multilibdir}/pkgconfig
 %package devel
 Summary:        Development files for pixman
 Requires:       %{name}%{?_isa} = %{version}-%{release}
+Provides:       pkgconfig(pixman-1) = %{version}
 
 %description devel
 Headers and libraries for developing against pixman.
@@ -73,9 +78,9 @@ Headers and libraries for developing against pixman.
 
 %files
 %license COPYING
-%doc README.md
-%{multilibdir}/libpixman-1.so.0*
+%doc NEWS README
+%{multilibdir}/libpixman-1.so.*
 
 %changelog
-* Sat Dec 12 2026 Maqui Linux <info@maquilinux.org> - 0.46.4-1.m264
+* Thu Dec 17 2026 Maqui Linux <info@maquilinux.org> - 0.43.4-1.m264
 - Initial package for Maqui Linux 26.4

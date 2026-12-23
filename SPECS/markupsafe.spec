@@ -11,6 +11,7 @@ License:        BSD
 URL:            https://palletsprojects.com/p/markupsafe/
 Source0:        https://pypi.org/packages/source/M/MarkupSafe/markupsafe-%{version}.tar.gz
 
+Provides:       python3-markupsafe = %{version}-%{release}
 BuildRequires:  python3
 
 %description

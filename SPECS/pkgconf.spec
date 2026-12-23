@@ -9,9 +9,18 @@ ExclusiveArch:  x86_64
 %define __debug_install_post %{nil}
 %define __os_install_post   %{nil}
 
+%if "%{_target_cpu}" == "i686"
+%global multilibdir /usr/lib/i386-linux-gnu
+%else
+%global multilibdir /usr/lib/x86_64-linux-gnu
+%endif
+
 License:        ISC
 URL:            https://gitlab.freedesktop.org/pkg-config/pkgconf
 Source0:        https://distfiles.ariadne.space/pkgconf/pkgconf-%{version}.tar.xz
+
+Provides:       pkgconfig
+Provides:       pkgconfig(x86-64)
 
 %description
 pkgconf is a program which helps to configure compiler and linker flags
@@ -25,6 +34,7 @@ more flexible higher-performance implementation.
 ./configure \
     --prefix=%{_prefix} \
     --disable-static \
+    --with-pkg-config-dir=%{multilibdir}/pkgconfig:%{_prefix}/lib/pkgconfig:%{_datadir}/pkgconfig \
     --docdir=%{_datadir}/doc/pkgconf-%{version}
 
 make %{?_smp_mflags}

@@ -9,6 +9,8 @@ BuildArch:      noarch
 License:        MIT
 URL:            https://maquilinux.org
 Source0:        macros.maquilinux-service
+Source1:        macros.maquilinux-build
+Source2:        pkgconfig.attr
 
 %description
 RPM scriptlet macros for managing OpenRC services. Provides
@@ -27,10 +29,14 @@ editing every spec.
 rm -rf %{buildroot}
 
 install -Dm644 %{SOURCE0} %{buildroot}%{_rpmconfigdir}/macros.d/macros.maquilinux-service
+install -Dm644 %{SOURCE1} %{buildroot}%{_rpmconfigdir}/macros.d/macros.maquilinux-build
+install -Dm644 %{SOURCE2} %{buildroot}%{_rpmconfigdir}/fileattrs/pkgconfig.attr
 
 %files
 %defattr(-,root,root)
 %{_rpmconfigdir}/macros.d/macros.maquilinux-service
+%{_rpmconfigdir}/macros.d/macros.maquilinux-build
+%{_rpmconfigdir}/fileattrs/pkgconfig.attr
 
 %changelog
 * Tue Nov 11 2026 Maqui Linux <info@maquilinux.org> - 26.4-1.m264

@@ -17,7 +17,7 @@ Release:        1.m264%{?dist}
 Summary:        Multitouch Protocol Translation Library
 License:        MIT
 URL:            https://gitlab.freedesktop.org/libmtdev/mtdev
-Source0:        https://gitlab.freedesktop.org/libmtdev/mtdev/-/archive/%{version}/mtdev-%{version}.tar.gz
+Source0:        mtdev-%{version}.tar.bz2
 
 BuildRequires:  pkgconf
 
@@ -65,13 +65,16 @@ Headers and libraries for developing against mtdev.
 %files devel
 %license COPYING
 %{_includedir}/mtdev.h
+%{_includedir}/mtdev-mapping.h
+%{_includedir}/mtdev-plumbing.h
 %{multilibdir}/libmtdev.so
 %{multilibdir}/pkgconfig/mtdev.pc
 %endif
 
 %files
 %license COPYING
-%doc README.md
+%doc README
+%{_bindir}/mtdev-test
 %{multilibdir}/libmtdev.so.1*
 
 %changelog

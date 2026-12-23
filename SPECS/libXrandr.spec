@@ -14,23 +14,26 @@
 Name:           libXrandr
 Version:        1.5.4
 Release:        1.m264%{?dist}
-Summary:        X Resize, Rotate and Reflection extension library
+Summary:        X.Org X11 RandR Extension Library
 License:        MIT
 URL:            https://gitlab.freedesktop.org/xorg/lib/libxrandr
-Source0:        https://xorg.freedesktop.org/archive/individual/lib/libXrandr-%{version}.tar.gz
+Source0:        https://www.x.org/releases/individual/lib/libXrandr-%{version}.tar.xz
 
 BuildRequires:  pkgconf
 BuildRequires:  xorgproto
 BuildRequires:  libX11-devel
-BuildRequires:  libXext-devel
 BuildRequires:  libXrender-devel
+BuildRequires:  xorg-util-macros
+BuildRequires:  libtool
+BuildRequires:  gettext
+BuildRequires:  perl
 
 %if "%{_target_cpu}" == "x86_64"
 Provides:       libXrandr.so.2()(64bit)
 %endif
 
 %description
-X Resize, Rotate and Reflection (RandR) extension library.
+X.Org X11 RandR Extension Library.
 
 %prep
 %setup -q -n libXrandr-%{version}
@@ -40,10 +43,10 @@ X Resize, Rotate and Reflection (RandR) extension library.
 export CC="gcc -m32"
 export CXX="g++ -m32"
 export PKG_CONFIG_LIBDIR="/usr/lib/i386-linux-gnu/pkgconfig:/usr/lib/pkgconfig:/usr/share/pkgconfig"
-%configure --libdir=%{multilibdir} --disable-static
+%configure --disable-static --libdir=%{multilibdir}
 %else
 export PKG_CONFIG_LIBDIR="/usr/lib/x86_64-linux-gnu/pkgconfig:/usr/lib/pkgconfig:/usr/share/pkgconfig"
-%configure --libdir=%{multilibdir} --disable-static
+%configure --disable-static --libdir=%{multilibdir}
 %endif
 make %{?_smp_mflags}
 
@@ -74,9 +77,9 @@ Headers and libraries for developing against libXrandr.
 
 %files
 %license COPYING
-%doc README.md
-%{multilibdir}/libXrandr.so.2*
+%{multilibdir}/libXrandr.so.*
+%{_mandir}/*
 
 %changelog
-* Sat Dec 12 2026 Maqui Linux <info@maquilinux.org> - 1.5.4-1.m264
+* Thu Dec 17 2026 Maqui Linux <info@maquilinux.org> - 1.5.4-1.m264
 - Initial package for Maqui Linux 26.4

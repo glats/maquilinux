@@ -6,13 +6,13 @@ name="NetworkManager"
 description="Network connection manager"
 command="/usr/sbin/NetworkManager"
 command_args="--no-daemon"
+command_background=true
 pidfile="/run/NetworkManager/NetworkManager.pid"
 required_files="/etc/NetworkManager/NetworkManager.conf"
 
 depend() {
     need dbus
     after net.lo
-    provide network
 }
 
 start_pre() {

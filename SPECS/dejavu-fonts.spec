@@ -1,3 +1,5 @@
+%global source0_sha256 fa9ca4d13871dd122f61258a80d01751d603b4d3ee14095d65453b4e846e17d7
+
 %global debug_package %{nil}
 %global _enable_debug_packages 0
 %global __debug_install_post %{nil}
@@ -5,35 +7,47 @@
 
 Name:           dejavu-fonts
 Version:        2.37
-Release:        1.m264%{?dist}
-Summary:        DejaVu font family
-License:        Bitstream Vera and DejaVu
-URL:            https://dejavu-fonts.github.io/
-Source0:        https://downloads.sourceforge.net/dejavu/dejavu-fonts-ttf-%{version}.tar.bz2
+Release:        2.m264%{?dist}
+Summary:        DejaVu TrueType fonts
+License:        Bitstream Vera and Public Domain
+URL:            https://dejavu-fonts.github.io/)
+BuildArch:      noarch
+Source0:        https://github.com/dejavu-fonts/dejavu-fonts/releases/download/version_2_37/dejavu-fonts-ttf-2.37.tar.bz2
 
-BuildRequires:  fontpackages-devel
+Requires:       fontconfig
 
 %description
-DejaVu font family is a font family based on the Bitstream Vera Fonts.
+DejaVu TrueType fonts family.
 
 %prep
+echo "%{source0_sha256}  %{SOURCE0}" | sha256sum -c -
 %setup -q -n dejavu-fonts-ttf-%{version}
 
 %build
-# No build required for fonts
+:
 
 %install
 mkdir -p %{buildroot}%{_datadir}/fonts/dejavu
-install -m 0644 ttf/*.ttf %{buildroot}%{_datadir}/fonts/dejavu/
 mkdir -p %{buildroot}%{_datadir}/fontconfig/conf.avail
-install -m 0644 fontconfig/*.conf %{buildroot}%{_datadir}/fontconfig/conf.avail/
+install -pm 0644 ttf/*.ttf %{buildroot}%{_datadir}/fonts/dejavu/
+install -pm 0644 fontconfig/*.conf %{buildroot}%{_datadir}/fontconfig/conf.avail/
+
+%post
+if [ -x /usr/bin/fc-cache ]; then
+    /usr/bin/fc-cache -s -f %{_datadir}/fonts/dejavu || :
+fi
+
+%postun
+if [ -x /usr/bin/fc-cache ]; then
+    /usr/bin/fc-cache -s -f %{_datadir}/fonts/dejavu || :
+fi
 
 %files
 %license LICENSE
 %doc README.md
-%{_datadir}/fonts/dejavu/
-%{_datadir}/fontconfig/conf.avail/
+%{_datadir}/fonts/dejavu/*.ttf
+%{_datadir}/fontconfig/conf.avail/*.conf
 
 %changelog
-* Sat Dec 12 2026 Maqui Linux <info@maquilinux.org> - 2.37-1.m264
-- Initial package for Maqui Linux 26.4
+* Wed Dec 23 2026 Juan Cuzmar <juan@maquilinux.org> - 2.37-2.m264
+- Rebuild dejavu-fonts 2.37 noarch with sha256 check

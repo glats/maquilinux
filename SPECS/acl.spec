@@ -1,4 +1,3 @@
-%define acl_version 2.3.2
 
 %global debug_package %{nil}
 %global _enable_debug_packages 0
@@ -6,12 +5,15 @@
 %global __os_install_post %{nil}
 
 Name:           acl
-Version:        %{acl_version}
-Release:        1.m264%{?dist}
+Version:        2.3.2
+Release:        2.m264%{?dist}
 Summary:        Access control list utilities
 
 %if "%{_target_cpu}" == "x86_64"
 Provides:       libacl.so.1()(64bit)
+# This package already ships the headers, pkgconfig metadata and the
+# unversioned library symlink, so it satisfies the development name too.
+Provides:       acl-devel = %{version}-%{release}
 %endif
 
 License:        LGPLv2.1+ and GPLv2+
@@ -83,5 +85,8 @@ find . -type f -o -type l | sed 's|^\.||' > %{_builddir}/acl-files.list
 %defattr(-,root,root)
 
 %changelog
+* Mon Dec 21 2026 Maqui Linux <info@maquilinux.org> - 2.3.2-2.m264
+- Provide acl-devel: the package already installs the development files.
+
 * Tue Dec 23 2025 Juan Cuzmar <juan.cuzmar.s@gmail.com> - 2.3.2-1.m264
 - Initial RPM packaging for Acl with multiarch layout.

@@ -1,3 +1,4 @@
+%global source0_sha256 69405349e0a633e444a28c5b35ce8f14484684518a508dc48a089992fe93e20a
 %define pkg_version 1.50
 
 %global debug_package %{nil}
@@ -15,8 +16,8 @@
 %endif
 
 Name:           libgpg-error
-Version:        %{pkg_version}
-Release:        1.m264%{?dist}
+Version:        1.50
+Release:        2.m264%{?dist}
 Summary:        Library for error values used by GnuPG components
 
 License:        LGPL-2.1-or-later
@@ -46,6 +47,7 @@ applications that use libgpg-error.
 %endif
 
 %prep
+echo "%{source0_sha256}  %{SOURCE0}" | sha256sum -c -
 %setup -q
 
 %build
@@ -102,6 +104,7 @@ cd %{buildroot}
   fi
 } | sed 's|^\.||' | sed -e 's|//\+|/|g' -e 's|/\+$||' | LC_ALL=C sort -u > %{_builddir}/libgpg-error-files.list
 %else
+rm -f %{buildroot}%{_datadir}/info/dir
 find . \( -type f -o -type l \) | sed 's|^\.||' | sed -e 's|//\+|/|g' -e 's|/\+$||' | LC_ALL=C sort -u > %{_builddir}/libgpg-error-all.list
 
 {
@@ -154,6 +157,9 @@ find . \( -type f -o -type l \) | sed 's|^\.||' | sed -e 's|//\+|/|g' -e 's|/\+$
 %endif
 
 %changelog
+* Wed Dec 23 2026 Maqui Linux <info@maquilinux.org> - %{version}-2.m264
+- Rebuild signed by the pinned release key; pin the source checksum
+
 * Sun Apr 19 2026 Maqui Linux <security@maqui-linux.org> - 1.50-1.m264
 - Initial build for Maqui Linux 26.4
 - Gen3 template: pkg_multilibdir, generated file lists, multiarch

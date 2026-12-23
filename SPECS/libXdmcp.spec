@@ -13,7 +13,7 @@
 
 Name:           libXdmcp
 Version:        1.1.5
-Release:        1.m264%{?dist}
+Release:        2.m264%{?dist}
 Summary:        X Display Manager Control Protocol library
 License:        MIT
 URL:            https://gitlab.freedesktop.org/xorg/lib/libxdmcp
@@ -73,7 +73,10 @@ Headers and libraries for developing against libXdmcp.
 %license COPYING
 %doc README.md
 %{multilibdir}/libXdmcp.so.6*
+%{_datadir}/doc/libXdmcp/
 
 %changelog
+* Tue Dec 22 2026 Maqui Linux <info@maquilinux.org> - 1.1.5-2.m264
+- Rebuild so pkgconfig() Provides are generated
 * Sat Dec 12 2026 Maqui Linux <info@maquilinux.org> - 1.1.5-1.m264
 - Initial package for Maqui Linux 26.4

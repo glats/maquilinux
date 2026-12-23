@@ -4,7 +4,7 @@ Release:        1.m264%{?dist}
 Summary:        Filesystem in Userspace (FUSE) 3.x
 License:        GPL-2.0-or-later AND LGPL-2.1-or-later
 URL:            https://github.com/libfuse/libfuse
-Source0:        https://github.com/libfuse/libfuse/releases/download/fuse-%{version}/fuse-%{version}.tar.xz
+Source0:        https://github.com/libfuse/libfuse/releases/download/fuse-%{version}/fuse-%{version}.tar.gz
 BuildRequires:  gcc
 BuildRequires:  meson
 BuildRequires:  pkgconfig

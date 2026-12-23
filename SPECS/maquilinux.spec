@@ -1,7 +1,7 @@
 Summary: Maqui Linux base configuration
 Name: maquilinux
 Version: 2
-Release: 2.m264%{?dist}
+Release: 3.m264%{?dist}
 License: BSD-3-Clause
 Group: Maquilinux/Base
 URL: https://maquilinux.org
@@ -41,6 +41,7 @@ cat > %{buildroot}/etc/passwd <<- EOF
 root:x:0:0:root:/root:/bin/bash
 bin:x:1:1:bin:/dev/null:/usr/bin/false
 daemon:x:6:6:Daemon User:/dev/null:/usr/bin/false
+dhcpcd:x:85:85:dhcpcd privilege separation:/var/lib/dhcpcd:/usr/sbin/nologin
 messagebus:x:18:18:D-Bus Message Daemon User:/run/dbus:/usr/bin/false
 uuidd:x:80:80:UUID Generation Daemon User:/dev/null:/usr/bin/false
 nobody:x:65534:65534:Unprivileged User:/dev/null:/usr/bin/false
@@ -50,6 +51,7 @@ cat > %{buildroot}/etc/shadow <<- EOF
 root:*:20800:0:99999:7:::
 bin:*:20800::::::
 daemon:*:20800::::::
+dhcpcd:*:20800::::::
 messagebus:*:20800::::::
 uuidd:*:20800::::::
 nobody:*:20800::::::
@@ -63,9 +65,11 @@ kmem:x:3:
 tape:x:4:
 tty:x:5:
 daemon:x:6:
+dhcpcd:x:85:
 floppy:x:7:
 disk:x:8:
 lp:x:9:
+uucp:x:14:
 dialout:x:10:
 audio:x:11:
 video:x:12:
@@ -161,6 +165,9 @@ chmod -v 600 %{buildroot}/var/log/btmp
 %config(noreplace) /etc/dnf/vars/releasever
 
 %changelog
+* Wed Dec 23 2026 Maqui Linux <info@maquilinux.org> - 2-3.m264
+- Seed the uucp group and the dhcpcd account, which dhcpcd and OpenRC expect and which the dhcpcd package installs before this package does.
+
 * Mon Dec 14 2026 Maqui Linux <info@maquilinux.org> - 2-2.m264
 - Ship /etc/shadow with a locked entry for every account in passwd. Without a root entry pam_unix could not retrieve the account and the live console autologin failed.
 - Default /etc/hostname to maquilinux: its first line was a comment, which the OpenRC hostname service would have applied as the hostname.

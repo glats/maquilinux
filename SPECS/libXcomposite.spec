@@ -75,6 +75,7 @@ Headers and libraries for developing against libXcomposite.
 %license COPYING
 %doc README.md
 %{multilibdir}/libXcomposite.so.1*
+%{_mandir}/*
 
 %changelog
 * Sat Dec 12 2026 Maqui Linux <info@maquilinux.org> - 0.4.7-1.m264

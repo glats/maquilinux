@@ -1,3 +1,4 @@
+%global source0_sha256 9c4974e07c61547dae14af4ed1f358b7d04618ae194e54d6be72ee126f0d2f53
 Name:           squashfs-tools
 Version:        4.6.1
 Release:        1.m264%{?dist}
@@ -22,6 +23,7 @@ SquashFS is a compressed read-only filesystem for Linux. This package
 contains tools to create and extract SquashFS filesystems.
 
 %prep
+echo "%{source0_sha256}  %{SOURCE0}" | sha256sum -c -
 %setup -q -n squashfs-tools-%{version}
 
 %build

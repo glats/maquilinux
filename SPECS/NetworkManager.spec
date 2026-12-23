@@ -1,8 +1,8 @@
 %global debug_package %{nil}
 
 Name:           NetworkManager
-Version:        1.60.0
-Release:        1.m264%{?dist}
+Version:        1.58.1
+Release:        2.m264%{?dist}
 Summary:        Network connection manager
 License:        GPL-2.0-or-later AND LGPL-2.1-or-later
 URL:            https://networkmanager.dev/
@@ -16,20 +16,18 @@ BuildRequires:  ninja
 BuildRequires:  pkgconfig
 BuildRequires:  glib2-devel
 BuildRequires:  dbus-devel
-BuildRequires:  libnl3-devel
-BuildRequires:  nss-devel
+BuildRequires:  util-linux
+BuildRequires:  udev
+BuildRequires:  libpsl-devel
+BuildRequires:  readline-devel
 BuildRequires:  gnutls-devel
 BuildRequires:  libndp-devel
-BuildRequires:  newt-devel
 BuildRequires:  polkit-devel
 BuildRequires:  maquilinux-macros
 Requires:       glib2
 Requires:       dbus
-Requires:       libnl3
-Requires:       nss
 Requires:       gnutls
 Requires:       libndp
-Requires:       newt
 Requires:       polkit
 Requires:       maquilinux-macros
 
@@ -52,14 +50,27 @@ meson setup .. \
     --libexecdir=/usr/lib/i386-linux-gnu/NetworkManager \
     --sysconfdir=/etc \
     --localstatedir=/var \
-    -Dsystemd=false \
     -Dsession_tracking=elogind \
+    -Dsuspend_resume=elogind \
+    -Dsystemd_journal=false \
+    -Dclat=false \
+    -Dsystemdsystemunitdir=no \
+    -Dsystemdsystemgeneratordir=no \
     -Dcrypto=gnutls \
-    -Dnmtui=true \
+    -Dnmtui=false \
     -Dmodem_manager=false \
     -Dovs=false \
     -Dppp=false \
-    -Dblue=5 \
+    -Dnm_cloud_setup=false \
+    -Dselinux=false \
+    -Dlibaudit=no \
+    -Dintrospection=false \
+    -Dvapi=false \
+    -Dqt=false \
+    -Debpf=false \
+    -Dconcheck=false \
+    -Dteamdctl=false \
+    -Dtests=no \
     -Dman=false \
     -Ddocs=false \
     --buildtype=plain
@@ -74,14 +85,27 @@ meson setup .. \
     --libexecdir=/usr/lib/x86_64-linux-gnu/NetworkManager \
     --sysconfdir=/etc \
     --localstatedir=/var \
-    -Dsystemd=false \
     -Dsession_tracking=elogind \
+    -Dsuspend_resume=elogind \
+    -Dsystemd_journal=false \
+    -Dclat=false \
+    -Dsystemdsystemunitdir=no \
+    -Dsystemdsystemgeneratordir=no \
     -Dcrypto=gnutls \
-    -Dnmtui=true \
+    -Dnmtui=false \
     -Dmodem_manager=false \
     -Dovs=false \
     -Dppp=false \
-    -Dblue=5 \
+    -Dnm_cloud_setup=false \
+    -Dselinux=false \
+    -Dlibaudit=no \
+    -Dintrospection=false \
+    -Dvapi=false \
+    -Dqt=false \
+    -Debpf=false \
+    -Dconcheck=false \
+    -Dteamdctl=false \
+    -Dtests=no \
     -Dman=false \
     -Ddocs=false \
     --buildtype=plain
@@ -129,6 +153,7 @@ cd %{buildroot}
 find . \( -type f -o -type l \) -printf '/%%P\n' | LC_ALL=C sort | awk '
     $0 == "/etc/init.d/NetworkManager" { print; next }
     $0 ~ "^/etc/"            { print "%%config(noreplace) " $0; next }
+    $0 ~ "^/usr/share/(man|info)/" { print $0 "*"; next }
                              { print }
 ' > %{_builddir}/NetworkManager-files.list
 
@@ -141,7 +166,10 @@ find . \( -type f -o -type l \) -printf '/%%P\n' | LC_ALL=C sort | awk '
 %dir %attr(0755,root,root) /run/NetworkManager
 
 %changelog
+* Wed Dec 23 2026 Maqui Linux <info@maquilinux.org> - 1.58.1-2.m264
+- Add command_background=true to NetworkManager.initd and drop provide network to avoid colliding with OpenRC's real network service
+
 * Sat Dec 12 2026 Maqui Linux <info@maquilinux.org> - 1.60.0-1.m264
 - Initial Maqui Linux release with m264 tag
-- Meson options -Dsystemd=false -Dsession_tracking=elogind -Dcrypto=gnutls -Dnmtui=true
+- Meson options -Dsession_tracking=elogind -Dcrypto=gnutls -Dnmtui=false
 - OpenRC service installed but not enabled by default

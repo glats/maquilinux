@@ -5,9 +5,17 @@
 %global __debug_install_post %{nil}
 %global __os_install_post %{nil}
 
+%if "%{_target_cpu}" == "i686"
+%global multilibdir /usr/lib/i386-linux-gnu
+%global enable_devel 0
+%else
+%global multilibdir /usr/lib/x86_64-linux-gnu
+%global enable_devel 1
+%endif
+
 Name:           pcre2
-Version:        %{pcre2_version}
-Release:        1.m264%{?dist}
+Version:        10.47
+Release:        2.m264%{?dist}
 Summary:        Perl-compatible regular expression library (PCRE2)
 
 %if "%{_target_cpu}" == "x86_64"
@@ -108,21 +116,46 @@ rm -fv %{buildroot}/usr/lib/i386-linux-gnu/libpcre2-*.a || :
 rm -fv %{buildroot}/usr/lib/x86_64-linux-gnu/libpcre2-*.a || :
 %endif
 
-%if "%{_target_cpu}" == "i686"
 cd %{buildroot}
+
+%if "%{_target_cpu}" == "i686"
 {
   if [ -d ./usr/lib/i386-linux-gnu ]; then
     find ./usr/lib/i386-linux-gnu -type f -o -type l | sed 's|^\.||'
   fi
 } > %{_builddir}/pcre2-files.list
 %else
-cd %{buildroot}
-find . -type f -o -type l | sed 's|^\.||' > %{_builddir}/pcre2-files.list
+rm -f %{buildroot}%{_datadir}/info/dir
+find . \( -type f -o -type l \) | sed 's|^\.||' | LC_ALL=C sort > %{_builddir}/pcre2-all.list
+test -s %{_builddir}/pcre2-all.list
+grep -E '^(/usr/include/|%{multilibdir}/[^/]+\.so$|%{multilibdir}/pkgconfig/)' %{_builddir}/pcre2-all.list > %{_builddir}/pcre2-devel.list || :
+grep -F -x -v -f %{_builddir}/pcre2-devel.list %{_builddir}/pcre2-all.list > %{_builddir}/pcre2-files.list
+test -s %{_builddir}/pcre2-files.list
+%endif
+
+%if "%{_target_cpu}" == "x86_64" && 0%{?enable_devel}
+%package devel
+Summary:        Development files for pcre2
+Requires:       %{name}%{?_isa} = %{version}-%{release}
+Provides:       pkgconfig(libpcre2-8) = %{version}
+Provides:       pkgconfig(libpcre2-posix) = %{version}
+Provides:       pkgconfig(libpcre2-16) = %{version}
+Provides:       pkgconfig(libpcre2-32) = %{version}
+
+%description devel
+Headers, the pkg-config files and the linker files for developing
+against the PCRE2 libraries.
+
+%files devel -f %{_builddir}/pcre2-devel.list
+%defattr(-,root,root)
 %endif
 
 %files -f %{_builddir}/pcre2-files.list
 %defattr(-,root,root)
 
 %changelog
+* Sat Dec 19 2026 Maqui Linux <info@maquilinux.org> - 10.47-2.m264
+- Split headers, pkg-config files and linker files into pcre2-devel
+
 * Tue Dec 23 2025 Juan Cuzmar <juan.cuzmar.s@gmail.com> - 10.47-1.m264
 - Initial RPM packaging for pcre2 with multiarch layout.

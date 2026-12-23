@@ -1,3 +1,4 @@
+%global source0_sha256 4924c6f530105bcd5b9e9e33c48a2ae1bfd889222c8480bc41601110efc864d0
 %global debug_package %{nil}
 %global _enable_debug_packages 0
 %global __debug_install_post %{nil}
@@ -5,13 +6,15 @@
 
 Name:           chrony
 Version:        4.9
-Release:        1.m264%{?dist}
+Release:        3.m264%{?dist}
 Summary:        NTP client and server
 ExclusiveArch:  x86_64
 
 License:        GPL-2.0-only
 URL:            https://chrony-project.org/
 Source0:        https://chrony-project.org/releases/chrony-%{version}.tar.gz
+Requires(pre):  shadow
+Requires(pre):  maquilinux
 Source1:        chronyd.initd
 Source2:        chrony.sysusers
 
@@ -31,6 +34,7 @@ polls pool.ntp.org. The installer decides whether to enable the chronyd
 OpenRC service.
 
 %prep
+echo "%{source0_sha256}  %{SOURCE0}" | sha256sum -c -
 %autosetup -n chrony-%{version}
 
 %build
@@ -87,6 +91,12 @@ getent passwd chrony >/dev/null || useradd -r -g chrony -d /var/lib/chrony -s /u
 %dir %attr(0750,chrony,chrony) /var/lib/chrony
 
 %changelog
+* Wed Dec 23 2026 Maqui Linux <info@maquilinux.org> - %{version}-3.m264
+- Install the accounts database package before the %pre scriptlet adds the service account; installing it later replaced the account
+
+* Wed Dec 23 2026 Maqui Linux <info@maquilinux.org> - %{version}-2.m264
+- Require shadow before the user and group creating %pre scriptlet runs
+
 * Sat Dec 12 2026 Maqui Linux <info@maquilinux.org> - 4.9-1.m264
 - Initial Maqui Linux release with m264 tag
 - Ship an OpenRC chronyd service and a default configuration that polls pool.ntp.org

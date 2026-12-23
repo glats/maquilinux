@@ -26,6 +26,7 @@ BuildRequires:  xkeyboard-config
 BuildRequires:  libxcb-devel
 BuildRequires:  libX11-devel
 BuildRequires:  wayland-devel
+BuildRequires:  wayland-protocols
 
 %if "%{_target_cpu}" == "x86_64"
 Provides:       libxkbcommon.so.0()(64bit)
@@ -64,6 +65,9 @@ rm -rf %{buildroot}%{multilibdir}/pkgconfig
 %package devel
 Summary:        Development files for libxkbcommon
 Requires:       %{name}%{?_isa} = %{version}-%{release}
+Provides:       pkgconfig(xkbcommon) = %{version}
+Provides:       pkgconfig(xkbcommon-x11) = %{version}
+Provides:       pkgconfig(xkbregistry) = %{version}
 
 %description devel
 Headers and libraries for developing against libxkbcommon.
@@ -73,15 +77,22 @@ Headers and libraries for developing against libxkbcommon.
 %{_includedir}/xkbcommon/
 %{multilibdir}/libxkbcommon.so
 %{multilibdir}/libxkbcommon-x11.so
+%{multilibdir}/libxkbregistry.so
 %{multilibdir}/pkgconfig/xkbcommon.pc
 %{multilibdir}/pkgconfig/xkbcommon-x11.pc
+%{multilibdir}/pkgconfig/xkbregistry.pc
 %endif
 
 %files
 %license LICENSE
 %doc README.md
+%{_bindir}/xkbcli
+%{_libexecdir}/xkbcommon/
+%{_datadir}/bash-completion/completions/xkbcli
+%{_mandir}/man1/xkbcli*.1*
 %{multilibdir}/libxkbcommon.so.0*
 %{multilibdir}/libxkbcommon-x11.so.0*
+%{multilibdir}/libxkbregistry.so.0*
 
 %changelog
 * Sat Dec 12 2026 Maqui Linux <info@maquilinux.org> - 1.7.0-1.m264

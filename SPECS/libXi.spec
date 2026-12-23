@@ -77,6 +77,8 @@ Headers and libraries for developing against libXi.
 %license COPYING
 %doc README.md
 %{multilibdir}/libXi.so.6*
+%{_mandir}/*
+%{_docdir}/libXi/*.xml
 
 %changelog
 * Sat Dec 12 2026 Maqui Linux <info@maquilinux.org> - 1.8.4-1.m264

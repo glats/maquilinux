@@ -20,9 +20,9 @@ URL:            https://www.gnu.org/software/parted/
 Source0:        https://ftp.gnu.org/gnu/parted/parted-%{version}.tar.xz
 
 BuildRequires:  pkgconf
-BuildRequires:  libuuid-devel
+BuildRequires:  util-linux
 BuildRequires:  readline-devel
-BuildRequires:  device-mapper-devel
+BuildRequires:  device-mapper
 
 %if "%{_target_cpu}" == "x86_64"
 Provides:       libparted.so.2()(64bit)
@@ -39,9 +39,11 @@ GNU Parted is a program for creating and manipulating partition tables.
 export CC="gcc -m32"
 export CXX="g++ -m32"
 export PKG_CONFIG_LIBDIR="/usr/lib/i386-linux-gnu/pkgconfig:/usr/lib/pkgconfig:/usr/share/pkgconfig"
+export CFLAGS="-std=gnu17 ${CFLAGS:-}"
 %configure --libdir=%{multilibdir} --disable-static --disable-debug --disable-rpath
 %else
 export PKG_CONFIG_LIBDIR="/usr/lib/x86_64-linux-gnu/pkgconfig:/usr/lib/pkgconfig:/usr/share/pkgconfig"
+export CFLAGS="-std=gnu17 ${CFLAGS:-}"
 %configure --libdir=%{multilibdir} --disable-static --disable-debug --disable-rpath
 %endif
 make %{?_smp_mflags}
@@ -49,6 +51,7 @@ make %{?_smp_mflags}
 %install
 make DESTDIR=%{buildroot} install
 rm -f %{buildroot}%{multilibdir}/*.la
+rm -f %{buildroot}%{_infodir}/dir
 
 %if "%{_target_cpu}" == "i686"
 rm -rf %{buildroot}%{_includedir}
@@ -68,17 +71,20 @@ Headers and libraries for developing against parted.
 %files devel
 %license COPYING
 %{_includedir}/parted/
-%{multilibdir}/libparted.so
-%{multilibdir}/pkgconfig/parted.pc
+%{multilibdir}/libparted*.so
+%{multilibdir}/pkgconfig/libparted*.pc
 %endif
 
 %files
 %license COPYING
-%doc README.md
-%{_bindir}/parted
+%doc README
 %{_sbindir}/parted
-%{_mandir}/man8/parted.8*
+%{_sbindir}/partprobe
+%{_mandir}/man8/*
 %{multilibdir}/libparted.so.2*
+%{multilibdir}/libparted-fs-resize.so.0*
+%{_infodir}/parted.info*
+%{_datadir}/locale/*/LC_MESSAGES/*.mo
 
 %changelog
 * Sat Dec 12 2026 Maqui Linux <info@maquilinux.org> - 3.6-1.m264

@@ -28,12 +28,12 @@ BuildRequires:  cairo-devel
 BuildRequires:  harfbuzz-devel
 BuildRequires:  fribidi-devel
 BuildRequires:  glib2-devel
+BuildRequires:  gobject-introspection-devel
 
 %if "%{_target_cpu}" == "x86_64"
 Provides:       libpango-1.0.so.0()(64bit)
 Provides:       libpangocairo-1.0.so.0()(64bit)
 Provides:       libpangoft2-1.0.so.0()(64bit)
-Provides:       libpangoxft-1.0.so.0()(64bit)
 %endif
 
 %description
@@ -47,10 +47,10 @@ Pango is a library for laying out and rendering of text, with an emphasis on int
 export CC="gcc -m32"
 export CXX="g++ -m32"
 export PKG_CONFIG_LIBDIR="/usr/lib/i386-linux-gnu/pkgconfig:/usr/lib/pkgconfig:/usr/share/pkgconfig"
-%meson -Dintrospection=disabled -Dtests=false
+%meson -Dintrospection=enabled -Dbuild-testsuite=false -Dbuild-examples=false
 %else
 export PKG_CONFIG_LIBDIR="/usr/lib/x86_64-linux-gnu/pkgconfig:/usr/lib/pkgconfig:/usr/share/pkgconfig"
-%meson -Dintrospection=disabled -Dtests=false
+%meson -Dintrospection=enabled -Dbuild-testsuite=false -Dbuild-examples=false
 %endif
 %meson_build
 
@@ -78,11 +78,21 @@ Headers and libraries for developing against pango.
 %{multilibdir}/libpango-1.0.so
 %{multilibdir}/libpangocairo-1.0.so
 %{multilibdir}/libpangoft2-1.0.so
-%{multilibdir}/libpangoxft-1.0.so
 %{multilibdir}/pkgconfig/pango.pc
 %{multilibdir}/pkgconfig/pangocairo.pc
 %{multilibdir}/pkgconfig/pangoft2.pc
-%{multilibdir}/pkgconfig/pangoxft.pc
+%{multilibdir}/pkgconfig/pangofc.pc
+%{multilibdir}/pkgconfig/pangoot.pc
+%{_datadir}/gir-1.0/Pango-1.0.gir
+%{_datadir}/gir-1.0/PangoCairo-1.0.gir
+%{_datadir}/gir-1.0/PangoFT2-1.0.gir
+%{_datadir}/gir-1.0/PangoFc-1.0.gir
+%{_datadir}/gir-1.0/PangoOT-1.0.gir
+%{multilibdir}/girepository-1.0/Pango-1.0.typelib
+%{multilibdir}/girepository-1.0/PangoCairo-1.0.typelib
+%{multilibdir}/girepository-1.0/PangoFT2-1.0.typelib
+%{multilibdir}/girepository-1.0/PangoFc-1.0.typelib
+%{multilibdir}/girepository-1.0/PangoOT-1.0.typelib
 %endif
 
 %files
@@ -91,9 +101,8 @@ Headers and libraries for developing against pango.
 %{multilibdir}/libpango-1.0.so.0*
 %{multilibdir}/libpangocairo-1.0.so.0*
 %{multilibdir}/libpangoft2-1.0.so.0*
-%{multilibdir}/libpangoxft-1.0.so.0*
+
 %{_bindir}/pango-*
-%{_datadir}/pango/
 
 %changelog
 * Sat Dec 12 2026 Maqui Linux <info@maquilinux.org> - 1.56.4-1.m264

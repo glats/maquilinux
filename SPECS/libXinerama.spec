@@ -67,6 +67,7 @@ Headers and libraries for developing against libXinerama.
 %files devel
 %license COPYING
 %{_includedir}/X11/extensions/Xinerama.h
+%{_includedir}/X11/extensions/panoramiXext.h
 %{multilibdir}/libXinerama.so
 %{multilibdir}/pkgconfig/xinerama.pc
 %endif
@@ -75,6 +76,7 @@ Headers and libraries for developing against libXinerama.
 %license COPYING
 %doc README.md
 %{multilibdir}/libXinerama.so.1*
+%{_mandir}/man3/Xinerama*
 
 %changelog
 * Sat Dec 12 2026 Maqui Linux <info@maquilinux.org> - 1.1.6-1.m264

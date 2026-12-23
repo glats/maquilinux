@@ -1,6 +1,7 @@
+%global source0_sha256 f81f5860666b0bc7d84baddefa60d1cb9fa6fceb2398cc3baca6afaa60266675
 Name:           libtool
 Version:        2.5.4
-Release:        1.m264%{?dist}
+Release:        2.m264%{?dist}
 Summary:        Generic library support script
 
 # Built inside a minimal Maqui Linux chroot; disable helpers not available here.
@@ -17,6 +18,7 @@ GNU Libtool is a generic library support script. It hides the complexity of
 using shared libraries behind a consistent, portable interface.
 
 %prep
+echo "%{source0_sha256}  %{SOURCE0}" | sha256sum -c -
 %setup -q -n libtool-%{version}
 
 %build
@@ -80,5 +82,8 @@ find . -type f -o -type l | sed 's|^\.||' > %{_builddir}/libtool-files.list
 %defattr(-,root,root)
 
 %changelog
+* Wed Dec 23 2026 Maqui Linux <info@maquilinux.org> - %{version}-2.m264
+- Rebuild signed by the pinned release key; pin the source checksum
+
 * Tue Dec 23 2025 Juan Cuzmar <juan.cuzmar.s@gmail.com> - 2.5.4-1.m264
 - Initial RPM packaging for libtool with multiarch layout (64/32).

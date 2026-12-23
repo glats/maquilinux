@@ -15,7 +15,7 @@
 
 Name:           zstd
 Version:        %{zstd_version}
-Release:        2.m264%{?dist}
+Release:        3.m264%{?dist}
 Summary:        Zstandard real-time compression algorithm
 
 %if "%{_target_cpu}" == "x86_64"
@@ -30,6 +30,8 @@ Source0:        https://github.com/facebook/zstd/releases/download/v%{version}/z
 %package devel
 Summary:        Development files for zstd
 Requires:       %{name}%{?_isa} = %{version}-%{release}
+Provides:       libzstd-devel = %{version}-%{release}
+Provides:       pkgconfig(libzstd) = %{version}
 
 %description devel
 Headers, pkg-config metadata, and the unversioned shared library symlink
@@ -130,6 +132,9 @@ cd %{buildroot}
 %postun -p %{_sbindir}/ldconfig
 
 %changelog
+* Tue Dec 22 2026 Maqui Linux <info@maquilinux.org> - 1.5.7-3.m264
+- Provide libzstd-devel and pkgconfig(libzstd) from the devel subpackage
+
 * Mon Dec 14 2026 Maqui Linux <info@maquilinux.org> - 1.5.7-2.m264
 - Run ldconfig as the scriptlet interpreter so installing zstd needs no /bin/sh
 

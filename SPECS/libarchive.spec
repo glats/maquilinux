@@ -1,6 +1,6 @@
 Name:           libarchive
 Version:        3.8.4
-Release:        2.m264%{?dist}
+Release:        3.m264%{?dist}
 Summary:        Multi-format archive and compression library and tools
 
 %define debug_package        %{nil}
@@ -9,6 +9,8 @@ Summary:        Multi-format archive and compression library and tools
 
 # Provide library sonames for dependency resolution
 Provides:       libarchive.so.13()(64bit)
+Provides:       libarchive-devel = %{version}-%{release}
+Provides:       pkgconfig(libarchive) = %{version}
 
 License:        BSD
 URL:            https://www.libarchive.org/
@@ -82,5 +84,8 @@ find . -type f -o -type l | sed 's|^\.||' > %{_builddir}/libarchive-files.list
 %defattr(-,root,root)
 
 %changelog
+* Sat Dec 19 2026 Maqui Linux <info@maquilinux.org> - 3.8.4-3.m264
+- Provide libarchive-devel and pkgconfig(libarchive); headers and pkg-config files ship in this package.
+
 * Tue Dec 23 2025 Juan Cuzmar <juan.cuzmar.s@gmail.com> - 3.7.6-1.m264
 - Initial packaging for RPM dependency with multilib layout (x86_64 full, i686 libs-only).

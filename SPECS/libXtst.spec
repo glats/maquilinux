@@ -68,6 +68,7 @@ Headers and libraries for developing against libXtst.
 %files devel
 %license COPYING
 %{_includedir}/X11/extensions/XTest.h
+%{_includedir}/X11/extensions/record.h
 %{multilibdir}/libXtst.so
 %{multilibdir}/pkgconfig/xtst.pc
 %endif
@@ -76,6 +77,9 @@ Headers and libraries for developing against libXtst.
 %license COPYING
 %doc README.md
 %{multilibdir}/libXtst.so.6*
+%{_mandir}/man3/XTest*.3
+%{_docdir}/libXtst/recordlib.xml
+%{_docdir}/libXtst/xtestlib.xml
 
 %changelog
 * Sat Dec 12 2026 Maqui Linux <info@maquilinux.org> - 1.2.6-1.m264

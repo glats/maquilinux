@@ -74,6 +74,7 @@ Headers and libraries for developing against libXrender.
 %license COPYING
 %doc README.md
 %{multilibdir}/libXrender.so.1*
+%{_docdir}/libXrender/*.txt
 
 %changelog
 * Sat Dec 12 2026 Maqui Linux <info@maquilinux.org> - 0.9.13-1.m264

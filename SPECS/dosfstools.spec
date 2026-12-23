@@ -1,3 +1,4 @@
+%global source0_sha256 64926eebf90092dca21b14259a5301b7b98e7b1943e8a201c7d726084809b527
 %global debug_package %{nil}
 %global _enable_debug_packages 0
 %global __debug_install_post %{nil}
@@ -23,6 +24,7 @@ FAT32 filesystems. The installer uses mkfs.fat to create the EFI System
 Partition.
 
 %prep
+echo "%{source0_sha256}  %{SOURCE0}" | sha256sum -c -
 %autosetup -n dosfstools-%{version}
 
 %build

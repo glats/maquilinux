@@ -12,10 +12,10 @@
 %endif
 
 Name:           freetype
-Version:        2.13.0
+Version:        2.13.2
 Release:        1.m264%{?dist}
 Summary:        Free and portable font rendering engine
-License:        FTL
+License:        FTL OR GPL-2.0-or-later
 URL:            https://www.freetype.org/
 Source0:        https://download.savannah.gnu.org/releases/freetype/freetype-%{version}.tar.xz
 
@@ -24,16 +24,10 @@ BuildRequires:  ninja
 BuildRequires:  pkgconf
 BuildRequires:  libpng-devel
 BuildRequires:  zlib-devel
-BuildRequires:  bzip2-devel
 BuildRequires:  brotli-devel
-BuildRequires:  harfbuzz-devel
-
-%if "%{_target_cpu}" == "x86_64"
-Provides:       libfreetype.so.6()(64bit)
-%endif
 
 %description
-FreeType is a free, high-quality, and portable font rendering engine.
+FreeType is a free and portable font rendering engine.
 
 %prep
 %setup -q -n freetype-%{version}
@@ -43,10 +37,10 @@ FreeType is a free, high-quality, and portable font rendering engine.
 export CC="gcc -m32"
 export CXX="g++ -m32"
 export PKG_CONFIG_LIBDIR="/usr/lib/i386-linux-gnu/pkgconfig:/usr/lib/pkgconfig:/usr/share/pkgconfig"
-%meson -Dbrotli=enabled -Dharfbuzz=enabled -Dzlib=enabled -Dbzip2=enabled -Dpng=enabled
+%meson -Dtests=disabled -Dzlib=system -Dbrotli=enabled -Dpng=enabled -Dbzip2=disabled -Dharfbuzz=disabled
 %else
 export PKG_CONFIG_LIBDIR="/usr/lib/x86_64-linux-gnu/pkgconfig:/usr/lib/pkgconfig:/usr/share/pkgconfig"
-%meson -Dbrotli=enabled -Dharfbuzz=enabled -Dzlib=enabled -Dbzip2=enabled -Dpng=enabled
+%meson -Dtests=disabled -Dzlib=system -Dbrotli=enabled -Dpng=enabled -Dbzip2=disabled -Dharfbuzz=disabled
 %endif
 %meson_build
 
@@ -77,10 +71,8 @@ Headers and libraries for developing against freetype.
 
 %files
 %license LICENSE.TXT
-%doc README.md
-%{multilibdir}/libfreetype.so.6*
-%{_bindir}/freetype-config
+%{multilibdir}/libfreetype.so.*
 
 %changelog
-* Sat Dec 12 2026 Maqui Linux <info@maquilinux.org> - 2.13.0-1.m264
+* Thu Dec 17 2026 Maqui Linux <info@maquilinux.org> - 2.13.2-1.m264
 - Initial package for Maqui Linux 26.4

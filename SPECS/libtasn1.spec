@@ -1,3 +1,4 @@
+%global source0_sha256 1d8a444a223cc5464240777346e125de51d8e6abf0b8bac742ac84609167dc87
 %global debug_package %{nil}
 
 Name:           libtasn1
@@ -12,12 +13,14 @@ BuildRequires:  gcc
 BuildRequires:  make
 BuildRequires:  maquilinux-macros
 Requires:       maquilinux-macros
+Provides:       libtasn1-devel = %{version}-%{release}
 
 %description
 GNU Libtasn1 is a library for ASN.1 (Abstract Syntax Notation One)
 parsing and structures management.
 
 %prep
+echo "%{source0_sha256}  %{SOURCE0}" | sha256sum -c -
 %autosetup -n libtasn1-%{version}
 
 %build
@@ -58,9 +61,10 @@ cd ..
 # Remove static libraries and .la files
 find %{buildroot} -name '*.la' -delete
 find %{buildroot} -name '*.a' -delete
+rm -f %{buildroot}%{_infodir}/dir
 
 cd %{buildroot}
-find . \( -type f -o -type l \) -printf '/%%P\n' | LC_ALL=C sort > %{_builddir}/libtasn1-files.list
+find . \( -type f -o -type l \) -printf '/%%P\n' | LC_ALL=C sort | sed -E 's#^(/usr/share/(man|info)/.*)$#\1*#' > %{_builddir}/libtasn1-files.list
 
 %files -f %{_builddir}/libtasn1-files.list
 %defattr(-,root,root,-)

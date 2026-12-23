@@ -1,3 +1,4 @@
+%global source0_sha256 c9edd15f2eeeea63232f3e669a48e992c7be9aff57ee22672ac31f5eca1609a6
 %global debug_package %{nil}
 %global _enable_debug_packages 0
 %global __debug_install_post %{nil}
@@ -40,6 +41,7 @@ Headers, pkg-config metadata and the unversioned shared library symlinks
 for developing against libefivar, libefiboot and libefisec.
 
 %prep
+echo "%{source0_sha256}  %{SOURCE0}" | sha256sum -c -
 %autosetup -n efivar-%{version}
 
 %build

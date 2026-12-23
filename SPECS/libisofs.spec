@@ -1,3 +1,4 @@
+%global source0_sha256 0152d66a9d340b659fe9c880eb9190f3570fb477ac07cf52e8bcd134a1d30d70
 # SPECS/libisofs.spec
 # Library to create ISO 9660 filesystem images
 
@@ -22,6 +23,7 @@ libisofs is a library to create an ISO 9660 filesystem and supports
 extensions like RockRidge and Joliet. Required by libisoburn/xorriso.
 
 %prep
+echo "%{source0_sha256}  %{SOURCE0}" | sha256sum -c -
 %setup -q
 
 %build
@@ -53,6 +55,9 @@ find %{buildroot} -name '*.la' -delete
 /sbin/ldconfig
 
 %changelog
+* Wed Dec 23 2026 Maqui Linux <info@maquilinux.org> - %{version}-1.m264
+- Pin the source checksum
+
 * Wed Nov 11 2026 Maqui Linux <info@maquilinux.org> - 1.5.6-1.m264
 - Add the .m264 distribution tag to Release (T19); no payload change.
 

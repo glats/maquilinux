@@ -1,10 +1,12 @@
+%global source0_sha256 2b80a6f73dd633a5d243facbe97a15e5c9a07644a5e1a242c219b9375a45f71b
+%global __requires_exclude ^/usr/bin/wish$
 # SPECS/libisoburn.spec
 # Library to create, modify, and burn ISO 9660 images (xorriso)
 
 Summary:        Library for creating ISO 9660 images
 Name:           libisoburn
 Version:        1.5.6
-Release:        1.m264%{?dist}
+Release:        4.m264%{?dist}
 License:        GPLv2+
 Group:          System/Base
 URL:            https://dev.lovelyhq.com/libburnia/libisoburn
@@ -33,6 +35,7 @@ It includes the xorriso command line tool, which can:
 xorriso is used to create bootable ISO images for Maqui Linux releases.
 
 %prep
+echo "%{source0_sha256}  %{SOURCE0}" | sha256sum -c -
 %setup -q
 
 %build
@@ -86,6 +89,12 @@ ln -s xorrisofs %{buildroot}/usr/bin/mkisofs
 /sbin/ldconfig
 
 %changelog
+* Wed Dec 23 2026 Maqui Linux <info@maquilinux.org> - %{version}-4.m264
+- Do not require wish for the optional xorriso-tcltk front end
+
+* Wed Dec 23 2026 Maqui Linux <info@maquilinux.org> - %{version}-3.m264
+- Rebuild signed by the pinned release key; pin the source checksum
+
 * Wed Nov 11 2026 Maqui Linux <info@maquilinux.org> - 1.5.6-1.m264
 - Add the .m264 distribution tag to Release (T19); no payload change.
 

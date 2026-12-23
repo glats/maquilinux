@@ -2,6 +2,7 @@
 %global _enable_debug_packages 0
 %global __debug_install_post %{nil}
 %global __os_install_post %{nil}
+%global python3_sitelib /usr/lib/python3.14/site-packages
 
 Name:           xcb-proto
 Version:        1.17.0
@@ -34,6 +35,7 @@ make DESTDIR=%{buildroot} install
 %doc README.md
 %{_datadir}/xcb/
 %{_datadir}/pkgconfig/xcb-proto.pc
+%{python3_sitelib}/xcbgen/
 
 %changelog
 * Sat Dec 12 2026 Maqui Linux <info@maquilinux.org> - 1.17.0-1.m264

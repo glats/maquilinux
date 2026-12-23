@@ -12,7 +12,7 @@
 %endif
 
 Name:           fontconfig
-Version:        2.16.0
+Version:        2.15.0
 Release:        1.m264%{?dist}
 Summary:        Font configuration and customization library
 License:        MIT
@@ -25,13 +25,11 @@ BuildRequires:  pkgconf
 BuildRequires:  freetype-devel
 BuildRequires:  expat-devel
 BuildRequires:  gperf
-
-%if "%{_target_cpu}" == "x86_64"
-Provides:       libfontconfig.so.1()(64bit)
-%endif
+BuildRequires:  python3
 
 %description
-Fontconfig is a library for configuring and customizing font access.
+Fontconfig is a library designed to provide system-wide font configuration,
+customization and application access.
 
 %prep
 %setup -q -n fontconfig-%{version}
@@ -75,12 +73,17 @@ Headers and libraries for developing against fontconfig.
 
 %files
 %license COPYING
-%doc README.md
-%{multilibdir}/libfontconfig.so.1*
+%doc AUTHORS NEWS README.md
+%config(noreplace) %{_sysconfdir}/fonts/conf.d/
 %{_bindir}/fc-*
-%{_sysconfdir}/fonts/
+%{multilibdir}/libfontconfig.so.*
 %{_datadir}/fontconfig/
+%{_datadir}/gettext/its/fontconfig.its
+%{_datadir}/gettext/its/fontconfig.loc
+%{_datadir}/locale/*/LC_MESSAGES/fontconfig*.mo
+%{_datadir}/xml/fontconfig/
+%{_sysconfdir}/fonts/
 
 %changelog
-* Sat Dec 12 2026 Maqui Linux <info@maquilinux.org> - 2.16.0-1.m264
+* Thu Dec 17 2026 Maqui Linux <info@maquilinux.org> - 2.15.0-1.m264
 - Initial package for Maqui Linux 26.4

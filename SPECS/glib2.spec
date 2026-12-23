@@ -31,7 +31,7 @@ Provides:       libgthread-2.0.so.0()(64bit)
 
 License:        LGPL-2.1-or-later
 URL:            https://gitlab.gnome.org/GNOME/glib
-Source0:        https://download.gnome.org/sources/glib/2.86/glib-%{version}.tar.xz
+Source0:        https://download.gnome.org/sources/glib/2.86/glib-2.86.3.tar.xz
 
 BuildRequires:  gcc
 BuildRequires:  make
@@ -39,6 +39,7 @@ BuildRequires:  python3
 BuildRequires:  meson
 BuildRequires:  ninja
 BuildRequires:  pkgconf
+BuildRequires:  gobject-introspection-devel
 
 BuildRequires:  libffi
 BuildRequires:  pcre2
@@ -107,7 +108,7 @@ meson setup build \
     -Dtests=false \
     -Dinstalled_tests=false \
     -Dnls=disabled \
-    -Dintrospection=disabled \
+    -Dintrospection=enabled \
     -Dman-pages=disabled \
     -Ddocumentation=false \
     -Dselinux=disabled \
@@ -148,6 +149,7 @@ cd %{buildroot}
 
 test -s %{_builddir}/glib2-files.list
 %else
+rm -f %{buildroot}%{_datadir}/info/dir
 find . \( -type f -o -type l \) | sed 's|^\.||' | LC_ALL=C sort > %{_builddir}/glib2-all.list
 
 test -s %{_builddir}/glib2-all.list
@@ -169,6 +171,12 @@ test -s %{_builddir}/glib2-all.list
   fi
   if [ -d ./usr/share/aclocal ]; then
     find ./usr/share/aclocal -type f -o -type l
+  fi
+  if [ -d ./usr/share/gir-1.0 ]; then
+    find ./usr/share/gir-1.0 -type f -o -type l
+  fi
+  if [ -d .%{glib2_multilibdir}/girepository-1.0 ]; then
+    find .%{glib2_multilibdir}/girepository-1.0 -type f -o -type l
   fi
 } | sed 's|^\.||' | LC_ALL=C sort -u > %{_builddir}/glib2-devel.list
 

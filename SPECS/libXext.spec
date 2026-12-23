@@ -12,23 +12,27 @@
 %endif
 
 Name:           libXext
-Version:        1.3.7
+Version:        1.3.6
 Release:        1.m264%{?dist}
-Summary:        X11 extension library
+Summary:        X.Org X11 Miscellaneous Extensions Library
 License:        MIT
 URL:            https://gitlab.freedesktop.org/xorg/lib/libxext
-Source0:        https://xorg.freedesktop.org/archive/individual/lib/libXext-%{version}.tar.gz
+Source0:        https://www.x.org/releases/individual/lib/libXext-%{version}.tar.xz
 
 BuildRequires:  pkgconf
 BuildRequires:  xorgproto
 BuildRequires:  libX11-devel
+BuildRequires:  xorg-util-macros
+BuildRequires:  libtool
+BuildRequires:  gettext
+BuildRequires:  perl
 
 %if "%{_target_cpu}" == "x86_64"
 Provides:       libXext.so.6()(64bit)
 %endif
 
 %description
-X11 extension library providing common X11 extensions.
+X.Org X11 Extension Library.
 
 %prep
 %setup -q -n libXext-%{version}
@@ -38,10 +42,10 @@ X11 extension library providing common X11 extensions.
 export CC="gcc -m32"
 export CXX="g++ -m32"
 export PKG_CONFIG_LIBDIR="/usr/lib/i386-linux-gnu/pkgconfig:/usr/lib/pkgconfig:/usr/share/pkgconfig"
-%configure --libdir=%{multilibdir} --disable-static
+%configure --disable-static --libdir=%{multilibdir}
 %else
 export PKG_CONFIG_LIBDIR="/usr/lib/x86_64-linux-gnu/pkgconfig:/usr/lib/pkgconfig:/usr/share/pkgconfig"
-%configure --libdir=%{multilibdir} --disable-static
+%configure --disable-static --libdir=%{multilibdir}
 %endif
 make %{?_smp_mflags}
 
@@ -72,9 +76,10 @@ Headers and libraries for developing against libXext.
 
 %files
 %license COPYING
-%doc README.md
-%{multilibdir}/libXext.so.6*
+%{multilibdir}/libXext.so.*
+%{_mandir}/*
+%{_docdir}/libXext/*.xml
 
 %changelog
-* Sat Dec 12 2026 Maqui Linux <info@maquilinux.org> - 1.3.7-1.m264
+* Thu Dec 17 2026 Maqui Linux <info@maquilinux.org> - 1.3.6-1.m264
 - Initial package for Maqui Linux 26.4

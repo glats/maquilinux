@@ -15,6 +15,7 @@ BuildRequires:  meson
 BuildRequires:  ninja
 BuildRequires:  pkgconf
 BuildRequires:  wayland
+Provides:       pkgconfig(wayland-protocols) = %{version}
 
 %description
 Wayland protocols and protocol extensions complementing the Wayland core protocol.
@@ -23,16 +24,18 @@ Wayland protocols and protocol extensions complementing the Wayland core protoco
 %setup -q -n wayland-protocols-%{version}
 
 %build
-%meson
-%meson_build
+meson setup build --prefix=%{_prefix} -Dtests=false
+meson compile -C build
 
 %install
-%meson_install
+DESTDIR=%{buildroot} meson install -C build
 
 %files
 %license COPYING
 %doc README.md
+%{_includedir}/wayland-protocols/
 %{_datadir}/wayland-protocols/
+%{_datadir}/pkgconfig/wayland-protocols.pc
 
 %changelog
 * Sat Dec 12 2026 Maqui Linux <info@maquilinux.org> - 1.50-1.m264

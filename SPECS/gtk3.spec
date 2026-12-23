@@ -14,97 +14,80 @@
 Name:           gtk3
 Version:        3.24.43
 Release:        1.m264%{?dist}
-Summary:        GTK+ 3 multi-platform toolkit
+Summary:        The GIMP Toolkit
 License:        LGPL-2.1-or-later
 URL:            https://www.gtk.org/
-Source0:        https://download.gnome.org/sources/gtk/3.24/gtk-%{version}.tar.xz
+Source0:        https://download.gnome.org/sources/gtk+/3.24/gtk+-%{version}.tar.xz
 
 BuildRequires:  meson
 BuildRequires:  ninja
 BuildRequires:  pkgconf
 BuildRequires:  glib2-devel
+BuildRequires:  gobject-introspection-devel
 BuildRequires:  cairo-devel
 BuildRequires:  pango-devel
 BuildRequires:  gdk-pixbuf-devel
 BuildRequires:  atk-devel
-BuildRequires:  libepoxy-devel
-BuildRequires:  libxkbcommon-devel
-BuildRequires:  wayland-devel
-BuildRequires:  wayland-protocols
 BuildRequires:  libX11-devel
 BuildRequires:  libXext-devel
-BuildRequires:  libXfixes-devel
-BuildRequires:  libXdamage-devel
+BuildRequires:  libXrender-devel
 BuildRequires:  libXi-devel
 BuildRequires:  libXrandr-devel
 BuildRequires:  libXcursor-devel
+BuildRequires:  libXfixes-devel
 BuildRequires:  libXcomposite-devel
-BuildRequires:  libXinerama-devel
-BuildRequires:  libxshmfence-devel
-BuildRequires:  libudev-devel
-BuildRequires:  shared-mime-info
-BuildRequires:  desktop-file-utils
-BuildRequires:  hicolor-icon-theme
-BuildRequires:  adwaita-icon-theme
-BuildRequires:  gobject-introspection-devel
+BuildRequires:  libXdamage-devel
+BuildRequires:  iso-codes
+BuildRequires:  harfbuzz-devel
+BuildRequires:  fontconfig-devel
+BuildRequires:  freetype-devel
+BuildRequires:  gettext
 
 %if "%{_target_cpu}" == "x86_64"
 Provides:       libgtk-3.so.0()(64bit)
-Provides:       libgdk-3.so.0()(64bit)
-Provides:       libgdk_pixbuf-2.0.so.0()(64bit)
 %endif
 
 %description
 GTK+ is a multi-platform toolkit for creating graphical user interfaces.
 
 %prep
-%setup -q -n gtk-%{version}
+%setup -q -n gtk+-3.24.43
 
 %build
 %if "%{_target_cpu}" == "i686"
 export CC="gcc -m32"
 export CXX="g++ -m32"
 export PKG_CONFIG_LIBDIR="/usr/lib/i386-linux-gnu/pkgconfig:/usr/lib/pkgconfig:/usr/share/pkgconfig"
-%meson \
-    -Dx11-backend=true \
-    -Dwayland-backend=true \
-    -Dbroadway-backend=true \
-    -Dprint-backends=file,lpr \
-    -Dmedia-gstreamer=disabled \
-    -Dintrospection=enabled \
-    -Ddemos=false \
-    -Dtests=false \
-    -Dman=false \
-    -Dgtk_doc=false \
-    -Dcloudproviders=disabled \
-    -Dcolord=disabled
+export GDK_PIXBUF_MODULEDIR="/usr/lib/i386-linux-gnu/gdk-pixbuf-2.0/2.10.0/loaders"
+export GDK_PIXBUF_MODULE_FILE="/usr/lib/i386-linux-gnu/gdk-pixbuf-2.0/2.10.0/loaders.cache"
 %else
 export PKG_CONFIG_LIBDIR="/usr/lib/x86_64-linux-gnu/pkgconfig:/usr/lib/pkgconfig:/usr/share/pkgconfig"
-%meson \
-    -Dx11-backend=true \
-    -Dwayland-backend=true \
-    -Dbroadway-backend=true \
-    -Dprint-backends=file,lpr \
-    -Dmedia-gstreamer=disabled \
-    -Dintrospection=enabled \
-    -Ddemos=false \
-    -Dtests=false \
-    -Dman=false \
-    -Dgtk_doc=false \
-    -Dcloudproviders=disabled \
-    -Dcolord=disabled
+export GDK_PIXBUF_MODULEDIR="/usr/lib/x86_64-linux-gnu/gdk-pixbuf-2.0/2.10.0/loaders"
+export GDK_PIXBUF_MODULE_FILE="/usr/lib/x86_64-linux-gnu/gdk-pixbuf-2.0/2.10.0/loaders.cache"
 %endif
-%meson_build
+meson setup build \
+    --prefix=/usr \
+    --libdir=%{multilibdir} \
+    --buildtype=release \
+    --wrap-mode=nofallback \
+    -Dgtk_doc=false \
+    -Dintrospection=true \
+    -Dman=false \
+    -Dtests=false \
+    -Dwayland_backend=false \
+    -Ddemos=false \
+    -Dexamples=false \
+    -Dprint_backends=file,lpr
+meson compile -C build
 
 %install
-%meson_install
+DESTDIR=%{buildroot} meson install -C build
 rm -f %{buildroot}%{multilibdir}/*.la
 
 %if "%{_target_cpu}" == "i686"
 rm -rf %{buildroot}%{_includedir}
 rm -rf %{buildroot}%{_bindir}
 rm -rf %{buildroot}%{multilibdir}/pkgconfig
-rm -rf %{buildroot}%{_libdir}/gtk-3.0
 %endif
 
 %if "%{_target_cpu}" == "x86_64" && 0%{?enable_devel}
@@ -120,25 +103,48 @@ Headers and libraries for developing against gtk3.
 %{_includedir}/gtk-3.0/
 %{multilibdir}/libgtk-3.so
 %{multilibdir}/libgdk-3.so
+%{multilibdir}/libgailutil-3.so
 %{multilibdir}/pkgconfig/gtk+-3.0.pc
 %{multilibdir}/pkgconfig/gdk-3.0.pc
 %{multilibdir}/pkgconfig/gdk-x11-3.0.pc
-%{multilibdir}/pkgconfig/gdk-wayland-3.0.pc
-%{multilibdir}/pkgconfig/gdk-broadway-3.0.pc
+%{multilibdir}/pkgconfig/gtk+-unix-print-3.0.pc
+%{multilibdir}/pkgconfig/gtk+-x11-3.0.pc
+%{multilibdir}/pkgconfig/gail-3.0.pc
 %{_datadir}/gtk-3.0/
+%{_datadir}/gir-1.0/Gtk-3.0.gir
+%{_datadir}/aclocal/gtk-3.0.m4
 %endif
 
 %files
 %license COPYING
 %doc README.md
-%{multilibdir}/libgtk-3.so.0*
-%{multilibdir}/libgdk-3.so.0*
-%{_libdir}/gtk-3.0/
-%{_bindir}/gtk-*
+%{multilibdir}/libgtk-3.so.*
+%{multilibdir}/libgdk-3.so.*
+%{multilibdir}/libgailutil-3.so.*
+%{multilibdir}/girepository-1.0/Gtk-3.0.typelib
+%{multilibdir}/girepository-1.0/Gdk-3.0.typelib
+%{multilibdir}/girepository-1.0/GdkX11-3.0.typelib
+%{_bindir}/gtk-builder-tool
+%{_bindir}/gtk-encode-symbolic-svg
+%{_bindir}/gtk-launch
+%{_bindir}/gtk-query-immodules-3.0
+%{_bindir}/gtk-query-settings
+%{_bindir}/gtk-update-icon-cache
+%{_datadir}/glib-2.0/schemas/org.gtk.Settings.*.xml
+%{_datadir}/gettext/
+%config(noreplace) %{_sysconfdir}/gtk-3.0/im-multipress.conf
 %{_datadir}/gtk-3.0/
-%{_datadir}/themes/
-%{_datadir}/icons/
+%{multilibdir}/gtk-3.0/
+%{_includedir}/gail-3.0/
+%{_datadir}/locale/*/LC_MESSAGES/gtk30*.mo
+%{_datadir}/gir-1.0/Gdk-3.0.gir
+%{_datadir}/gir-1.0/GdkX11-3.0.gir
+%{_datadir}/themes/Default/gtk-3.0/gtk-keys.css
+%{_datadir}/themes/Emacs/gtk-3.0/gtk-keys.css
 
 %changelog
-* Sat Dec 12 2026 Maqui Linux <info@maquilinux.org> - 3.24.43-1.m264
+* Fri Dec 19 2026 Maqui Linux <info@maquilinux.org> - 3.24.43-1.m264
+- Add missing files for complete GIR and immodule packaging
+
+* Thu Dec 17 2026 Maqui Linux <info@maquilinux.org> - 3.24.43-1.m264
 - Initial package for Maqui Linux 26.4

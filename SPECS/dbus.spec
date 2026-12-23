@@ -1,12 +1,26 @@
 %global debug_package %{nil}
+%global __requires_exclude ^/sbin/openrc-run$
+%global _enable_debug_packages 0
+%global __debug_install_post %{nil}
+%global __os_install_post %{nil}
+
+%if "%{_target_cpu}" == "i686"
+%global multilibdir /usr/lib/i386-linux-gnu
+%global enable_devel 0
+%else
+%global multilibdir /usr/lib/x86_64-linux-gnu
+%global enable_devel 1
+%endif
 
 Name:           dbus
 Version:        1.16.6
-Release:        1.m264%{?dist}
+Release:        4.m264%{?dist}
 Summary:        D-Bus message bus system
 License:        GPL-2.0-or-later AND AFL-2.1
 URL:            https://dbus.freedesktop.org/
 Source0:        https://dbus.freedesktop.org/releases/dbus/dbus-%{version}.tar.xz
+Requires(pre):  shadow
+Requires(pre):  maquilinux
 Source1:        dbus.initd
 
 BuildRequires:  gcc
@@ -17,6 +31,9 @@ BuildRequires:  maquilinux-macros
 Requires:       expat
 Requires:       libcap
 Requires:       maquilinux-macros
+Provides:       user(dbus)
+Provides:       group(dbus)
+Requires:       openrc
 
 %description
 D-Bus is a message bus system, a simple way for applications to talk to
@@ -28,52 +45,21 @@ libraries for applications to use D-Bus.
 
 %build
 %if "%{_target_cpu}" == "i686"
-mkdir -p build32
-cd build32
-CC="gcc -m32" CXX="g++ -m32" \
-../configure \
-    --prefix=%{_prefix} \
-    --sysconfdir=/etc \
-    --localstatedir=/var \
-    --libdir=/usr/lib/i386-linux-gnu \
-    --disable-static \
-    --disable-doxygen-docs \
-    --disable-xml-docs \
-    --enable-user-session \
-    --with-system-pid-file=/run/dbus/pid \
-    --with-system-socket=/run/dbus/system_bus_socket \
-    --with-dbus-user=dbus
-make %{?_smp_mflags}
-cd ..
+export CC="gcc -m32"
+export CXX="g++ -m32"
+export PKG_CONFIG_LIBDIR="/usr/lib/i386-linux-gnu/pkgconfig:/usr/lib/pkgconfig:/usr/share/pkgconfig"
+%meson -Ddoxygen_docs=disabled -Dxml_docs=disabled -Duser_session=true -Dsystem_pid_file=/run/dbus/pid -Dsystem_socket=/run/dbus/system_bus_socket -Ddbus_user=dbus
 %else
-mkdir -p build
-cd build
-../configure \
-    --prefix=%{_prefix} \
-    --sysconfdir=/etc \
-    --localstatedir=/var \
-    --libdir=/usr/lib/x86_64-linux-gnu \
-    --disable-static \
-    --disable-doxygen-docs \
-    --disable-xml-docs \
-    --enable-user-session \
-    --with-system-pid-file=/run/dbus/pid \
-    --with-system-socket=/run/dbus/system_bus_socket \
-    --with-dbus-user=dbus
-make %{?_smp_mflags}
-cd ..
+export PKG_CONFIG_LIBDIR="/usr/lib/x86_64-linux-gnu/pkgconfig:/usr/lib/pkgconfig:/usr/share/pkgconfig"
+%meson -Ddoxygen_docs=disabled -Dxml_docs=disabled -Duser_session=true -Dsystem_pid_file=/run/dbus/pid -Dsystem_socket=/run/dbus/system_bus_socket -Ddbus_user=dbus
 %endif
-
+%meson_build
 %install
-rm -rf %{buildroot}
-
 %if "%{_target_cpu}" == "i686"
-cd build32
-make DESTDIR=%{buildroot} install
+%meson_install
 cd ..
 %else
-cd build
-make DESTDIR=%{buildroot} install
+%meson_install
 cd ..
 %endif
 
@@ -92,6 +78,7 @@ install -d -m 0755 %{buildroot}/etc/dbus-1/session.d
 # Remove systemd units
 rm -rf %{buildroot}/usr/lib/systemd
 
+rm -f %{buildroot}%{_datadir}/info/dir
 cd %{buildroot}
 find . \( -type f -o -type l \) -printf '/%%P\n' | LC_ALL=C sort | awk '
     $0 == "/etc/init.d/dbus" { print; next }
@@ -112,11 +99,35 @@ getent passwd dbus >/dev/null || useradd -r -g dbus -d / -s /usr/sbin/nologin db
 %postun
 %maqui_service_restart $1 dbus
 
+%if "%{_target_cpu}" == "x86_64" && 0%{?enable_devel}
+%package devel
+Summary:        Development files for dbus
+Requires:       %{name}%{?_isa} = %{version}-%{release}
+
+%description devel
+Headers and libraries for developing against dbus.
+
+%files devel
+%{_includedir}/dbus-1.0/
+%{multilibdir}/dbus-1.0/
+%{multilibdir}/libdbus-1.so
+%{multilibdir}/pkgconfig/dbus-1.pc
+%endif
+
 %files -f %{_builddir}/dbus-files.list
 %defattr(-,root,root,-)
 %dir %attr(0755,dbus,dbus) /run/dbus
 
 %changelog
+* Wed Dec 23 2026 Maqui Linux <info@maquilinux.org> - %{version}-4.m264
+- Run dbus-daemon in the background under OpenRC; the foreground daemon kept the service from ever finishing starting
+
+* Wed Dec 23 2026 Maqui Linux <info@maquilinux.org> - %{version}-3.m264
+- Install the accounts database package before the %pre scriptlet adds the service account; installing it later replaced the account
+
+* Wed Dec 23 2026 Maqui Linux <info@maquilinux.org> - %{version}-2.m264
+- Require shadow before the user and group creating %pre scriptlet runs
+
 * Sat Dec 12 2026 Maqui Linux <info@maquilinux.org> - 1.16.6-1.m264
 - Initial Maqui Linux release with m264 tag
 - OpenRC service enabled at default runlevel

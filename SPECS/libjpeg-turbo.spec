@@ -17,11 +17,11 @@ Release:        1.m264%{?dist}
 Summary:        SIMD-accelerated JPEG codec library
 License:        BSD-3-Clause
 URL:            https://libjpeg-turbo.org/
-Source0:        https://downloads.sourceforge.net/libjpeg-turbo/libjpeg-turbo-%{version}.tar.gz
+Source0:        https://github.com/libjpeg-turbo/libjpeg-turbo/releases/download/%{version}/libjpeg-turbo-%{version}.tar.gz
 
 BuildRequires:  cmake
 BuildRequires:  ninja
-BuildRequires:  nasm
+
 
 %if "%{_target_cpu}" == "x86_64"
 Provides:       libjpeg.so.62()(64bit)
@@ -39,10 +39,10 @@ libjpeg-turbo is a SIMD-accelerated JPEG codec library.
 export CC="gcc -m32"
 export CXX="g++ -m32"
 export PKG_CONFIG_LIBDIR="/usr/lib/i386-linux-gnu/pkgconfig:/usr/lib/pkgconfig:/usr/share/pkgconfig"
-cmake -B build -DCMAKE_INSTALL_PREFIX=%{_prefix} -DCMAKE_INSTALL_LIBDIR=%{multilibdir} -DENABLE_STATIC=OFF -DWITH_SIMD=ON
+cmake -B build -DCMAKE_INSTALL_PREFIX=%{_prefix} -DCMAKE_INSTALL_LIBDIR=%{multilibdir} -DENABLE_STATIC=OFF -DWITH_SIMD=OFF
 %else
 export PKG_CONFIG_LIBDIR="/usr/lib/x86_64-linux-gnu/pkgconfig:/usr/lib/pkgconfig:/usr/share/pkgconfig"
-cmake -B build -DCMAKE_INSTALL_PREFIX=%{_prefix} -DCMAKE_INSTALL_LIBDIR=%{multilibdir} -DENABLE_STATIC=OFF -DWITH_SIMD=ON
+cmake -B build -DCMAKE_INSTALL_PREFIX=%{_prefix} -DCMAKE_INSTALL_LIBDIR=%{multilibdir} -DENABLE_STATIC=OFF -DWITH_SIMD=OFF
 %endif
 cmake --build build -- %{?_smp_mflags}
 
@@ -75,11 +75,13 @@ Headers and libraries for developing against libjpeg-turbo.
 %{multilibdir}/libturbojpeg.so
 %{multilibdir}/pkgconfig/libjpeg.pc
 %{multilibdir}/pkgconfig/libturbojpeg.pc
+%{multilibdir}/cmake/libjpeg-turbo/
 %endif
 
 %files
 %license LICENSE.md
 %doc README.md
+%{_docdir}/libjpeg-turbo/
 %{multilibdir}/libjpeg.so.62*
 %{multilibdir}/libturbojpeg.so.0*
 %{_bindir}/cjpeg
@@ -88,7 +90,11 @@ Headers and libraries for developing against libjpeg-turbo.
 %{_bindir}/rdjpgcom
 %{_bindir}/wrjpgcom
 %{_bindir}/tjbench
-
+%{_mandir}/man1/cjpeg.1
+%{_mandir}/man1/djpeg.1
+%{_mandir}/man1/jpegtran.1
+%{_mandir}/man1/rdjpgcom.1
+%{_mandir}/man1/wrjpgcom.1
 %changelog
 * Sat Dec 12 2026 Maqui Linux <info@maquilinux.org> - 3.0.2-1.m264
 - Initial package for Maqui Linux 26.4

@@ -14,13 +14,13 @@ BuildRequires:  meson
 BuildRequires:  ninja
 BuildRequires:  pkgconfig
 BuildRequires:  glib2-devel
-BuildRequires:  alsa-lib-devel
+BuildRequires:  alsa-lib
 BuildRequires:  libudev-devel
 BuildRequires:  dbus-devel
 BuildRequires:  maquilinux-macros
 Requires:       glib2
 Requires:       alsa-lib
-Requires:       libudev
+Requires:       udev
 Requires:       dbus
 Requires:       maquilinux-macros
 
@@ -42,7 +42,10 @@ meson setup .. \
     --libexecdir=/usr/lib/i386-linux-gnu/pipewire-0.3 \
     --sysconfdir=/etc \
     --localstatedir=/var \
-    -Dsystemd=disabled \
+    -Dlibsystemd=disabled \
+    -Dsystemd-system-service=disabled \
+    -Dsystemd-user-service=disabled \
+    -Dlogind=disabled \
     -Dudevrulesdir=/usr/lib/udev/rules.d \
     -Dsession-managers=[] \
     -Ddocs=disabled \
@@ -62,7 +65,10 @@ meson setup .. \
     --libexecdir=/usr/lib/x86_64-linux-gnu/pipewire-0.3 \
     --sysconfdir=/etc \
     --localstatedir=/var \
-    -Dsystemd=disabled \
+    -Dlibsystemd=disabled \
+    -Dsystemd-system-service=disabled \
+    -Dsystemd-user-service=disabled \
+    -Dlogind=disabled \
     -Dudevrulesdir=/usr/lib/udev/rules.d \
     -Dsession-managers=[] \
     -Ddocs=disabled \

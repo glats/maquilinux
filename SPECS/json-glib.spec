@@ -1,5 +1,11 @@
+%if "%{_target_cpu}" == "i686"
+%global multilibdir /usr/lib/i386-linux-gnu
+%else
+%global multilibdir /usr/lib/x86_64-linux-gnu
+%endif
+
 Name:           json-glib
-Version:        1.10.4
+Version:        1.10.6
 Release:        1.m264%{?dist}
 Summary:        JSON parser for GLib-based libraries
 License:        LGPL-2.1-or-later
@@ -8,8 +14,8 @@ Source0:        https://download.gnome.org/sources/json-glib/1.10/json-glib-%{ve
 BuildRequires:  gcc
 BuildRequires:  meson
 BuildRequires:  pkgconfig
-BuildRequires:  pkgconfig(glib-2.0)
-BuildRequires:  pkgconfig(gio-2.0)
+BuildRequires:  glib2-devel
+
 %description
 JSON-GLib provides a full-featured JSON parser using GLib and GObject APIs.
 It supports serialization and deserialization of GObject instances to and
@@ -25,22 +31,26 @@ Development files for json-glib including headers and pkgconfig files.
 %build
 %meson \
     -Dintrospection=enabled \
-    -Dman=true \
-    -Ddocumentation=false
+    -Dman=false \
+    -Dtests=false \
+    -Dinstalled_tests=false \
+    -Ddocumentation=disabled
 %meson_build
 %install
 %meson_install
 %files
 %license COPYING
 %doc README.md
-%{_libdir}/libjson-glib-1.0.so.*
-%{_mandir}/man3/json-*.3*
+%{multilibdir}/libjson-glib-1.0.so.*
+%{_bindir}/json-glib-format
+%{_bindir}/json-glib-validate
+%{_datadir}/locale/*/LC_MESSAGES/json-glib-1.0.mo
 %files devel
 %{_includedir}/json-glib-1.0
-%{_libdir}/libjson-glib-1.0.so
-%{_libdir}/pkgconfig/json-glib-1.0.pc
+%{multilibdir}/libjson-glib-1.0.so
+%{multilibdir}/pkgconfig/json-glib-1.0.pc
 %{_datadir}/gir-1.0/Json-1.0.gir
-%{_datadir}/gtk-doc/html/json-glib
+%{multilibdir}/girepository-1.0/Json-1.0.typelib
 %changelog
 * Thu Dec 12 2026 Maqui Linux <maintainers@maquilinux.org> - 1.10.4-1.m264
 - Initial package for Maqui Linux

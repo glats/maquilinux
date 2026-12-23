@@ -17,7 +17,7 @@ Release:        1.m264%{?dist}
 Summary:        Input device management and event handling library
 License:        MIT
 URL:            https://wayland.freedesktop.org/libinput/
-Source0:        https://gitlab.freedesktop.org/libinput/libinput/-/archive/%{version}/libinput-%{version}.tar.gz
+Source0:        libinput-%{version}.tar.gz
 
 BuildRequires:  meson
 BuildRequires:  ninja
@@ -80,6 +80,11 @@ Headers and libraries for developing against libinput.
 %{multilibdir}/libinput.so.10*
 %{_bindir}/libinput*
 %{_prefix}/lib/udev/rules.d/
+%{_prefix}/lib/udev/libinput-*
+%{_libexecdir}/libinput/
+%{_datadir}/libinput/
+%{_datadir}/zsh/site-functions/_libinput
+%{_mandir}/man1/libinput*.1*
 
 %changelog
 * Sat Dec 12 2026 Maqui Linux <info@maquilinux.org> - 1.32.0-1.m264

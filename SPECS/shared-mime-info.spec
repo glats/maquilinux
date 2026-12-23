@@ -24,11 +24,7 @@ BuildRequires:  ninja
 BuildRequires:  pkgconf
 BuildRequires:  libxml2-devel
 BuildRequires:  glib2-devel
-BuildRequires:  itstool
 
-%if "%{_target_cpu}" == "x86_64"
-Provides:       libshared-mime-info.so()(64bit)
-%endif
 
 %description
 Freedesktop.org shared MIME info database.
@@ -58,26 +54,16 @@ rm -rf %{buildroot}%{_bindir}
 rm -rf %{buildroot}%{multilibdir}/pkgconfig
 %endif
 
-%if "%{_target_cpu}" == "x86_64" && 0%{?enable_devel}
-%package devel
-Summary:        Development files for shared-mime-info
-Requires:       %{name}%{?_isa} = %{version}-%{release}
-
-%description devel
-Headers and libraries for developing against shared-mime-info.
-
-%files devel
-%license COPYING
-%{_includedir}/shared-mime-info/
-%{multilibdir}/libshared-mime-info.so
-%{multilibdir}/pkgconfig/shared-mime-info.pc
-%endif
-
 %files
 %license COPYING
 %doc README.md
 %{_datadir}/mime/
 %{_bindir}/update-mime-database
+%{_mandir}/man1/update-mime-database.1
+%{_datadir}/pkgconfig/shared-mime-info.pc
+%{_datadir}/locale/*/LC_MESSAGES/shared-mime-info.mo
+%{_datadir}/gettext/its/shared-mime-info.its
+%{_datadir}/gettext/its/shared-mime-info.loc
 
 %changelog
 * Sat Dec 12 2026 Maqui Linux <info@maquilinux.org> - 2.4-1.m264

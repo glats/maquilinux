@@ -1,5 +1,3 @@
-%define libcap_version 2.77
-
 %global debug_package %{nil}
 %global _enable_debug_packages 0
 %global __debug_install_post %{nil}
@@ -14,8 +12,8 @@
 %endif
 
 Name:           libcap
-Version:        %{libcap_version}
-Release:        1.m264%{?dist}
+Version:        2.77
+Release:        2.m264%{?dist}
 Summary:        POSIX capabilities library and tools
 
 %if "%{_target_cpu}" == "x86_64"
@@ -51,7 +49,7 @@ sed -i '/install -m.*STA/d' libcap/Makefile
 
 %build
 %if "%{_target_cpu}" == "i686"
-GOLANG=no make CC="gcc -m32 -march=i686" %{?_smp_mflags}
+GOLANG=no make CC="gcc -m32 -march=i686" PAM_CAP=no %{?_smp_mflags}
 %else
 # 64-bit build. Place libraries under the multiarch directory.
 GOLANG=no make prefix=%{_prefix} \
@@ -60,16 +58,20 @@ GOLANG=no make prefix=%{_prefix} \
 %endif
 
 %check
-# Upstream tests; run only for the 64-bit build tree. Do not fail the
-# build in this minimal environment.
+# Upstream tests. The 32-bit tree must be tested with the same compiler it
+# was built with, otherwise the default toolchain links 64-bit objects.
+%if "%{_target_cpu}" == "i686"
+GOLANG=no make CC="gcc -m32 -march=i686" PAM_CAP=no test || :
+%else
 GOLANG=no make test || :
+%endif
 
 %install
 rm -rf %{buildroot}
 
 %if "%{_target_cpu}" == "i686"
 # Install only libraries for 32-bit under the multiarch libdir
-GOLANG=no make CC="gcc -m32 -march=i686" \
+GOLANG=no make CC="gcc -m32 -march=i686" PAM_CAP=no \
     lib=lib/i386-linux-gnu \
     prefix=%{_prefix} \
     DESTDIR=%{buildroot} \
@@ -107,6 +109,9 @@ cd %{buildroot}
   if [ -d ./usr/share/man ]; then
     find ./usr/share/man -type f -o -type l
   fi
+  if [ -d .%{libcap_multilibdir}/security ]; then
+    find .%{libcap_multilibdir}/security -type f -o -type l
+  fi
 } | sed 's|^\.||' | sed -e 's|//\+|/|g' -e 's|/\+$||' | LC_ALL=C sort -u > %{_builddir}/libcap-runtime.list
 
 %if %{libcap_enable_devel}
@@ -143,5 +148,11 @@ cd %{buildroot}
 %{_sbindir}/ldconfig
 
 %changelog
+* Mon Dec 21 2026 Maqui Linux <info@maquilinux.org> - 2.77-2.m264
+- Rebuild so pkgconfig(libcap) and pkgconfig(libpsx) are generated from the
+  multiarch pkgconfig directory.
+- Package pam_cap.so, which the build produces once PAM headers are present,
+  and skip it for the 32-bit build where no 32-bit PAM library exists.
+
 * Tue Dec 23 2025 Juan Cuzmar <juan.cuzmar.s@gmail.com> - 2.77-1.m264
 - Initial RPM packaging for Libcap with multiarch layout.

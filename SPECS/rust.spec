@@ -1,4 +1,5 @@
-%define pkg_version 1.84.0
+%define pkg_version 1.85.0
+%define pkg_stage0_version 1.84.0
 
 # Disable debuginfo in bootstrap/minimal chroot
 %global debug_package %{nil}
@@ -24,11 +25,11 @@ Summary:        Rust compiler and standard library (self-hosted bootstrap)
 License:        MIT OR Apache-2.0
 URL:            https://rust-lang.org
 Source0:        https://static.rust-lang.org/dist/rustc-%{version}-src.tar.xz
-Source1:        https://static.rust-lang.org/dist/rust-1.83.0-x86_64-unknown-linux-gnu.tar.xz
+Source1:        https://static.rust-lang.org/dist/rust-%{pkg_stage0_version}-x86_64-unknown-linux-gnu.tar.xz
 
 # SHA256 checksums (verified in %%prep)
-%define sha256_src bc2c1639f26814c7b17a323992f1e08c3b01fe88cdff9a27d951987d886e00b3
-%define sha256_stage0 b6467a0e8a6c5dca35269785c994e4d80d89754d6c600162cc9146f90c87ee08
+%define sha256_src d542c397217b5ba5bac7eb274f5ca62d031f61842c3ba4cc5328c709c38ea1e7
+%define sha256_stage0 73aca7e08720b7bf28beee8f2370c6aef961aa87e9674989f5ce62ec2f95dcfd
 
 # Stage0 binary is x86_64 only; i686 builds will cross-compile using stage0 from x86_64
 ExclusiveArch: x86_64 i686
@@ -53,6 +54,8 @@ Provides rustc, cargo, and standard library for x86_64 and i686 multilib.
 
 %package rustc
 Summary:        Rust compiler
+Provides:       rustc = %{version}-%{release}
+Provides:       rustc%{?_isa} = %{version}-%{release}
 Requires:       rust-std%{?_isa} = %{version}-%{release}
 
 %description rustc
@@ -60,6 +63,8 @@ The Rust compiler (rustc).
 
 %package cargo
 Summary:        Rust package manager
+Provides:       cargo = %{version}-%{release}
+Provides:       cargo%{?_isa} = %{version}-%{release}
 Requires:       rustc%{?_isa} = %{version}-%{release}
 Requires:       rust-std%{?_isa} = %{version}-%{release}
 
@@ -95,16 +100,16 @@ tar -xf %{SOURCE1}
 popd
 
 # Copy std library to rustc sysroot for cargo builds
-if [ -d bootstrap-stage0/rust-1.83.0-x86_64-unknown-linux-gnu/rust-std-x86_64-unknown-linux-gnu ]; then
-    mkdir -p bootstrap-stage0/rust-1.83.0-x86_64-unknown-linux-gnu/rustc/lib/rustlib/x86_64-unknown-linux-gnu
-    cp -r bootstrap-stage0/rust-1.83.0-x86_64-unknown-linux-gnu/rust-std-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-unknown-linux-gnu/lib \
-        bootstrap-stage0/rust-1.83.0-x86_64-unknown-linux-gnu/rustc/lib/rustlib/x86_64-unknown-linux-gnu/
+if [ -d bootstrap-stage0/rust-%{pkg_stage0_version}-x86_64-unknown-linux-gnu/rust-std-x86_64-unknown-linux-gnu ]; then
+    mkdir -p bootstrap-stage0/rust-%{pkg_stage0_version}-x86_64-unknown-linux-gnu/rustc/lib/rustlib/x86_64-unknown-linux-gnu
+    cp -r bootstrap-stage0/rust-%{pkg_stage0_version}-x86_64-unknown-linux-gnu/rust-std-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-unknown-linux-gnu/lib \
+        bootstrap-stage0/rust-%{pkg_stage0_version}-x86_64-unknown-linux-gnu/rustc/lib/rustlib/x86_64-unknown-linux-gnu/
 fi
 
 # Create unified stage0 directory for --local-rust-root (expects bin/rustc and bin/cargo)
 mkdir -p bootstrap-stage0/stage0/bin
-ln -sf ../../rust-1.83.0-x86_64-unknown-linux-gnu/rustc/bin/rustc bootstrap-stage0/stage0/bin/rustc
-ln -sf ../../rust-1.83.0-x86_64-unknown-linux-gnu/cargo/bin/cargo bootstrap-stage0/stage0/bin/cargo
+ln -sf ../../rust-%{pkg_stage0_version}-x86_64-unknown-linux-gnu/rustc/bin/rustc bootstrap-stage0/stage0/bin/rustc
+ln -sf ../../rust-%{pkg_stage0_version}-x86_64-unknown-linux-gnu/cargo/bin/cargo bootstrap-stage0/stage0/bin/cargo
 
 %build
 # Bootstrap: use stage0 binary tarball as seed
@@ -113,7 +118,7 @@ export RUST_BOOTSTRAP_ROOT="%{_builddir}/rustc-%{version}-src/bootstrap-stage0/s
 export RUSTFLAGS="-C linker=gcc"
 export CARGO_HOME="%{_builddir}/cargo-home"
 export RUSTC_BOOTSTRAP=1
-export LD_LIBRARY_PATH="%{_builddir}/rustc-%{version}-src/bootstrap-stage0/rust-1.83.0-x86_64-unknown-linux-gnu/rustc/lib:$LD_LIBRARY_PATH"
+export LD_LIBRARY_PATH="%{_builddir}/rustc-%{version}-src/bootstrap-stage0/rust-%{pkg_stage0_version}-x86_64-unknown-linux-gnu/rustc/lib:$LD_LIBRARY_PATH"
 export LC_ALL=C
 export LANG=C
 
@@ -224,6 +229,10 @@ find . \( -type f -o -type l \) | sed 's|^\.||' | sed -e 's|//\+|/|g' -e 's|/\+$
 %defattr(-,root,root)
 
 %changelog
+* Wed Dec 16 2026 Maqui Linux <dev@maquilinux.org> - 1.85.0-1.m264
+- Updated to Rust 1.85.0
+- Updated stage0 to Rust 1.84.0
+
 * Fri Apr 18 2026 Maqui Linux <dev@maquilinux.org> - 1.84.0-1.m264
 - Updated to Rust 1.84.0
 - Use system LLVM 19 instead of bundled LLVM to avoid GCC 15 compatibility issues

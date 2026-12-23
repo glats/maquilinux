@@ -15,7 +15,7 @@
 
 Name:           lz4
 Version:        %{lz4_version}
-Release:        2.m264%{?dist}
+Release:        3.m264%{?dist}
 Summary:        LZ4 - extremely fast compression algorithm
 
 %if "%{_target_cpu}" == "x86_64"
@@ -30,6 +30,7 @@ Source0:        https://github.com/lz4/lz4/releases/download/v%{version}/lz4-%{v
 %package devel
 Summary:        Development files for lz4
 Requires:       %{name}%{?_isa} = %{version}-%{release}
+Provides:       pkgconfig(liblz4) = %{version}
 
 %description devel
 Headers, pkg-config metadata, and the unversioned shared library symlink
@@ -129,6 +130,9 @@ cd %{buildroot}
 %postun -p %{_sbindir}/ldconfig
 
 %changelog
+* Tue Dec 22 2026 Maqui Linux <info@maquilinux.org> - 1.10.0-3.m264
+- Provide pkgconfig(liblz4) from the devel subpackage
+
 * Mon Dec 14 2026 Maqui Linux <info@maquilinux.org> - 1.10.0-2.m264
 - Run ldconfig as the scriptlet interpreter so installing lz4 needs no /bin/sh
 

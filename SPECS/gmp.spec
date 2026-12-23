@@ -1,3 +1,4 @@
+%global source0_sha256 a3c2b80201b89e68616f4ad30bc66aee4927c3ce50e33929ca819d5c43538898
 %define gmp_version 6.3.0
 
 %global debug_package %{nil}
@@ -14,8 +15,8 @@
 %endif
 
 Name:           gmp
-Version:        %{gmp_version}
-Release:        2.m264%{?dist}
+Version:        6.3.0
+Release:        3.m264%{?dist}
 Summary:        GNU multiple precision arithmetic library
 
 %if "%{_target_cpu}" == "x86_64"
@@ -43,6 +44,7 @@ precision integers, rational numbers, and floating-point numbers. It
 includes both C and C++ interfaces.
 
 %prep
+echo "%{source0_sha256}  %{SOURCE0}" | sha256sum -c -
 %setup -q -n gmp-%{version}
 
 # Adjust configure for gcc-15 and later, per upstream/Maqui Linuxguidance
@@ -217,6 +219,9 @@ cd %{buildroot}
 %postun -p %{_sbindir}/ldconfig
 
 %changelog
+* Wed Dec 23 2026 Maqui Linux <info@maquilinux.org> - %{version}-3.m264
+- Rebuild signed by the pinned release key; pin the source checksum
+
 * Mon Dec 14 2026 Maqui Linux <info@maquilinux.org> - 6.3.0-2.m264
 - Run ldconfig as the scriptlet interpreter so installing gmp needs no /bin/sh
 

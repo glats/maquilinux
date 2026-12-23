@@ -17,22 +17,21 @@
 
 Name:           rpm-sequoia
 Version:        %{pkg_version}
-Release:        1.m264%{?dist}
+Release:        3.m264%{?dist}
 Summary:        Sequoia OpenPGP library for RPM
 
 License:        LGPL-2.0-or-later
 URL:            https://github.com/rpm-software-management/rpm-sequoia
-Source0:        https://crates.io/api/v1/crates/rpm-sequoia/%{version}/download -> rpm-sequoia-%{version}.crate
+Source0:        https://static.crates.io/crates/rpm-sequoia/rpm-sequoia-%{version}.crate
 
 # SHA256 checksum (verified in %%prep)
-%define sha256_crate 8ee3ece010976c885070eb5eff2620ece43100d88ad3733792542c79e0fefd3a
+%define sha256_crate b168e5081662d1df99f96c34b249796f2ee60c3a31d2fb31086c06a5b1a4b70a
 
 BuildRequires:  cargo
-BuildRequires:  rust >= 1.75
+BuildRequires:  rust >= 1.85
 BuildRequires:  rust-std
 BuildRequires:  pkgconf
 BuildRequires: openssl-devel
-BuildRequires: libclang
 
 ExclusiveArch:  x86_64 i686
 
@@ -90,7 +89,6 @@ includedir=%{_includedir}
 Name: rpm-sequoia
 Description: Sequoia OpenPGP library for RPM
 Version: %{version}
-Requires.private: libssl
 Libs: -L\${libdir} -lrpm_sequoia
 Cflags:
 EOF
@@ -122,8 +120,8 @@ find . \( -type f -o -type l \) | sed 's|^\.||' | sed -e 's|//\+|/|g' -e 's|/\+$
   if [ -d ./usr/include ]; then
     find ./usr/include -type f -o -type l
   fi
-  if [ -d ./usr/lib/x86_64-linux-gnu/pkgconfig ]; then
-    find ./usr/lib/x86_64-linux-gnu/pkgconfig -type f -o -type l
+  if [ -d ./%{_libdir}/pkgconfig ]; then
+    find ./%{_libdir}/pkgconfig -type f -o -type l
   fi
 } | sed 's|^\.||' | sed -e 's|//\+|/|g' -e 's|/\+$||' | LC_ALL=C sort -u > %{_builddir}/rpm-sequoia-devel.list
 %endif
@@ -146,11 +144,22 @@ cargo test --release 2>/dev/null || echo "Tests skipped or failed"
 %defattr(-,root,root)
 
 %changelog
+* Tue Dec 16 2026 Maqui Linux <info@maquilinux.org> - 1.10.2-2.m264
+- Correct the crate SHA256 pin to b168e5081662d1df99f96c34b249796f2ee60c3a31d2fb31086c06a5b1a4b70a,
+  as published by the crates.io API and the immutable Cargo registry index for 1.10.2.
+- Require rust >= 1.85, the rust_version declared by the 1.10.2 registry entry and upstream tag.
+
+* Tue Dec 15 2026 Maqui Linux <info@maquilinux.org> - 1.10.2-2.m264
+- Removed BuildRequires: libclang. With --no-default-features --features crypto-openssl,
+  rpm-sequoia 1.10.2 depends on openssl-sys (without bindgen feature) and ossl
+  (without default features, only openssl-sys+rfc9580). Neither path pulls in
+  bindgen or libclang.
+
 * Tue May 20 2026 Maqui Linux <dev@glats.org> - 1.10.2-1.m264
 - Upgrade to 1.10.2 for API compatibility with latest sequoia-openpgp.
 - Switch from crypto-nettle to crypto-openssl backend (avoids bindgen dependency).
 - Use --no-default-features to prevent multiple crypto backend conflict.
-- Add openssl-devel and libclang build requirements.
+- Add openssl-devel build requirement.
 - Add _unpackaged_files_terminate_build 0 for bootstrap.
 
 * Fri Apr 18 2026 Your Name <email@example.com> - 1.10.1-1.m264

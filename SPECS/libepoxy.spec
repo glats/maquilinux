@@ -17,7 +17,7 @@ Release:        1.m264%{?dist}
 Summary:        OpenGL function pointer management library
 License:        MIT
 URL:            https://github.com/anholt/libepoxy
-Source0:        https://github.com/anholt/libepoxy/releases/download/%{version}/libepoxy-%{version}.tar.xz
+Source0:        https://download.gnome.org/sources/libepoxy/1.5/libepoxy-%{version}.tar.xz
 
 BuildRequires:  meson
 BuildRequires:  ninja
@@ -40,10 +40,10 @@ Epoxy is a library for handling OpenGL function pointer management.
 export CC="gcc -m32"
 export CXX="g++ -m32"
 export PKG_CONFIG_LIBDIR="/usr/lib/i386-linux-gnu/pkgconfig:/usr/lib/pkgconfig:/usr/share/pkgconfig"
-%meson -Degl=yes -Dglx=yes -Dx11=yes -Dtests=false
+%meson -Degl=auto -Dglx=auto -Dx11=true -Dtests=false
 %else
 export PKG_CONFIG_LIBDIR="/usr/lib/x86_64-linux-gnu/pkgconfig:/usr/lib/pkgconfig:/usr/share/pkgconfig"
-%meson -Degl=yes -Dglx=yes -Dx11=yes -Dtests=false
+%meson -Degl=auto -Dglx=auto -Dx11=true -Dtests=false
 %endif
 %meson_build
 

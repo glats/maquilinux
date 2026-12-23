@@ -14,7 +14,7 @@
 
 Name:           nettle
 Version:        3.10
-Release:        1.m264%{?dist}
+Release:        2.m264%{?dist}
 Summary:        A low-level cryptographic library
 
 License:        LGPL-3.0-or-later AND GPL-2.0-or-later
@@ -149,6 +149,8 @@ find . \( -type f -o -type l \) | sed 's|^\.||' | sed -e 's|//\+|/|g' -e 's|/\+$
 %endif
 
 %changelog
+* Tue Dec 22 2026 Maqui Linux <info@maquilinux.org> - 3.10-2.m264
+- Rebuild so pkgconfig() Provides are generated
 * Sun Apr 19 2026 Maqui Linux <security@maqui-linux.org> - 3.10-1.m264
 - Initial build for Maqui Linux 26.4
 - Gen3 template: pkg_multilibdir, generated file lists, multiarch

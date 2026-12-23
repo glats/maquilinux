@@ -3,7 +3,7 @@
 
 Name:           lua
 Version:        5.4.8
-Release:        2.m264%{?dist}
+Release:        3.m264%{?dist}
 Summary:        Lightweight, embeddable scripting language
 License:        MIT
 URL:            https://www.lua.org
@@ -13,6 +13,7 @@ BuildRequires:  make
 BuildRequires:  readline-devel
 BuildRequires:  ncurses-devel
 Requires:       readline
+Provides:       liblua.so.5.4()(64bit)
 
 %description
 Lua is a lightweight, embeddable scripting language designed for
@@ -26,7 +27,7 @@ requiring a fast and powerful scripting capability.
 %build
 make MYCFLAGS="-fPIC" MYLDFLAGS="-L/usr/lib/x86_64-linux-gnu" linux-readline
 cd src
-gcc -shared -o liblua.so.5.4.8 -Wl,--whole-archive liblua.a -Wl,--no-whole-archive -ldl -lm -lreadline -lncurses
+gcc -shared -o liblua.so.5.4.8 -Wl,-soname,liblua.so.5.4 -Wl,--whole-archive liblua.a -Wl,--no-whole-archive -ldl -lm -lreadline -lncurses
 ln -sf liblua.so.5.4.8 liblua.so.5.4
 ln -sf liblua.so.5.4.8 liblua.so
 

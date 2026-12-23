@@ -8,15 +8,20 @@ depend() {
 }
 
 start() {
-	local dev rc
+	local dev rc serial
 
-	dev="$(blkid -L MAQUI_PROBE 2>/dev/null)" || dev=""
-	if [ -n "$dev" ]; then
-		mkdir -p /run/maqui-probe
-		mount -o ro "$dev" /run/maqui-probe
-		sh /run/maqui-probe/probe.sh > /dev/console 2>&1
-		poweroff
-		return 0
+	if [ -e /sys/class/dmi/id/product_serial ]; then
+		read -r serial < /sys/class/dmi/id/product_serial
+		if [ "$serial" = "MAQUI_QA_PROBE" ]; then
+			dev="$(blkid -L MAQUI_PROBE 2>/dev/null)" || dev=""
+			if [ -n "$dev" ]; then
+				mkdir -p /run/maqui-probe
+				mount -o ro "$dev" /run/maqui-probe
+				sh /run/maqui-probe/probe.sh > /dev/console 2>&1
+				poweroff
+				return 0
+			fi
+		fi
 	fi
 
 	if grep -q 'maqui.autoinstall' /proc/cmdline; then

@@ -76,6 +76,7 @@ Headers and libraries for developing against libXcursor.
 %license COPYING
 %doc README.md
 %{multilibdir}/libXcursor.so.1*
+%{_mandir}/*
 
 %changelog
 * Sat Dec 12 2026 Maqui Linux <info@maquilinux.org> - 1.2.3-1.m264

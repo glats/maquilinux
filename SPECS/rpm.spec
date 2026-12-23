@@ -1,6 +1,6 @@
 Name:           rpm
 Version:        6.0.1
-Release: 4.m264%{?dist}
+Release:        5.m264%{?dist}
 Summary:        The RPM Package Manager
 
 ExclusiveArch:  x86_64
@@ -17,8 +17,6 @@ Provides:       librpm.so.10()(64bit)
 Provides:       librpmio.so.10()(64bit)
 Provides:       librpmbuild.so.10()(64bit)
 Provides:       librpmsign.so.10()(64bit)
-# Lua is bundled with rpm build, provide soname temporarily
-Provides:       liblua.so.5.4()(64bit)
 
 %global _unpackaged_files_terminate_build 0
 
@@ -49,6 +47,9 @@ BuildRequires:  acl
 BuildRequires:  attr
 BuildRequires:  elfutils
 BuildRequires:  rpm-sequoia-devel
+BuildRequires:  lua-devel
+Requires:       lua
+Requires:       rpm-sequoia
 
 %description
 RPM is the RPM Package Manager.
@@ -106,6 +107,11 @@ test -s %{_builddir}/rpm-files.list
 %defattr(-,root,root)
 
 %changelog
+* Tue Dec 15 2026 Maqui Linux <info@maquilinux.org> - 6.0.1-5.m264
+- Removed false Provides liblua.so.5.4()(64bit): rpm links external Lua, it does not bundle it.
+- Added BuildRequires lua-devel and Requires lua for the liblua.so.5.4 linkage.
+- Added Requires rpm-sequoia for the librpm_sequoia.so.1 OpenPGP backend.
+
 * Sun May 25 2026 Maqui Linux <dev@glats.org> - 6.0.1-4.m264
 - Rebuilt with rpm-sequoia 1.10.2 (crypto-openssl backend).
 - RPM now links to librpm_sequoia.so.1 for OpenPGP verification.

@@ -17,9 +17,11 @@ Release:        1.m264%{?dist}
 Summary:        Library for handling evdev kernel devices
 License:        MIT
 URL:            https://www.freedesktop.org/projects/libevdev
-Source0:        https://www.freedesktop.org/software/libevdev/libevdev-%{version}.tar.xz
+Source0:        libevdev-%{version}.tar.gz
 
 BuildRequires:  pkgconf
+BuildRequires:  meson
+BuildRequires:  ninja
 BuildRequires:  python3
 BuildRequires:  doxygen
 
@@ -31,26 +33,24 @@ Provides:       libevdev.so.2()(64bit)
 Library for handling evdev kernel devices.
 
 %prep
-%setup -q -n libevdev-%{version}
+%setup -q -n libevdev-libevdev-%{version}
 
 %build
 %if "%{_target_cpu}" == "i686"
 export CC="gcc -m32"
 export CXX="g++ -m32"
 export PKG_CONFIG_LIBDIR="/usr/lib/i386-linux-gnu/pkgconfig:/usr/lib/pkgconfig:/usr/share/pkgconfig"
-%configure --libdir=%{multilibdir} --disable-static
+meson setup build --prefix=%{_prefix} --libdir=%{multilibdir} --buildtype=plain -Ddocumentation=disabled -Dtests=disabled -Dtools=disabled
 %else
 export PKG_CONFIG_LIBDIR="/usr/lib/x86_64-linux-gnu/pkgconfig:/usr/lib/pkgconfig:/usr/share/pkgconfig"
-%configure --libdir=%{multilibdir} --disable-static
+meson setup build --prefix=%{_prefix} --libdir=%{multilibdir} --buildtype=plain -Ddocumentation=disabled -Dtests=disabled -Dtools=disabled
 %endif
-make %{?_smp_mflags}
+ninja -C build %{?_smp_mflags}
 
 %install
-make DESTDIR=%{buildroot} install
-rm -f %{buildroot}%{multilibdir}/*.la
+DESTDIR=%{buildroot} ninja -C build install
 
 %if "%{_target_cpu}" == "i686"
-rm -rf %{buildroot}%{_includedir}
 rm -rf %{buildroot}%{_bindir}
 rm -rf %{buildroot}%{multilibdir}/pkgconfig
 %endif
@@ -65,7 +65,7 @@ Headers and libraries for developing against libevdev.
 
 %files devel
 %license COPYING
-%{_includedir}/libevdev/
+%{_includedir}/libevdev-1.0/libevdev/
 %{multilibdir}/libevdev.so
 %{multilibdir}/pkgconfig/libevdev.pc
 %endif
@@ -74,7 +74,7 @@ Headers and libraries for developing against libevdev.
 %license COPYING
 %doc README.md
 %{multilibdir}/libevdev.so.2*
-%{_bindir}/evdev-*
+%{_mandir}/man3/libevdev.3*
 
 %changelog
 * Sat Dec 12 2026 Maqui Linux <info@maquilinux.org> - 1.13.2-1.m264

@@ -2,7 +2,7 @@
 
 Name:           lvm2
 Version:        2.03.38
-Release:        2.m264%{?dist}
+Release:        3.m264%{?dist}
 Summary:        Logical Volume Management tools and device-mapper
 
 %define debug_package        %{nil}
@@ -18,6 +18,9 @@ BuildRequires:  make
 
 Provides:       device-mapper = %{version}-%{release}
 Provides:       libdevmapper = %{version}-%{release}
+Provides:       device-mapper-devel = %{version}-%{release}
+Provides:       libdevmapper-devel = %{version}-%{release}
+Provides:       pkgconfig(devmapper) = %{version}
 
 %description
 LVM2 provides logical volume management for Linux. This package includes
@@ -58,6 +61,9 @@ find . -type f -o -type l | sed 's|^\.||' > %{_builddir}/lvm2-files.list
 %defattr(-,root,root)
 
 %changelog
+* Tue Dec 22 2026 Maqui Linux <info@maquilinux.org> - 2.03.38-3.m264
+- Provide device-mapper-devel and pkgconfig(devmapper) for the headers and pkg-config file shipped in this package
+
 * Mon Dec 14 2026 Maqui Linux <info@maquilinux.org> - 2.03.38-2.m264
 - Install the libraries under the multiarch triplet directory instead of /usr/lib64
 

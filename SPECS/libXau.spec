@@ -13,7 +13,7 @@
 
 Name:           libXau
 Version:        1.0.12
-Release:        1.m264%{?dist}
+Release:        2.m264%{?dist}
 Summary:        X11 authorization library
 License:        MIT
 URL:            https://gitlab.freedesktop.org/xorg/lib/libxau
@@ -71,9 +71,12 @@ Headers and libraries for developing against libXau.
 
 %files
 %license COPYING
-%doc README.md
+%doc README
 %{multilibdir}/libXau.so.6*
+%{_mandir}/man3/*
 
 %changelog
+* Tue Dec 22 2026 Maqui Linux <info@maquilinux.org> - 1.0.12-2.m264
+- Rebuild so pkgconfig() Provides are generated
 * Sat Dec 12 2026 Maqui Linux <info@maquilinux.org> - 1.0.12-1.m264
 - Initial package for Maqui Linux 26.4

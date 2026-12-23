@@ -13,7 +13,7 @@
 
 Name:           libdrm
 Version:        2.4.134
-Release:        1.m264%{?dist}
+Release:        2.m264%{?dist}
 Summary:        Direct Rendering Manager headers and user-space API
 License:        MIT
 URL:            https://dri.freedesktop.org/libdrm/
@@ -23,7 +23,6 @@ BuildRequires:  meson
 BuildRequires:  ninja
 BuildRequires:  pkgconf
 BuildRequires:  libpciaccess-devel
-BuildRequires:  valgrind-devel
 
 %if "%{_target_cpu}" == "x86_64"
 Provides:       libdrm.so.2()(64bit)
@@ -43,10 +42,10 @@ Direct Rendering Manager (DRM) headers and user-space API library.
 export CC="gcc -m32"
 export CXX="g++ -m32"
 export PKG_CONFIG_LIBDIR="/usr/lib/i386-linux-gnu/pkgconfig:/usr/lib/pkgconfig:/usr/share/pkgconfig"
-%meson -Dudev=true -Dvalgrind=true -Dfreedreno=enabled -Dvc4=enabled -Detnaviv=enabled -Dtegra=enabled
+%meson -Dudev=true -Dvalgrind=disabled -Dfreedreno=enabled -Dvc4=enabled -Detnaviv=enabled -Dtegra=enabled
 %else
 export PKG_CONFIG_LIBDIR="/usr/lib/x86_64-linux-gnu/pkgconfig:/usr/lib/pkgconfig:/usr/share/pkgconfig"
-%meson -Dudev=true -Dvalgrind=true -Dfreedreno=enabled -Dvc4=enabled -Detnaviv=enabled -Dtegra=enabled
+%meson -Dudev=true -Dvalgrind=disabled -Dfreedreno=enabled -Dvc4=enabled -Detnaviv=enabled -Dtegra=enabled
 %endif
 %meson_build
 
@@ -69,20 +68,29 @@ Requires:       %{name}%{?_isa} = %{version}-%{release}
 Headers and libraries for developing against libdrm.
 
 %files devel
-%license COPYING
 %{_includedir}/libdrm/
+%{_includedir}/freedreno/
+%{_includedir}/libsync.h
+%{_includedir}/xf86drm.h
+%{_includedir}/xf86drmMode.h
 %{multilibdir}/libdrm*.so
 %{multilibdir}/pkgconfig/libdrm*.pc
 %endif
 
 %files
-%license COPYING
-%doc README.md
+%doc README.rst
 %{multilibdir}/libdrm.so.2*
 %{multilibdir}/libdrm_amdgpu.so.1*
 %{multilibdir}/libdrm_nouveau.so.2*
 %{multilibdir}/libdrm_radeon.so.1*
+%{multilibdir}/libdrm_freedreno.so.1*
+%{multilibdir}/libdrm_tegra.so.0*
+%{multilibdir}/libdrm_etnaviv.so.1*
+%{multilibdir}/libdrm_intel.so.1*
+%{_datadir}/libdrm/
 
 %changelog
+* Tue Dec 22 2026 Maqui Linux <info@maquilinux.org> - 2.4.134-2.m264
+- Rebuild so pkgconfig() Provides are generated
 * Sat Dec 12 2026 Maqui Linux <info@maquilinux.org> - 2.4.134-1.m264
 - Initial package for Maqui Linux 26.4

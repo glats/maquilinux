@@ -12,27 +12,29 @@
 %endif
 
 Name:           libX11
-Version:        1.8.14
+Version:        1.8.10
 Release:        1.m264%{?dist}
-Summary:        X11 client-side library
+Summary:        X.Org X11 Library
 License:        MIT
 URL:            https://gitlab.freedesktop.org/xorg/lib/libx11
-Source0:        https://xorg.freedesktop.org/archive/individual/lib/libX11-%{version}.tar.gz
+Source0:        https://www.x.org/releases/individual/lib/libX11-%{version}.tar.xz
 
 BuildRequires:  pkgconf
 BuildRequires:  xorgproto
-BuildRequires:  xtrans
 BuildRequires:  libxcb-devel
-BuildRequires:  libXau-devel
-BuildRequires:  libXdmcp-devel
+BuildRequires:  xcb-proto
+BuildRequires:  xtrans
+BuildRequires:  xorg-util-macros
+BuildRequires:  libtool
+BuildRequires:  gettext
+BuildRequires:  perl
 
 %if "%{_target_cpu}" == "x86_64"
 Provides:       libX11.so.6()(64bit)
-Provides:       libX11-xcb.so.1()(64bit)
 %endif
 
 %description
-X11 client-side library providing the core X11 protocol API.
+Core X11 protocol client library.
 
 %prep
 %setup -q -n libX11-%{version}
@@ -42,10 +44,10 @@ X11 client-side library providing the core X11 protocol API.
 export CC="gcc -m32"
 export CXX="g++ -m32"
 export PKG_CONFIG_LIBDIR="/usr/lib/i386-linux-gnu/pkgconfig:/usr/lib/pkgconfig:/usr/share/pkgconfig"
-%configure --libdir=%{multilibdir} --disable-static --enable-xcb --enable-xinput
+%configure --disable-static --libdir=%{multilibdir} --disable-specs
 %else
 export PKG_CONFIG_LIBDIR="/usr/lib/x86_64-linux-gnu/pkgconfig:/usr/lib/pkgconfig:/usr/share/pkgconfig"
-%configure --libdir=%{multilibdir} --disable-static --enable-xcb --enable-xinput
+%configure --disable-static --libdir=%{multilibdir} --disable-specs
 %endif
 make %{?_smp_mflags}
 
@@ -78,11 +80,11 @@ Headers and libraries for developing against libX11.
 
 %files
 %license COPYING
-%doc README.md
-%{multilibdir}/libX11.so.6*
-%{multilibdir}/libX11-xcb.so.1*
+%{multilibdir}/libX11.so.*
+%{multilibdir}/libX11-xcb.so.*
+%{_mandir}/*
 %{_datadir}/X11/
 
 %changelog
-* Sat Dec 12 2026 Maqui Linux <info@maquilinux.org> - 1.8.14-1.m264
+* Thu Dec 17 2026 Maqui Linux <info@maquilinux.org> - 1.8.10-1.m264
 - Initial package for Maqui Linux 26.4

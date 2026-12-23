@@ -1,3 +1,4 @@
+%global source0_sha256 8e24dd99f5b7cafbecf0116d61b619ee89098e20263e6f47c793aaf4a98d6473
 # SPECS/libburn.spec
 # Library for writing optical disc media (CD, DVD, Blu-ray)
 
@@ -31,6 +32,7 @@ Development files for libburn.
 Headers and library links for building applications that use libburn.
 
 %prep
+echo "%{source0_sha256}  %{SOURCE0}" | sha256sum -c -
 %setup -q
 
 %build
@@ -53,6 +55,8 @@ rm -f %{buildroot}/usr/share/info/dir
 %license COPYING COPYRIGHT
 %doc README
 /usr/lib/x86_64-linux-gnu/libburn.so.*
+/usr/bin/cdrskin
+/usr/share/man/man1/cdrskin.1*
 
 %files devel
 /usr/include/libburn/
@@ -66,6 +70,10 @@ rm -f %{buildroot}/usr/share/info/dir
 /sbin/ldconfig
 
 %changelog
+* Wed Dec 23 2026 Maqui Linux <info@maquilinux.org> - %{version}-1.m264
+- Pin the source checksum
+- Package cdrskin, which 1.5.8 installs by default
+
 * Sun May 03 2026 Maqui Linux Team <team@maqui-linux.org> - 1.5.8-1.m264
 - Initial package for Maqui Linux
 - Provides RPM for libisoburn runtime dependency

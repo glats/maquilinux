@@ -1,3 +1,4 @@
+%global source0_sha256 2b195f912aa353f0d11f21f207684c91460fbc37f9a4f2673e63e5e32d108b10
 %global debug_package %{nil}
 %global _enable_debug_packages 0
 %global __debug_install_post %{nil}
@@ -28,6 +29,7 @@ stored in the firmware through efivarfs. The installer uses it to register
 the Maqui Linux boot entry.
 
 %prep
+echo "%{source0_sha256}  %{SOURCE0}" | sha256sum -c -
 %autosetup -n efibootmgr-%{version}
 
 %build

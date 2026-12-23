@@ -1,5 +1,3 @@
-%define fmt_version 12.1.0
-
 # Packed inside an Maqui Linux chroot lacking debuginfo helpers.
 %global debug_package %{nil}
 %global _enable_debug_packages 0
@@ -15,17 +13,13 @@
 %endif
 
 Name:           fmt
-Version:        %{fmt_version}
-Release:        1.m264%{?dist}
+Version:        12.1.0
+Release:        2.m264%{?dist}
 Summary:        Modern formatting library for C++
-
-%if "%{_target_cpu}" == "x86_64"
-Provides:       libfmt.so.12()(64bit)
-%endif
 
 License:        MIT
 URL:            https://github.com/fmtlib/fmt
-Source0:        https://github.com/fmtlib/fmt/releases/download/%{version}/fmt-%{version}.tar.gz
+Source0:        https://github.com/fmtlib/fmt/archive/refs/tags/%{version}/fmt-%{version}.tar.gz
 
 BuildRequires:  gcc
 BuildRequires:  gcc-c++
@@ -75,7 +69,7 @@ cmake --build build
 
 %install
 rm -rf %{buildroot}
-cmake --install build --prefix %{buildroot}%{_prefix}
+DESTDIR=%{buildroot} cmake --install build
 
 # i686 build is libs-only. Drop headers and dev artifacts.
 %if "%{_target_cpu}" == "i686"
@@ -91,15 +85,6 @@ install -vdm 755 %{buildroot}%{_docdir}/%{name}
 install -pm644 README.md LICENSE %{buildroot}%{_docdir}/%{name}/
 
 cd %{buildroot}
-# Runtime files: versioned shared libs plus docs/licenses.
-{
-  if [ -d .%{fmt_multilibdir} ]; then
-    find .%{fmt_multilibdir} -maxdepth 1 \( -type f -o -type l \) -name 'libfmt.so.*'
-  fi
-  if [ -d ./usr/share/doc/%{name} ]; then
-    find ./usr/share/doc/%{name} -type f -o -type l
-  fi
-} | sed 's|^\.||' | LC_ALL=C sort > %{_builddir}/fmt-runtime.list
 
 %if %{fmt_enable_devel}
 # Development files: headers, pkgconfig, cmake config, archives, and the
@@ -121,8 +106,11 @@ cd %{buildroot}
 } | sed 's|^\.||' | LC_ALL=C sort > %{_builddir}/fmt-devel.list
 %endif
 
-%files -f %{_builddir}/fmt-runtime.list
+%files
 %defattr(-,root,root,-)
+%{fmt_multilibdir}/libfmt.so.*
+%doc %{_docdir}/%{name}/README.md
+%license %{_docdir}/%{name}/LICENSE
 
 %if %{fmt_enable_devel}
 %files devel -f %{_builddir}/fmt-devel.list
@@ -136,5 +124,9 @@ cd %{buildroot}
 %{_sbindir}/ldconfig
 
 %changelog
+* Thu Dec 17 2026 Maqui Linux <info@maquilinux.org> - 12.1.0-2.m264
+- Package the actual versioned shared library from the CMake staging directory.
+- Use the upstream source tag archive.
+
 * Tue Dec 23 2025 Juan Cuzmar <juan.cuzmar.s@gmail.com> - 12.1.0-1.m264
 - Initial fmt packaging with runtime and -devel split.

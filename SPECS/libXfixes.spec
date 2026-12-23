@@ -74,6 +74,7 @@ Headers and libraries for developing against libXfixes.
 %license COPYING
 %doc README.md
 %{multilibdir}/libXfixes.so.3*
+%{_mandir}/*
 
 %changelog
 * Sat Dec 12 2026 Maqui Linux <info@maquilinux.org> - 6.0.2-1.m264

@@ -1,5 +1,8 @@
 %define sqlite_version 3.51.1
 
+%global source0_sha256 4f2445cd70479724d32ad015ec7fd37fbb6f6130013bd4bfbc80c32beb42b7e0
+%global source1_sha256 732807a01cc9fcaf1fb41c70e416a6edd515957788f3d5ae77fec9d81b6e227b
+
 %global debug_package %{nil}
 %global _enable_debug_packages 0
 %global __debug_install_post %{nil}
@@ -25,8 +28,12 @@ Provides:       libsqlite3.so.0()(64bit)
 
 License:        Public Domain
 URL:            https://www.sqlite.org/
-Source0:        https://www.sqlite.org/2024/sqlite-autoconf-3510100.tar.gz
-Source1:        https://www.sqlite.org/2024/sqlite-doc-3510100.tar.xz
+Source0:        https://www.sqlite.org/2025/sqlite-autoconf-3510100.tar.gz
+Source1:        https://www.sqlite.org/2025/sqlite-doc-3510100.zip
+
+BuildRequires:  gcc
+BuildRequires:  make
+BuildRequires:  libarchive
 
 %if %{sqlite_enable_devel}
 %package devel
@@ -43,10 +50,12 @@ SQLite is a C library that implements an SQL database engine with no server
 and zero configuration.
 
 %prep
+echo "%{source0_sha256}  %{SOURCE0}" | sha256sum -c -
+echo "%{source1_sha256}  %{SOURCE1}" | sha256sum -c -
 %setup -q -n sqlite-autoconf-3510100
 
 # Unpack the documentation alongside the sources
-%{__tar} -xf %{SOURCE1} -C ..
+bsdtar -xf %{SOURCE1} -C ..
 mkdir -p doc
 cp -a ../sqlite-doc-3510100/* doc/
 
@@ -149,6 +158,7 @@ cd %{buildroot}
 %changelog
 * Mon Dec 14 2026 Maqui Linux <info@maquilinux.org> - 3.51.1-4.m264
 - Ship the unversioned libsqlite3.so symlink in the runtime package: the library has no SONAME, so rpm links against libsqlite3.so and failed to start in images without sqlite-devel.
+- Point sources at the official 2025 release paths, verify both digests, unpack the official documentation zip with bsdtar, and declare the gcc/make/libarchive build requirements.
 
 * Tue Dec 23 2025 Juan Cuzmar <juan.cuzmar.s@gmail.com> - 3.51.1-1.m264
 - Initial RPM packaging for sqlite.

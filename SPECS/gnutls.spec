@@ -1,3 +1,4 @@
+%global source0_sha256 7e2d258071f5db9620aa7ff34259331d004f7beafa3eb18560cfaf60acfbf02a
 %global debug_package %{nil}
 
 Name:           gnutls
@@ -20,12 +21,14 @@ Requires:       libunistring
 Requires:       nettle
 Requires:       p11-kit
 Requires:       maquilinux-macros
+Provides:       gnutls-devel = %{version}-%{release}
 
 %description
 GnuTLS is a secure communications library implementing the SSL, TLS and
 DTLS protocols and technologies around them.
 
 %prep
+echo "%{source0_sha256}  %{SOURCE0}" | sha256sum -c -
 %autosetup -n gnutls-%{version}
 
 %build
@@ -78,12 +81,13 @@ cd ..
 # Remove static libraries and .la files
 find %{buildroot} -name '*.la' -delete
 find %{buildroot} -name '*.a' -delete
+rm -f %{buildroot}%{_infodir}/dir
 
 # Remove guile bindings
 rm -rf %{buildroot}/usr/share/guile
 
 cd %{buildroot}
-find . \( -type f -o -type l \) -printf '/%%P\n' | LC_ALL=C sort > %{_builddir}/gnutls-files.list
+find . \( -type f -o -type l \) -printf '/%%P\n' | LC_ALL=C sort | sed -E 's#^(/usr/share/(man|info)/.*)$#\1*#' > %{_builddir}/gnutls-files.list
 
 %files -f %{_builddir}/gnutls-files.list
 %defattr(-,root,root,-)

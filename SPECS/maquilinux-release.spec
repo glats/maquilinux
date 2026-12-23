@@ -6,7 +6,7 @@
 
 Name:           maquilinux-release
 Version:        26.4
-Release:        6.m264%{?dist}
+Release:        9.m264%{?dist}
 Summary:        Maqui Linux release configuration
 BuildArch:      noarch
 License:        MIT
@@ -65,11 +65,6 @@ installonly_limit=3
 EOF
 
 %post
-# Import the release key and both legacy keys into the RPM database
-rpm --import /etc/pki/rpm-gpg/RPM-GPG-KEY-maquilinux
-rpm --import /etc/pki/rpm-gpg/RPM-GPG-KEY-maquilinux-2026-06-legacy
-rpm --import /etc/pki/rpm-gpg/RPM-GPG-KEY-maquilinux-security-legacy
-
 # Enable dhcpcd at boot (OpenRC)
 %maqui_service_enable dhcpcd
 
@@ -88,6 +83,18 @@ ln -sf /etc/curlrc /root/.curlrc 2>/dev/null || true
 /etc/dnf/libdnf5.conf.d/20-maqui-installonly.conf
 
 %changelog
+* Thu Dec 17 2026 Maqui Linux <info@maquilinux.org> - 26.4-9.m264
+- Let DNF import the configured public keys when verifying packages.
+- Avoid a nested RPM transaction while the package database is locked.
+
+* Thu Dec 17 2026 Maqui Linux <info@maquilinux.org> - 26.4-8.m264
+- Include the automation signing subkey in the release public certificate.
+
+* Tue Dec 15 2026 Maqui Linux <info@maquilinux.org> - 26.4-7.m264
+- Moved RPM public key imports to %posttrans to run after dependency installation.
+- Added Requires(posttrans): rpm to assure rpm availability for the imports.
+- Kept dhcpcd service enable in %post via %maqui_service_enable macro.
+
 * Sat Dec 12 2026 Maqui Linux <info@maquilinux.org> - 26.4-6.m264
 - Ship the release key 6CB659CAC733F22436B81DB25C5012D739130755 as
   RPM-GPG-KEY-maquilinux next to both legacy public keys, D8B34636E6A25C8C and

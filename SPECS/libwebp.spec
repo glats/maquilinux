@@ -23,8 +23,7 @@ BuildRequires:  cmake
 BuildRequires:  ninja
 BuildRequires:  libpng-devel
 BuildRequires:  libjpeg-turbo-devel
-BuildRequires:  giflib-devel
-BuildRequires:  libtiff-devel
+
 
 %if "%{_target_cpu}" == "x86_64"
 Provides:       libwebp.so.7()(64bit)
@@ -43,10 +42,10 @@ WebP image format library.
 export CC="gcc -m32"
 export CXX="g++ -m32"
 export PKG_CONFIG_LIBDIR="/usr/lib/i386-linux-gnu/pkgconfig:/usr/lib/pkgconfig:/usr/share/pkgconfig"
-cmake -B build -DCMAKE_INSTALL_PREFIX=%{_prefix} -DCMAKE_INSTALL_LIBDIR=%{multilibdir} -DBUILD_SHARED_LIBS=ON -DWEBP_BUILD_CWEBP=ON -DWEBP_BUILD_DWEBP=ON -DWEBP_BUILD_VWEBP=ON -DWEBP_BUILD_IMG2WEBP=ON -DWEBP_BUILD_ANIM_UTILS=ON -DWEBP_BUILD_EXTRAS=ON
+cmake -B build -DCMAKE_INSTALL_PREFIX=%{_prefix} -DCMAKE_INSTALL_LIBDIR=%{multilibdir} -DBUILD_SHARED_LIBS=ON -DWEBP_BUILD_CWEBP=ON -DWEBP_BUILD_DWEBP=ON -DWEBP_BUILD_VWEBP=ON -DWEBP_BUILD_IMG2WEBP=ON -DWEBP_BUILD_ANIM_UTILS=ON -DWEBP_BUILD_EXTRAS=ON -DWEBP_HAVE_GIF=OFF -DWEBP_HAVE_TIFF=OFF
 %else
 export PKG_CONFIG_LIBDIR="/usr/lib/x86_64-linux-gnu/pkgconfig:/usr/lib/pkgconfig:/usr/share/pkgconfig"
-cmake -B build -DCMAKE_INSTALL_PREFIX=%{_prefix} -DCMAKE_INSTALL_LIBDIR=%{multilibdir} -DBUILD_SHARED_LIBS=ON -DWEBP_BUILD_CWEBP=ON -DWEBP_BUILD_DWEBP=ON -DWEBP_BUILD_VWEBP=ON -DWEBP_BUILD_IMG2WEBP=ON -DWEBP_BUILD_ANIM_UTILS=ON -DWEBP_BUILD_EXTRAS=ON
+cmake -B build -DCMAKE_INSTALL_PREFIX=%{_prefix} -DCMAKE_INSTALL_LIBDIR=%{multilibdir} -DBUILD_SHARED_LIBS=ON -DWEBP_BUILD_CWEBP=ON -DWEBP_BUILD_DWEBP=ON -DWEBP_BUILD_VWEBP=ON -DWEBP_BUILD_IMG2WEBP=ON -DWEBP_BUILD_ANIM_UTILS=ON -DWEBP_BUILD_EXTRAS=ON -DWEBP_HAVE_GIF=OFF -DWEBP_HAVE_TIFF=OFF
 %endif
 cmake --build build -- %{?_smp_mflags}
 

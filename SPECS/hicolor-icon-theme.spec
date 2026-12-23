@@ -1,3 +1,4 @@
+%global source0_sha256 db0e50a80aa3bf64bb45cbca5cf9f75efd9348cf2ac690b907435238c3cf81d7
 %global debug_package %{nil}
 %global _enable_debug_packages 0
 %global __debug_install_post %{nil}
@@ -18,6 +19,7 @@ BuildRequires:  ninja
 Default fallback icon theme for the FreeDesktop specification.
 
 %prep
+echo "%{source0_sha256}  %{SOURCE0}" | sha256sum -c -
 %setup -q -n hicolor-icon-theme-%{version}
 
 %build
@@ -31,6 +33,7 @@ Default fallback icon theme for the FreeDesktop specification.
 %license COPYING
 %doc README.md
 %{_datadir}/icons/hicolor/
+%{_datadir}/pkgconfig/default-icon-theme.pc
 
 %changelog
 * Sat Dec 12 2026 Maqui Linux <info@maquilinux.org> - 0.18-1.m264

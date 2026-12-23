@@ -1,6 +1,7 @@
+%global source0_sha256 2299dae542d395ce3883aca00d3c910307cd68e0b2f7336098c8e7b7eee9f3e9
 Name:           python3
 Version:        3.14.0
-Release:        2.m264%{?dist}
+Release:        11.m264%{?dist}
 Summary:        Python programming language (version 3)
 
 %define debug_package        %{nil}
@@ -28,6 +29,7 @@ Python 3 is a powerful, object-oriented programming language used for
 scripting, application development, and as a foundation for many tools.
 
 %prep
+echo "%{source0_sha256}  %{SOURCE0}" | sha256sum -c -
 %setup -q -n Python-%{version}
 
 # Unpack the prebuilt HTML documentation for later installation
@@ -59,6 +61,8 @@ root-user-action = ignore
 disable-pip-version-check = true
 EOF
 
+
+
 install -d %{buildroot}%{_datadir}/doc/python-%{version}/html
 if [ -d "%{_builddir}/python-%{version}-docs-html" ]; then
   cp -a %{_builddir}/python-%{version}-docs-html/* \
@@ -74,5 +78,8 @@ find . -type f -o -type l | sed 's|^\.||' > %{_builddir}/python3-files.list
 %defattr(-,root,root)
 
 %changelog
+* Wed Dec 23 2026 Maqui Linux <info@maquilinux.org> - %{version}-11.m264
+- Rebuild from the verified source with the pinned release key; pin the source checksum
+
 * Tue Dec 23 2025 Juan Cuzmar <juan.cuzmar.s@gmail.com> - 3.14.0-1.m264
 - Initial packaging Initial packaging for Maqui Linux instructions.

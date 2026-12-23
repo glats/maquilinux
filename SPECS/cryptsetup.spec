@@ -77,6 +77,7 @@ make DESTDIR=%{buildroot} install
 rm -f %{buildroot}%{multilibdir}/libcryptsetup.la
 rm -rf %{buildroot}%{_prefix}/lib/tmpfiles.d
 
+rm -f %{buildroot}%{_datadir}/info/dir
 cd %{buildroot}
 find . \( -type f -o -type l \) -printf '/%%P\n' | LC_ALL=C sort > %{_builddir}/cryptsetup-all.list
 grep -E '^/usr/include/|/pkgconfig/|\.so$' %{_builddir}/cryptsetup-all.list > %{_builddir}/cryptsetup-devel.list || :

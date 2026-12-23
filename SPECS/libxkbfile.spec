@@ -22,6 +22,8 @@ Source0:        https://xorg.freedesktop.org/archive/individual/lib/libxkbfile-%
 BuildRequires:  pkgconf
 BuildRequires:  xorgproto
 BuildRequires:  libX11-devel
+BuildRequires:  meson
+BuildRequires:  ninja
 
 %if "%{_target_cpu}" == "x86_64"
 Provides:       libxkbfile.so.1()(64bit)
@@ -38,16 +40,15 @@ X Keyboard Extension (XKB) file library.
 export CC="gcc -m32"
 export CXX="g++ -m32"
 export PKG_CONFIG_LIBDIR="/usr/lib/i386-linux-gnu/pkgconfig:/usr/lib/pkgconfig:/usr/share/pkgconfig"
-%configure --libdir=%{multilibdir} --disable-static
 %else
 export PKG_CONFIG_LIBDIR="/usr/lib/x86_64-linux-gnu/pkgconfig:/usr/lib/pkgconfig:/usr/share/pkgconfig"
-%configure --libdir=%{multilibdir} --disable-static
 %endif
-make %{?_smp_mflags}
+%meson
+%meson_build
 
 %install
-make DESTDIR=%{buildroot} install
-rm -f %{buildroot}%{multilibdir}/*.la
+%meson_install
+find %{buildroot}%{multilibdir} -name '*.la' -delete
 
 %if "%{_target_cpu}" == "i686"
 rm -rf %{buildroot}%{_includedir}
@@ -65,7 +66,8 @@ Headers and libraries for developing against libxkbfile.
 
 %files devel
 %license COPYING
-%{_includedir}/X11/extensions/XKBfile.h
+%{_includedir}/X11/extensions/XKB*.h
+%{_includedir}/X11/extensions/XKM*.h
 %{multilibdir}/libxkbfile.so
 %{multilibdir}/pkgconfig/xkbfile.pc
 %endif

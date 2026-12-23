@@ -17,7 +17,7 @@ Release:        1.m264%{?dist}
 Summary:        Wayland display server protocol library
 License:        MIT
 URL:            https://wayland.freedesktop.org/
-Source0:        https://gitlab.freedesktop.org/wayland/wayland/-/releases/%{version}/downloads/wayland-%{version}.tar.xz
+Source0:        https://gitlab.freedesktop.org/wayland/wayland/-/releases/%{version}/downloads/wayland-%{version}.tar.gz
 
 BuildRequires:  meson
 BuildRequires:  ninja
@@ -58,20 +58,36 @@ rm -f %{buildroot}%{multilibdir}/*.la
 %if "%{_target_cpu}" == "i686"
 rm -rf %{buildroot}%{_includedir}
 rm -rf %{buildroot}%{_bindir}
-rm -rf %{buildroot}%{multilibdir}/pkgconfig
 %endif
 
 %if "%{_target_cpu}" == "x86_64" && 0%{?enable_devel}
 %package devel
 Summary:        Development files for wayland
 Requires:       %{name}%{?_isa} = %{version}-%{release}
+Provides:       pkgconfig(wayland-client) = %{version}
+Provides:       pkgconfig(wayland-server) = %{version}
+Provides:       pkgconfig(wayland-cursor) = %{version}
+Provides:       pkgconfig(wayland-egl) = %{version}
+Provides:       pkgconfig(wayland-scanner) = %{version}
+Provides:       pkgconfig(wayland-egl-backend) = %{version}
 
 %description devel
 Headers and libraries for developing against wayland.
 
 %files devel
 %license COPYING
-%{_includedir}/wayland/
+%{_includedir}/wayland-util.h
+%{_includedir}/wayland-server.h
+%{_includedir}/wayland-server-core.h
+%{_includedir}/wayland-client.h
+%{_includedir}/wayland-client-core.h
+%{_includedir}/wayland-cursor.h
+%{_includedir}/wayland-egl.h
+%{_includedir}/wayland-egl-core.h
+%{_includedir}/wayland-server-protocol.h
+%{_includedir}/wayland-client-protocol.h
+%{_includedir}/wayland-version.h
+%{_includedir}/wayland-egl-backend.h
 %{multilibdir}/libwayland-client.so
 %{multilibdir}/libwayland-server.so
 %{multilibdir}/libwayland-cursor.so
@@ -81,7 +97,9 @@ Headers and libraries for developing against wayland.
 %{multilibdir}/pkgconfig/wayland-cursor.pc
 %{multilibdir}/pkgconfig/wayland-egl.pc
 %{multilibdir}/pkgconfig/wayland-scanner.pc
+%{multilibdir}/pkgconfig/wayland-egl-backend.pc
 %{_datadir}/wayland/
+%{_datadir}/aclocal/wayland-scanner.m4
 %endif
 
 %files

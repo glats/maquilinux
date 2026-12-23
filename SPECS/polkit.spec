@@ -2,11 +2,13 @@
 
 Name:           polkit
 Version:        128
-Release:        1.m264%{?dist}
+Release:        4.m264%{?dist}
 Summary:        Toolkit for defining and handling authorizations
 License:        LGPL-2.0-or-later
 URL:            https://gitlab.freedesktop.org/polkit/polkit
 Source0:        https://gitlab.freedesktop.org/polkit/polkit/-/archive/%{version}/polkit-%{version}.tar.gz
+Requires(pre):  shadow
+Requires(pre):  maquilinux
 
 BuildRequires:  gcc
 BuildRequires:  make
@@ -18,6 +20,8 @@ BuildRequires:  dbus-devel
 BuildRequires:  linux-pam-devel
 BuildRequires:  duktape-devel
 BuildRequires:  maquilinux-macros
+Provides:       polkit-devel = %{version}-%{release}
+Provides:       pkgconfig(polkit-gobject-1) = %{version}
 Requires:       glib2
 Requires:       dbus
 Requires:       linux-pam
@@ -43,7 +47,6 @@ meson setup .. \
     --libexecdir=/usr/lib/i386-linux-gnu/polkit-1 \
     --sysconfdir=/etc \
     --localstatedir=/var \
-    -Djs_engine=duktape \
     -Dsession_tracking=elogind \
     -Dman=false \
     -Dgtk_doc=false \
@@ -59,7 +62,6 @@ meson setup .. \
     --libexecdir=/usr/lib/x86_64-linux-gnu/polkit-1 \
     --sysconfdir=/etc \
     --localstatedir=/var \
-    -Djs_engine=duktape \
     -Dsession_tracking=elogind \
     -Dman=false \
     -Dgtk_doc=false \
@@ -113,6 +115,18 @@ getent passwd polkitd >/dev/null || useradd -r -g polkitd -d / -s /usr/sbin/nolo
 %dir %attr(0755,root,root) /usr/share/polkit-1/rules.d
 
 %changelog
+* Wed Dec 23 2026 Maqui Linux <info@maquilinux.org> - %{version}-4.m264
+- Install the accounts database package before the %pre scriptlet adds the service account; installing it later replaced the account
+
+* Wed Dec 23 2026 Maqui Linux <info@maquilinux.org> - %{version}-3.m264
+- Require shadow before the user and group creating %pre scriptlet runs
+
+* Mon Dec 21 2026 Maqui Linux <info@maquilinux.org> - 128-2.m264
+- Drop -Djs_engine: polkit 128 no longer offers a choice of JS engine.
+
+* Sat Dec 19 2026 Maqui Linux <info@maquilinux.org> - 128-2.m264
+- Provide polkit-devel and pkgconfig(polkit-gobject-1); headers and pkg-config files ship in this package.
+
 * Sat Dec 12 2026 Maqui Linux <info@maquilinux.org> - 128-1.m264
 - Initial Maqui Linux release with m264 tag
 - Meson options -Djs_engine=duktape -Dsession_tracking=elogind

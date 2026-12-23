@@ -15,7 +15,7 @@
 
 Name:           readline
 Version:        %{readline_version}
-Release:        3.m264%{?dist}
+Release:        4.m264%{?dist}
 Summary:        GNU readline library for command-line editing
 
 %if "%{_target_cpu}" == "x86_64"
@@ -31,6 +31,8 @@ Source0:        https://ftp.gnu.org/gnu/readline/readline-%{version}.tar.gz
 %package devel
 Summary:        Development files for readline
 Requires:       %{name}%{?_isa} = %{version}-%{release}
+Provides:       pkgconfig(readline) = %{version}
+Provides:       pkgconfig(history) = %{version}
 
 %description devel
 Headers, pkg-config metadata, and the unversioned shared library symlinks
@@ -146,6 +148,9 @@ cd %{buildroot}
 %postun -p %{_sbindir}/ldconfig
 
 %changelog
+* Tue Dec 22 2026 Maqui Linux <info@maquilinux.org> - 8.3-4.m264
+- Provide pkgconfig(readline) and pkgconfig(history) from the devel subpackage
+
 * Mon Dec 14 2026 Maqui Linux <info@maquilinux.org> - 8.3-3.m264
 - Run ldconfig as the scriptlet interpreter so installing readline needs no /bin/sh
 

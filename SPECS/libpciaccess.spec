@@ -13,12 +13,14 @@
 
 Name:           libpciaccess
 Version:        0.19
-Release:        1.m264%{?dist}
+Release:        2.m264%{?dist}
 Summary:        Generic PCI access library
 License:        MIT
 URL:            https://gitlab.freedesktop.org/xorg/lib/libpciaccess
-Source0:        https://xorg.freedesktop.org/archive/individual/lib/libpciaccess-%{version}.tar.gz
+Source0:        https://xorg.freedesktop.org/archive/individual/lib/libpciaccess-%{version}.tar.xz
 
+BuildRequires:  meson
+BuildRequires:  ninja
 BuildRequires:  pkgconf
 BuildRequires:  xorgproto
 
@@ -37,15 +39,14 @@ Generic PCI access library.
 export CC="gcc -m32"
 export CXX="g++ -m32"
 export PKG_CONFIG_LIBDIR="/usr/lib/i386-linux-gnu/pkgconfig:/usr/lib/pkgconfig:/usr/share/pkgconfig"
-%configure --libdir=%{multilibdir} --disable-static
 %else
 export PKG_CONFIG_LIBDIR="/usr/lib/x86_64-linux-gnu/pkgconfig:/usr/lib/pkgconfig:/usr/share/pkgconfig"
-%configure --libdir=%{multilibdir} --disable-static
 %endif
-make %{?_smp_mflags}
+meson setup build --prefix=/usr --libdir=%{multilibdir} --buildtype=release --wrap-mode=nofallback
+meson compile -C build
 
 %install
-make DESTDIR=%{buildroot} install
+DESTDIR=%{buildroot} meson install -C build
 rm -f %{buildroot}%{multilibdir}/*.la
 
 %if "%{_target_cpu}" == "i686"
@@ -75,5 +76,7 @@ Headers and libraries for developing against libpciaccess.
 %{multilibdir}/libpciaccess.so.0*
 
 %changelog
+* Tue Dec 22 2026 Maqui Linux <info@maquilinux.org> - 0.19-2.m264
+- Rebuild so pkgconfig() Provides are generated
 * Sat Dec 12 2026 Maqui Linux <info@maquilinux.org> - 0.19-1.m264
 - Initial package for Maqui Linux 26.4

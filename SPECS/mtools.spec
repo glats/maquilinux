@@ -1,10 +1,11 @@
+%global source0_sha256 541e179665dc4e272b9602f2074243591a157da89cc47064da8c5829dbd2b339
 # SPECS/mtools.spec
 # Tools for accessing MS-DOS disks without mounting
 
 Summary:        Tools for accessing MS-DOS disks
 Name:           mtools
 Version:        4.0.43
-Release:        2.m264%{?dist}
+Release:        3.m264%{?dist}
 License:        GPLv3+
 Group:          System/Base
 URL:            https://www.gnu.org/software/mtools/
@@ -25,6 +26,7 @@ Warp extended attributes, and OS/2 Warp 2 extended attributes.
 Mtools is used by ISO creation tools to generate EFI boot images.
 
 %prep
+echo "%{source0_sha256}  %{SOURCE0}" | sha256sum -c -
 %setup -q
 
 %build
@@ -97,6 +99,9 @@ rm -rf %{buildroot}/usr/share/info
 # Update mtools configuration if needed
 
 %changelog
+* Wed Dec 23 2026 Maqui Linux <info@maquilinux.org> - %{version}-3.m264
+- Rebuild signed by the pinned release key; pin the source checksum
+
 * Wed Nov 11 2026 Maqui Linux <info@maquilinux.org> - 4.0.43-2.m264
 - Add the .m264 distribution tag to Release (T19); no payload change.
 

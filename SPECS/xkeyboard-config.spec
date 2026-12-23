@@ -9,7 +9,7 @@ Release:        1.m264%{?dist}
 Summary:        X Keyboard Configuration Database
 License:        MIT
 URL:            https://gitlab.freedesktop.org/xkeyboard-config/xkeyboard-config
-Source0:        https://xorg.freedesktop.org/archive/individual/data/xkeyboard-config/xkeyboard-config-%{version}.tar.gz
+Source0:        xkeyboard-config-%{version}.tar.gz
 
 BuildRequires:  meson
 BuildRequires:  ninja
@@ -21,7 +21,7 @@ BuildRequires:  libxslt
 X Keyboard Configuration Database providing keyboard layouts and models.
 
 %prep
-%setup -q -n xkeyboard-config-%{version}
+%setup -q -n xkeyboard-config-xkeyboard-config-%{version}
 
 %build
 %meson
@@ -33,7 +33,11 @@ X Keyboard Configuration Database providing keyboard layouts and models.
 %files
 %license COPYING
 %doc README.md
-%{_datadir}/X11/xkb/
+%{_datadir}/xkeyboard-config-2/
+%{_datadir}/X11/xkb
+%{_datadir}/locale/*/LC_MESSAGES/xkeyboard-config*.mo
+%{_mandir}/man7/xkeyboard-config*.7
+%{_datadir}/pkgconfig/xkeyboard-config*.pc
 
 %changelog
 * Sat Dec 12 2026 Maqui Linux <info@maquilinux.org> - 2.48-1.m264

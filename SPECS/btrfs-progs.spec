@@ -1,3 +1,4 @@
+%global source0_sha256 d37b63403d25fe025704c758e6a3da0979ae50c30c5f02aa78e4410e7b346e3a
 %global debug_package %{nil}
 %global _enable_debug_packages 0
 %global __debug_install_post %{nil}
@@ -45,6 +46,7 @@ Headers, pkg-config metadata and the unversioned shared library symlinks
 for developing against libbtrfs and libbtrfsutil.
 
 %prep
+echo "%{source0_sha256}  %{SOURCE0}" | sha256sum -c -
 %autosetup -n btrfs-progs-v%{version}
 
 %build

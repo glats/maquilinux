@@ -1,3 +1,4 @@
+%global source0_sha256 a8ab214e01dc3a9b615276905395637f391298c84d77651f0cbf0b1082dd2dd4
 %global debug_package %{nil}
 
 Name:           libndp
@@ -12,12 +13,14 @@ BuildRequires:  gcc
 BuildRequires:  make
 BuildRequires:  maquilinux-macros
 Requires:       maquilinux-macros
+Provides:       libndp-devel = %{version}-%{release}
 
 %description
 libndp is a library for Neighbor Discovery Protocol (NDP) as defined in
 RFC 4861. It provides APIs for sending and receiving NDP messages.
 
 %prep
+echo "%{source0_sha256}  %{SOURCE0}" | sha256sum -c -
 %autosetup -n libndp-%{version}
 
 %build
@@ -60,7 +63,7 @@ find %{buildroot} -name '*.la' -delete
 find %{buildroot} -name '*.a' -delete
 
 cd %{buildroot}
-find . \( -type f -o -type l \) -printf '/%%P\n' | LC_ALL=C sort > %{_builddir}/libndp-files.list
+find . \( -type f -o -type l \) -printf '/%%P\n' | LC_ALL=C sort | sed -E 's#^(/usr/share/(man|info)/.*)$#\1*#' > %{_builddir}/libndp-files.list
 
 %files -f %{_builddir}/libndp-files.list
 %defattr(-,root,root,-)

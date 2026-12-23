@@ -1,4 +1,4 @@
-%define libffi_version 3.5.2
+
 
 %global debug_package %{nil}
 %global _enable_debug_packages 0
@@ -14,7 +14,7 @@
 %endif
 
 Name:           libffi
-Version:        %{libffi_version}
+Version:        3.5.2
 Release:        1.m264%{?dist}
 Summary:        Foreign Function Interface library
 
@@ -30,6 +30,7 @@ Source0:        https://github.com/libffi/libffi/releases/download/v%{version}/l
 %package devel
 Summary:        Development files for libffi
 Requires:       %{name}%{?_isa} = %{version}-%{release}
+Provides:       pkgconfig(libffi) = %{version}
 
 %description devel
 Headers, pkg-config metadata, and the unversioned shared library symlink

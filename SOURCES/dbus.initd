@@ -6,6 +6,7 @@ name="dbus"
 description="D-Bus system message bus"
 command="/usr/bin/dbus-daemon"
 command_args="--system --nofork --nopidfile"
+command_background=true
 pidfile="/run/dbus/dbus.pid"
 
 depend() {
