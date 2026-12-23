@@ -17,6 +17,7 @@ setup() {
     ln -s "$ROOT/scripts" "$PROJ/scripts"
     ln -s "$ROOT/SOURCES" "$PROJ/SOURCES"
     ln -s "$ROOT/images/live" "$PROJ/images/live"
+    ln -s "$ROOT/images/live-mate" "$PROJ/images/live-mate"
     ln -s "$ROOT/images/services" "$PROJ/images/services"
     git -C "$PROJ" init >/dev/null 2>&1
     git -C "$PROJ" -c user.email=t@example.com -c user.name=t -c commit.gpgsign=false \
@@ -25,6 +26,7 @@ setup() {
     printf '%s\n' '# the test profile' '' 'filesystem' '  linux  ' '@core' \
         'dracut # trailing comment' > "$PROJ/images/profiles/test.list"
     cp "$PROJ/images/profiles/test.list" "$PROJ/images/profiles/live-console.list"
+    cp "$PROJ/images/profiles/test.list" "$PROJ/images/profiles/live-mate.list"
 
     DISK="$W/disk"
     mkdir -p "$DISK/base" "$DISK/layers/upper" "$DISK/layers/work" "$DISK/merged"
@@ -37,6 +39,18 @@ setup() {
     mkdir -p "$DISK/merged/etc/pki/rpm-gpg"
     : > "$DISK/merged/etc/pki/rpm-gpg/RPM-GPG-KEY-maquilinux"
     printf 'original motd\n' > "$IR/etc/motd"
+
+    MATE_IR="$DISK/merged/var/tmp/maqui-compose/live-mate"
+    mkdir -p "$MATE_IR/usr/lib/modules/6.6.0-maqui" "$MATE_IR/boot" "$MATE_IR/etc/init.d" "$MATE_IR/etc"
+    : > "$MATE_IR/boot/vmlinuz-6.6.0-maqui"
+    : > "$MATE_IR/etc/init.d/udev"
+    : > "$MATE_IR/etc/init.d/dhcpcd"
+    : > "$MATE_IR/etc/init.d/agetty"
+    printf 'original motd\n' > "$MATE_IR/etc/motd"
+    printf 'root:x:0:0:root:/root:/bin/bash\n' > "$MATE_IR/etc/passwd"
+    printf 'root:*:20800::::::\n' > "$MATE_IR/etc/shadow"
+    printf 'root:x:0:\nwheel:x:97:\n' > "$MATE_IR/etc/group"
+    chmod 0600 "$MATE_IR/etc/shadow"
 
     BIN="$W/bin"
     mkdir -p "$BIN"
@@ -58,6 +72,19 @@ if [ "${2:-}" = dracut ]; then
 fi
 root="$1"
 while [ "$#" -gt 0 ] && [ "$1" != -c ]; do shift; done
+if [ "${STUB_EMPTY_INSTALLROOT:-}" = 1 ]; then
+    for arg in "$@"; do
+        case "$arg" in
+            --installroot=*) installroot="${arg#--installroot=}" ;;
+        esac
+    done
+    if [ -n "${installroot:-}" ]; then
+        installroot="$root${installroot}"
+        mkdir -p "$installroot/etc/init.d" "$installroot/etc"
+        : > "$installroot/etc/init.d/udev"
+        : > "$installroot/etc/init.d/dhcpcd"
+    fi
+fi
 case "${2:-}" in
     'command -v mksquashfs && command -v grub-mkrescue && command -v xorriso && command -v mformat')
         [ "${STUB_FAIL:-}" != tools ]
@@ -110,6 +137,7 @@ EOF
 }
 
 ISO_OUT() { echo "$PROJ/out/maquilinux-26.4-live-console-x86_64.iso"; }
+ROOTFS_OUT() { echo "${MQL_OUT_DIR:-$PROJ/out}/maquilinux-26.4-rootfs-x86_64.tar.xz"; }
 
 @test "the profile list drops comments and blank lines" {
     run iso_profile_packages test
@@ -120,9 +148,9 @@ ISO_OUT() { echo "$PROJ/out/maquilinux-26.4-live-console-x86_64.iso"; }
 @test "the live-console profile lists the required packages one per line" {
     MQL_PROJECT_ROOT="$ROOT" run iso_profile_packages live-console
     [ "$status" -eq 0 ]
-    expected="filesystem maquilinux maquilinux-release maquilinux-macros linux grub dracut openrc udev dhcpcd iproute2 ca-certificates curl dnf5 rpm bash coreutils util-linux e2fsprogs kbd kmod shadow procps-ng psmisc less vim man-db tzdata squashfs-tools maqui-installer maqui-zram dosfstools efibootmgr cryptsetup btrfs-progs sudo openssh chrony"
+    expected="filesystem maquilinux maquilinux-release maquilinux-macros linux grub dracut openrc udev dhcpcd iproute2 ca-certificates curl dnf5 rpm bash coreutils util-linux e2fsprogs kbd kmod shadow procps-ng psmisc less vim man-db tzdata squashfs-tools maqui-installer maqui-zram dosfstools efibootmgr cryptsetup btrfs-progs sudo openssh chrony gzip"
     [ "$(printf '%s ' $output)" = "$expected " ]
-    [ "$(wc -l < "$ROOT/images/profiles/live-console.list")" -eq 38 ]
+    [ "$(wc -l < "$ROOT/images/profiles/live-console.list")" -eq 39 ]
 }
 
 @test "a missing profile exits 2" {
@@ -161,21 +189,37 @@ ISO_OUT() { echo "$PROJ/out/maquilinux-26.4-live-console-x86_64.iso"; }
     [[ "$line" == "chroot $DISK/merged "* ]]
 }
 
-@test "MQL_COMPOSE_UNSIGNED=1 turns both candidate gpgchecks off" {
-    MQL_COMPOSE_UNSIGNED=1 run mql_release_compose live-console
+@test "iso_compose_base installs packages and services without the live overlay" {
+    run iso_compose_base live-console
     [ "$status" -eq 0 ]
-    grep dnf5 "$STUB_LOG" | grep -q -- '--setopt=candidate.gpgcheck=0'
-    grep dnf5 "$STUB_LOG" | grep -q -- '--setopt=candidate-noarch.gpgcheck=0'
-    ! grep dnf5 "$STUB_LOG" | grep -Eq 'gpgcheck=1|gpgkey='
+    grep dnf5 "$STUB_LOG" | grep -q -- '--installroot=/var/tmp/maqui-compose/live-console'
+    [ "$(readlink "$IR/etc/runlevels/sysinit/udev")" = "../../init.d/udev" ]
+    [ ! -e "$IR/etc/maqui-live.files" ]
 }
 
-@test "compose without a public key in the chroot exits 1 unless unsigned" {
+@test "iso_compose_base includes an existing multilib partner repository with matching gpg settings" {
+    mkdir -p "$DISK/merged/mnt/repo/i686"
+    run iso_compose_base live-console
+    [ "$status" -eq 0 ]
+    line="$(grep '^chroot ' "$STUB_LOG" | grep dnf5)"
+    [[ "$line" == *"--repofrompath=candidate-i686,/mnt/repo/i686"* ]]
+    [[ "$line" == *"--repo=candidate-i686 "* ]]
+    [[ "$line" == *"--setopt=candidate-i686.gpgcheck=1"* ]]
+    [[ "$line" == *"--setopt=candidate-i686.gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-maquilinux"* ]]
+}
+
+@test "MQL_COMPOSE_UNSIGNED=1 is rejected: signed RPMs required" {
+    MQL_COMPOSE_UNSIGNED=1 run mql_release_compose live-console
+    [ "$status" -eq 1 ]
+    ! grep -q dnf5 "$STUB_LOG"
+    [[ "$output" == *"MQL_COMPOSE_UNSIGNED=1 is not allowed: signed RPMs required"* ]]
+}
+
+@test "compose without a public key in the chroot exits 1" {
     rm "$DISK/merged/etc/pki/rpm-gpg/RPM-GPG-KEY-maquilinux"
     run mql_release_compose live-console
     [ "$status" -eq 1 ]
     ! grep -q dnf5 "$STUB_LOG"
-    MQL_COMPOSE_UNSIGNED=1 run mql_release_compose live-console
-    [ "$status" -eq 0 ]
 }
 
 @test "compose applies the image services to the installroot" {
@@ -183,6 +227,28 @@ ISO_OUT() { echo "$PROJ/out/maquilinux-26.4-live-console-x86_64.iso"; }
     [ "$status" -eq 0 ]
     [ "$(readlink "$IR/etc/runlevels/sysinit/udev")" = "../../init.d/udev" ]
     [ "$(readlink "$IR/etc/runlevels/default/dhcpcd")" = "../../init.d/dhcpcd" ]
+}
+
+@test "rootfs-console leaves both the root and its archive free of the live overlay" {
+    rm -rf "$IR"
+    STUB_EMPTY_INSTALLROOT=1 run mql_release_rootfs_console
+    [ "$status" -eq 0 ]
+    [ -f "$(ROOTFS_OUT)" ]
+    [ -f "$(ROOTFS_OUT).sha256" ]
+    [ -f "$(ROOTFS_OUT).evidence.json" ]
+    [ ! -e "$IR/etc/maqui-live.files" ]
+    ! tar -tJf "$(ROOTFS_OUT)" | grep -q 'etc/maqui-live.files'
+    tar -tJf "$(ROOTFS_OUT)" | grep -q 'etc/init.d/udev'
+    [ "$(jq -r '.artifacts[0].name' "$(ROOTFS_OUT).evidence.json")" = "$(basename "$(ROOTFS_OUT)")" ]
+}
+
+@test "rootfs-console refuses an existing output path" {
+    mkdir -p "$(dirname "$(ROOTFS_OUT)")"
+    printf 'prior\n' > "$(ROOTFS_OUT)"
+    run mql_release_rootfs_console
+    [ "$status" -eq 1 ]
+    [ "$(cat "$(ROOTFS_OUT)")" = prior ]
+    ! grep -q dnf5 "$STUB_LOG"
 }
 
 @test "the live overlay creates the autologin consoles and the autorun service" {
@@ -221,6 +287,138 @@ ISO_OUT() { echo "$PROJ/out/maquilinux-26.4-live-console-x86_64.iso"; }
     [ "$(readlink "$IR/etc/init.d/agetty.tty1.maqui-live-orig")" = /etc/init.d/agetty ]
     [ "$(readlink "$IR/etc/init.d/agetty.tty1")" = agetty ]
     grep -qx 'restore /etc/init.d/agetty.tty1' "$IR/etc/maqui-live.files"
+}
+
+@test "the live-mate overlay places its files and records their undo entries" {
+    run mql_release_compose live-mate
+    [ "$status" -eq 0 ]
+    files="$MATE_IR/etc/maqui-live.files"
+
+    grep -qx 'autologin-user=live' "$MATE_IR/etc/lightdm/lightdm.conf"
+    grep -qx 'autologin-session=mate' "$MATE_IR/etc/lightdm/lightdm.conf"
+    grep -qx 'allow-guest=false' "$MATE_IR/etc/lightdm/lightdm.conf"
+    [ "$(stat -c %a "$MATE_IR/etc/lightdm/lightdm.conf")" = 644 ]
+
+    [ -f "$MATE_IR/usr/share/applications/install-maqui.desktop" ]
+    grep -qx 'Exec=pkexec /usr/bin/calamares' "$MATE_IR/usr/share/applications/install-maqui.desktop"
+
+    rule="$MATE_IR/etc/polkit-1/rules.d/49-maqui-install.rules"
+    [ "$(stat -c %a "$rule")" = 644 ]
+    grep -q 'org.freedesktop.policykit.exec' "$rule"
+    grep -q '/usr/bin/calamares' "$rule"
+    grep -q 'subject.user == "live"' "$rule"
+
+    [ "$(readlink "$MATE_IR/etc/runlevels/default/lightdm")" = /etc/init.d/lightdm ]
+    [ "$(readlink "$MATE_IR/etc/runlevels/default/dbus")" = /etc/init.d/dbus ]
+    [ "$(readlink "$MATE_IR/etc/runlevels/default/elogind")" = /etc/init.d/elogind ]
+    [ "$(readlink "$MATE_IR/etc/runlevels/default/NetworkManager")" = /etc/init.d/NetworkManager ]
+    [ "$(readlink "$MATE_IR/etc/runlevels/default/maqui-autorun")" = /etc/init.d/maqui-autorun ]
+    [ ! -e "$MATE_IR/etc/runlevels/default/dhcpcd" ]
+
+    grep -qx 'rm /etc/lightdm/lightdm.conf' "$files"
+    grep -qx 'rm /usr/share/applications/install-maqui.desktop' "$files"
+    grep -qx 'rm /etc/polkit-1/rules.d/49-maqui-install.rules' "$files"
+    grep -qx 'rm /etc/runlevels/default/lightdm' "$files"
+    grep -qx 'rm /etc/runlevels/default/dbus' "$files"
+    grep -qx 'rm /etc/runlevels/default/elogind' "$files"
+    grep -qx 'rm /etc/runlevels/default/NetworkManager' "$files"
+    grep -qx 'restore /etc/motd' "$files"
+    grep -qx 'restore /etc/passwd' "$files"
+    grep -qx 'restore /etc/group' "$files"
+    grep -qx 'restore /etc/shadow' "$files"
+    grep -qx 'rm /home/live' "$files"
+    grep -qx 'rm /etc/maqui-live.files' "$files"
+    ! grep -q 'rm /etc/motd' "$files"
+
+    grep -qx 'live:x:1000:1000:Maqui Linux Live:/home/live:/bin/bash' "$MATE_IR/etc/passwd"
+    grep -qx 'live:x:1000:' "$MATE_IR/etc/group"
+    grep -qx 'live::20800:0:99999:7:::' "$MATE_IR/etc/shadow"
+    ! grep -q '^wheel:.*live' "$MATE_IR/etc/group"
+    [ "$(stat -c %a "$MATE_IR/etc/passwd")" = 644 ]
+    [ "$(stat -c %a "$MATE_IR/etc/group")" = 644 ]
+    [ "$(stat -c %a "$MATE_IR/etc/shadow")" = 600 ]
+    [ -d "$MATE_IR/home/live" ]
+    [ "$(stat -c %a "$MATE_IR/home/live")" = 700 ]
+    [ "$(cat "$MATE_IR/etc/passwd.maqui-live-orig")" = "root:x:0:0:root:/root:/bin/bash" ]
+
+    grep -qx 'Maqui Linux live (MATE)' "$MATE_IR/etc/motd"
+    ! grep -qi 'autologin root' "$MATE_IR/etc/motd"
+    [ "$(cat "$MATE_IR/etc/motd.maqui-live-orig")" = "original motd" ]
+}
+
+@test "the live-mate undo records restore every original when replayed" {
+    run mql_release_compose live-mate
+    [ "$status" -eq 0 ]
+    local files="$MATE_IR/etc/maqui-live.files" record path
+    while IFS= read -r record; do
+        case "$record" in
+            'restore '*)
+                path="${record#restore }"
+                [ -e "$MATE_IR$path.maqui-live-orig" ] || {
+                    echo "no saved original for $path"
+                    return 1
+                }
+                ;;
+            'rm '*)
+                path="${record#rm }"
+                [ -e "$MATE_IR$path" ] || [ -L "$MATE_IR$path" ] || {
+                    echo "$path listed for removal does not exist"
+                    return 1
+                }
+                ;;
+            *) echo "unexpected record: $record"; return 1 ;;
+        esac
+    done < "$files"
+
+    rm -f "$MATE_IR/etc/lightdm/lightdm.conf" \
+        "$MATE_IR/usr/share/applications/install-maqui.desktop" \
+        "$MATE_IR/etc/polkit-1/rules.d/49-maqui-install.rules" \
+        "$MATE_IR/etc/runlevels/default/lightdm"
+    mv -f "$MATE_IR/etc/motd.maqui-live-orig" "$MATE_IR/etc/motd"
+    [ "$(cat "$MATE_IR/etc/motd")" = "original motd" ]
+    [ ! -e "$MATE_IR/etc/lightdm/lightdm.conf" ]
+    [ ! -e "$MATE_IR/usr/share/applications/install-maqui.desktop" ]
+    [ ! -e "$MATE_IR/etc/polkit-1/rules.d/49-maqui-install.rules" ]
+    [ ! -e "$MATE_IR/etc/runlevels/default/lightdm" ]
+}
+
+@test "a path in both overlays keeps the true original exactly once" {
+    mkdir -p "$MATE_IR/etc/lightdm"
+    printf 'distro lightdm.conf\n' > "$MATE_IR/etc/lightdm/lightdm.conf"
+    run mql_release_compose live-mate
+    [ "$status" -eq 0 ]
+    local files="$MATE_IR/etc/maqui-live.files"
+
+    grep -qx 'autologin-user=live' "$MATE_IR/etc/lightdm/lightdm.conf"
+    [ "$(cat "$MATE_IR/etc/lightdm/lightdm.conf.maqui-live-orig")" = "distro lightdm.conf" ]
+    [ "$(grep -c 'restore /etc/lightdm/lightdm.conf' "$files")" -eq 1 ]
+    [ "$(grep -c 'lightdm/lightdm.conf' "$files")" -eq 1 ]
+    [ "$(find "$MATE_IR/etc/lightdm" -name '*.maqui-live-orig' | wc -l)" -eq 1 ]
+
+    grep -qx 'restore /etc/motd' "$files"
+    [ "$(grep -c 'etc/motd' "$files")" -eq 1 ]
+    [ "$(cat "$MATE_IR/etc/motd.maqui-live-orig")" = "original motd" ]
+}
+
+@test "live-console ignores the live-mate overlay" {
+    run mql_release_compose live-console
+    [ "$status" -eq 0 ]
+    [ ! -e "$IR/etc/lightdm/lightdm.conf" ]
+    [ ! -e "$IR/usr/share/applications/install-maqui.desktop" ]
+    [ ! -e "$IR/etc/polkit-1/rules.d/49-maqui-install.rules" ]
+    [ ! -e "$IR/etc/runlevels/default/lightdm" ]
+    ! grep -q lightdm "$IR/etc/maqui-live.files"
+    grep -qx 'Maqui Linux live. Install: maqui-install' "$IR/etc/motd"
+    [ "$(cat "$IR/etc/maqui-live.files")" = "$(printf '%s\n' \
+        'rm /etc/conf.d/agetty.tty1' \
+        'rm /etc/conf.d/agetty.ttyS0' \
+        'rm /etc/init.d/agetty.tty1' \
+        'rm /etc/init.d/agetty.ttyS0' \
+        'restore /etc/motd' \
+        'rm /etc/runlevels/default/agetty.tty1' \
+        'rm /etc/runlevels/default/agetty.ttyS0' \
+        'rm /etc/runlevels/default/maqui-autorun' \
+        'rm /etc/maqui-live.files')" ]
 }
 
 @test "grub.cfg carries the volume ID in all three entries" {
@@ -344,12 +542,11 @@ ISO_OUT() { echo "$PROJ/out/maquilinux-26.4-live-console-x86_64.iso"; }
     [ "$status" -eq 0 ]
 }
 
-@test "an unsigned compose records packages-signed 1 and a failing result" {
+@test "MQL_COMPOSE_UNSIGNED=1 is rejected in ISO build: signed RPMs required" {
     MQL_COMPOSE_UNSIGNED=1 run mql_release_iso live-console
-    [ "$status" -eq 0 ]
-    m="$(ISO_OUT).evidence.json"
-    [ "$(jq -r '.checks[] | select(.id=="packages-signed") | .exit' "$m")" = 1 ]
-    [ "$(jq -r .result "$m")" = fail ]
+    [ "$status" -eq 1 ]
+    ! grep -q dnf5 "$STUB_LOG"
+    [[ "$output" == *"MQL_COMPOSE_UNSIGNED=1 is not allowed: signed RPMs required"* ]]
 }
 
 @test "a missing profile stops the ISO build with exit 2" {

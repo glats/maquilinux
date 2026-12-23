@@ -41,7 +41,9 @@ check_dns() {
 }
 
 check_repo() {
-    curl -fsS -o /dev/null "https://$repo_host/linux/maquilinux/26.4/x86_64/repodata/repomd.xml"
+    repomd=$(curl -fsS "https://$repo_host/linux/maquilinux/26.4/x86_64/stable/repodata/repomd.xml") || return 1
+    printf '%s\n' "$repomd" | grep -q '<repomd' || return 1
+    printf '%s\n' "$repomd" | grep -q 'primary'
 }
 
 run 1 check_root

@@ -157,36 +157,114 @@ _iso_overlay_place() {
     printf '%s\n' "$record"
 }
 
-# iso_live_overlay_apply <installroot>
-# Copy images/live/rootfs over the installroot and write etc/maqui-live.files,
-# the undo list the installer replays. The maqui-autorun init script itself
-# belongs to the maqui-installer package; only its runlevel link is overlaid.
-iso_live_overlay_apply() {
-    local root="$1"
-    local overlay="$MQL_PROJECT_ROOT/images/live/rootfs"
-    local records="$root/etc/maqui-live.files"
-    local rel record text=""
+# _iso_live_account_stage <installroot> <stage>
+# Write the passwd, group, shadow and home entries of the unprivileged live
+# account into <stage> for the overlay to place. The account has no password,
+# no sudo and no wheel membership, and keeps any uid and gid it already had.
+_iso_live_account_stage() {
+    local root="$1" stage="$2"
+    local passwd="$root/etc/passwd" group="$root/etc/group" shadow="$root/etc/shadow"
+    local uid gid
 
-    if [[ ! -d "$overlay" ]]; then
-        log_error "Live overlay source missing: images/live/rootfs"
+    if [[ ! -f "$passwd" || ! -f "$group" || ! -f "$shadow" ]]; then
+        log_error "live account needs /etc/passwd, /etc/group and /etc/shadow in the installroot"
         return 1
     fi
 
+    uid="$(awk -F: '$1 == "live" { print $3 }' "$passwd")"
+    gid="$(awk -F: '$1 == "live" { print $3 }' "$group")"
+    uid="${uid:-1000}"
+    gid="${gid:-1000}"
+    while [[ -z "$(awk -F: '$1 == "live" { print $3 }' "$passwd")" ]] &&
+        awk -F: -v id="$uid" '$3 == id { found = 1 } END { exit !found }' "$passwd"; do
+        uid=$((uid + 1))
+    done
+    while [[ -z "$(awk -F: '$1 == "live" { print $3 }' "$group")" ]] &&
+        awk -F: -v id="$gid" '$3 == id { found = 1 } END { exit !found }' "$group"; do
+        gid=$((gid + 1))
+    done
+
+    install -d -m 0755 "$stage/etc" "$stage/home"
+    install -d -m 0700 "$stage/home/live"
+    if (( EUID == 0 )); then
+        chown "$uid:$gid" "$stage/home/live"
+    fi
+
+    {
+        awk -F: '$1 != "live"' "$passwd"
+        printf 'live:x:%s:%s:Maqui Linux Live:/home/live:/bin/bash\n' "$uid" "$gid"
+    } > "$stage/etc/passwd"
+    {
+        awk -F: '$1 != "live"' "$group"
+        printf 'live:x:%s:\n' "$gid"
+    } > "$stage/etc/group"
+    {
+        awk -F: '$1 != "live"' "$shadow"
+        printf 'live::20800:0:99999:7:::\n'
+    } > "$stage/etc/shadow"
+    chmod 0644 "$stage/etc/passwd" "$stage/etc/group"
+    chmod 0600 "$stage/etc/shadow"
+}
+
+
+# iso_live_overlay_apply <installroot> [profile]
+# Copy the profile overlay over the installroot and write etc/maqui-live.files,
+# the undo list the installer replays. Every profile uses the shared
+# images/live/rootfs; images/<profile>/rootfs is layered on top of it when it
+# exists, and a path present in both takes the profile version. live-console
+# has no profile overlay, so its records are unchanged. The maqui-autorun init
+# script itself belongs to the maqui-installer package; only its runlevel link
+# is overlaid.
+iso_live_overlay_apply() {
+    local root="$1" profile="${2:-live-console}"
+    local base="$MQL_PROJECT_ROOT/images/live/rootfs"
+    local overlay="$MQL_PROJECT_ROOT/images/${profile}/rootfs"
+    local records="$root/etc/maqui-live.files"
+    local rel src text="" stage=""
+    local -a sources=() ordered=()
+    local -A chosen=()
+
+    if [[ ! -d "$base" ]]; then
+        log_error "Live overlay source missing: images/live/rootfs"
+        return 1
+    fi
+    sources+=("$base")
+    [[ -d "$overlay" ]] && sources+=("$overlay")
+    if [[ "$profile" == live-mate ]]; then
+        stage="$(mktemp -d)" || return 1
+        if ! _iso_live_account_stage "$root" "$stage"; then
+            rm -rf "$stage"
+            return 1
+        fi
+        sources+=("$stage")
+    fi
+
+    for src in "${sources[@]}"; do
+        while IFS= read -r -d '' rel; do
+            chosen["${rel#./}"]="$src"
+        done < <(cd "$src" && find . \( -type f -o -type l \) -print0 | sort -z)
+    done
+    mapfile -t ordered < <(printf '%s\n' "${!chosen[@]}" | LC_ALL=C sort)
+
     rm -f "$records"
-    while IFS= read -r -d '' rel; do
-        record="$(_iso_overlay_place "$root" "$overlay/${rel#./}" "${rel#./}")" || return 1
-        text+="$record"$'\n'
-    done < <(cd "$overlay" && find . \( -type f -o -type l \) -print0 | sort -z)
+    for rel in "${ordered[@]}"; do
+        text+="$(_iso_overlay_place "$root" "${chosen[$rel]}/$rel" "$rel")"$'\n' || return 1
+    done
+
+    if [[ -n "$stage" ]]; then
+        text+="$(_iso_overlay_place "$root" "$stage/home/live" home/live)"$'\n' || return 1
+        rm -rf "$stage"
+    fi
+
+    if [[ "$profile" == live-mate && ( -L "$root/etc/runlevels/default/dhcpcd" || -e "$root/etc/runlevels/default/dhcpcd" ) ]]; then
+        rm -f "$root/etc/runlevels/default/dhcpcd"
+    fi
 
     text+="rm /etc/maqui-live.files"$'\n'
     printf '%s' "$text" > "$records"
 }
 
-# mql_release_compose <profile>
-# Install the packages of a profile into /var/tmp/maqui-compose/<profile> of
-# the build chroot from the candidate repository, enable the image services
-# and apply the live overlay.
-mql_release_compose() {
+iso_compose_base() {
     local profile="${1:-}"
     local list
     list="$(iso_profile_packages "$profile")" || return $?
@@ -198,9 +276,10 @@ mql_release_compose() {
     local -a packages
     mapfile -t packages <<< "$list"
 
-    local arch repo_dir
+    local arch repo_dir partner partner_dir
     read -r arch < <(arch_list)
     repo_dir="$(arch_repo_dir "$arch")"
+    partner="$(arch_multilib_partner "$arch")"
 
     local installroot="$MQL_COMPOSE_DIR/$profile"
     local host_root
@@ -215,26 +294,30 @@ mql_release_compose() {
         --repo=candidate --repo=candidate-noarch
         --setopt=install_weak_deps=False
     )
-    local repo keys=""
-    if [[ "${MQL_COMPOSE_UNSIGNED:-0}" == 1 ]]; then
-        log_warn "MQL_COMPOSE_UNSIGNED=1: candidate packages are not signature-checked"
-    else
-        local keydir key
-        keydir="$(get_rootfs_path)/merged/etc/pki/rpm-gpg"
-        for key in "$keydir"/RPM-GPG-KEY-*; do
-            [[ -f "$key" ]] && keys+="${keys:+,}file:///etc/pki/rpm-gpg/${key##*/}"
-        done
-        if [[ -z "$keys" ]]; then
-            log_error "No public key in /etc/pki/rpm-gpg of the build chroot (install maquilinux-release or set MQL_COMPOSE_UNSIGNED=1)"
-            return 1
+    local -a repos=(candidate candidate-noarch)
+    if [[ -n "$partner" ]]; then
+        partner_dir="$(arch_repo_dir "$partner")"
+        if [[ -d "$(get_rootfs_path)/merged/mnt/repo/$partner_dir" ]]; then
+            dnf+=("--repofrompath=candidate-$partner,/mnt/repo/$partner_dir" "--repo=candidate-$partner")
+            repos+=("candidate-$partner")
         fi
     fi
-    for repo in candidate candidate-noarch; do
-        if [[ -n "$keys" ]]; then
-            dnf+=("--setopt=$repo.gpgcheck=1" "--setopt=$repo.gpgkey=$keys")
-        else
-            dnf+=("--setopt=$repo.gpgcheck=0")
-        fi
+    local repo keys=""
+    if [[ "${MQL_COMPOSE_UNSIGNED:-0}" == 1 ]]; then
+        log_error "MQL_COMPOSE_UNSIGNED=1 is not allowed: signed RPMs required"
+        return 1
+    fi
+    local keydir key
+    keydir="$(get_rootfs_path)/merged/etc/pki/rpm-gpg"
+    for key in "$keydir"/RPM-GPG-KEY-*; do
+        [[ -f "$key" ]] && keys+="${keys:+,}file:///etc/pki/rpm-gpg/${key##*/}"
+    done
+    if [[ -z "$keys" ]]; then
+        log_error "No public key in /etc/pki/rpm-gpg of the build chroot (install maquilinux-release)"
+        return 1
+    fi
+    for repo in "${repos[@]}"; do
+        dnf+=("--setopt=$repo.gpgcheck=1" "--setopt=$repo.gpgkey=$keys")
     done
     dnf+=("${packages[@]}")
 
@@ -248,9 +331,72 @@ mql_release_compose() {
         log_error "Failed to apply image boot services"
         return 1
     fi
-    iso_live_overlay_apply "$host_root" || return 1
+
+    if [[ "$profile" == live-mate ]]; then
+        _iso_chroot_exec 'chroot "$1" sh -c "[ -x /usr/bin/glib-compile-schemas ] && [ -d /usr/share/glib-2.0/schemas ] && /usr/bin/glib-compile-schemas /usr/share/glib-2.0/schemas || :; [ -x /usr/bin/gdk-pixbuf-query-loaders ] && /usr/bin/gdk-pixbuf-query-loaders --update-cache || :; [ -x /usr/bin/update-mime-database ] && [ -d /usr/share/mime ] && /usr/bin/update-mime-database /usr/share/mime || :; [ -x /usr/bin/gtk-update-icon-cache ] && [ -d /usr/share/icons/hicolor ] && /usr/bin/gtk-update-icon-cache -f -t /usr/share/icons/hicolor || :; [ -x /usr/bin/fc-cache ] && /usr/bin/fc-cache -f || :"' "$installroot" || true
+    fi
 
     log_ok "Composed $profile at $host_root"
+}
+
+mql_release_compose() {
+    local profile="${1:-}"
+    iso_compose_base "$profile" || return $?
+
+    local host_root
+    host_root="$(iso_installroot_host "$profile")"
+    iso_live_overlay_apply "$host_root" "$profile" || return 1
+}
+
+mql_release_rootfs_console() {
+    local profile=live-console
+    local releasever="${MQL_RELEASEVER:-26.4}"
+    local out_dir="${MQL_OUT_DIR:-$MQL_PROJECT_ROOT/out}"
+    local installroot host_root
+    installroot="$MQL_COMPOSE_DIR/$profile"
+    host_root="$(iso_installroot_host "$profile")"
+
+    if [[ -e "$host_root" || -L "$host_root" ]]; then
+        log_error "Installroot must be empty: $host_root"
+        return 1
+    fi
+
+    source "$MQL_PROJECT_ROOT/lib/arch.sh"
+    local arch
+    read -r arch < <(arch_list)
+    local name="maquilinux-${releasever}-rootfs-${arch}.tar.xz"
+    local archive="$out_dir/$name"
+    local checksum="$archive.sha256"
+    local manifest="$archive.evidence.json"
+    if [[ -e "$archive" || -L "$archive" || -e "$checksum" || -L "$checksum" || -e "$manifest" || -L "$manifest" ]]; then
+        log_error "Output path already exists: $archive"
+        return 1
+    fi
+
+    iso_compose_base "$profile" || return $?
+    host_root="$(iso_installroot_host "$profile")"
+
+    mkdir -p -- "$out_dir" || return 1
+    local pending
+    pending="$(mktemp -- "$out_dir/.${name}.XXXXXXXXXX")" || return 1
+
+    log_step "Packing console rootfs: $archive"
+    if ! tar -cJf "$pending" --numeric-owner --xattrs --acls -C "$host_root" .; then
+        rm -f -- "$pending"
+        log_error "Failed to pack rootfs"
+        return 1
+    fi
+    mv -fT -- "$pending" "$archive" || { rm -f -- "$pending"; return 1; }
+
+    (cd "$out_dir" && sha256sum "$name" > "$name.sha256") || return 1
+    local signed_exit=0
+    iso_write_manifest "$manifest" "$archive" "$arch" "$profile" "$signed_exit" rootfs ||
+        { log_error "Evidence manifest failed"; return 1; }
+
+    if (( EUID == 0 )) && [[ -n "${SUDO_UID:-}" ]]; then
+        chown "$SUDO_UID:${SUDO_GID:-$SUDO_UID}" "$out_dir" "$archive" "$checksum" "$manifest"
+    fi
+    log_ok "Rootfs console created: $archive"
 }
 
 # iso_volume_id <releasever>
@@ -344,9 +490,9 @@ iso_run_dracut() {
     return "$rc"
 }
 
-# iso_write_manifest <manifest> <iso> <arch> <profile> <signed exit>
+# iso_write_manifest <manifest> <artifact> <arch> <profile> <signed exit> [kind]
 iso_write_manifest() {
-    local manifest="$1" iso="$2" arch="$3" profile="$4" signed_exit="$5"
+    local manifest="$1" iso="$2" arch="$3" profile="$4" signed_exit="$5" kind="${6:-iso}"
     local em="$MQL_PROJECT_ROOT/scripts/evidence-manifest.sh"
     local revision
     revision="$(git -C "$MQL_PROJECT_ROOT" rev-parse HEAD)" || return 1
@@ -357,9 +503,13 @@ iso_write_manifest() {
         --name "images/profiles/${profile}.list" || return 1
     "$em" add-artifact "$manifest" "$iso" || return 1
     "$em" add-check "$manifest" compose 0 --command "mql release compose $profile" || return 1
-    "$em" add-check "$manifest" dracut 0 --command "dracut --no-hostonly --add dmsquash-live" || return 1
-    "$em" add-check "$manifest" squashfs 0 --command "mksquashfs -comp zstd" || return 1
-    "$em" add-check "$manifest" mkrescue 0 --command "grub-mkrescue" || return 1
+    if [[ "$kind" == rootfs ]]; then
+        "$em" add-check "$manifest" tar 0 --command "tar -cJf --numeric-owner --xattrs --acls" || return 1
+    else
+        "$em" add-check "$manifest" dracut 0 --command "dracut --no-hostonly --add dmsquash-live" || return 1
+        "$em" add-check "$manifest" squashfs 0 --command "mksquashfs -comp zstd" || return 1
+        "$em" add-check "$manifest" mkrescue 0 --command "grub-mkrescue" || return 1
+    fi
     "$em" add-check "$manifest" packages-signed "$signed_exit" \
         --command "dnf5 install with candidate gpgcheck" || return 1
     "$em" finalize "$manifest"
@@ -461,7 +611,6 @@ mql_release_iso() {
     (cd "$out_dir" && sha256sum "$name" > "$name.sha256") || return 1
 
     local signed_exit=0
-    [[ "${MQL_COMPOSE_UNSIGNED:-0}" == 1 ]] && signed_exit=1
     iso_write_manifest "$iso_out.evidence.json" "$iso_out" "$arch" "$profile" "$signed_exit" ||
         { log_error "Evidence manifest failed"; return 1; }
 
@@ -486,6 +635,9 @@ mql_release() {
         rootfs)
             mql_release_rootfs "$@"
             ;;
+        rootfs-console)
+            mql_release_rootfs_console "$@"
+            ;;
         tarball)
             mql_release_tarball "$@"
             ;;
@@ -496,9 +648,10 @@ mql_release() {
             mql_release_iso "$@"
             ;;
         --help|-h|"")
-            echo "Usage: mql release {rootfs|tarball|compose|iso}"
+            echo "Usage: mql release {rootfs|rootfs-console|tarball|compose|iso}"
             echo ""
             echo "  rootfs   Generate rootfs from RPMs (dnf install in chroot)"
+            echo "  rootfs-console  Package a console rootfs before live overlay"
             echo "  tarball  Package base/ as maquilinux-rootfs-DATE.tar.xz"
             echo "  compose  Install images/profiles/<profile>.list into the build chroot"
             echo "  iso      Build the live ISO of a profile (default live-console)"

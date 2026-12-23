@@ -36,3 +36,4 @@ btrfs-progs
 sudo
 openssh
 chrony
+gzip

@@ -36,5 +36,6 @@ btrfs-progs
 sudo
 openssh
 chrony
+gzip
 @maqui-desktop-plasma
 calamares

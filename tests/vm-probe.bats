@@ -223,10 +223,17 @@ EOF
     [ "$status" -eq 2 ]
 }
 
-@test "plan: --probe-media adds a read-only cdrom drive after the iso" {
+@test "plan: --probe-media adds a read-only cdrom drive and QA serial after the iso" {
     run "$SCRIPT" plan --iso "$ISO" --evidence "$OUT" --probe-media /x/probe.iso
     [ "$status" -eq 0 ]
-    [[ "$output" == *"-cdrom"*"$ISO"*"-drive"*"file=/x/probe.iso,media=cdrom,readonly=on"*"-boot"* ]]
+    [[ "$output" == *"-cdrom"*"$ISO"*"-drive"*"file=/x/probe.iso,media=cdrom,readonly=on"*"-smbios"*"type=1,serial=MAQUI_QA_PROBE"*"-boot"* ]]
+}
+
+@test "plan: the QA serial is absent without --probe-media" {
+    run "$SCRIPT" plan --iso "$ISO" --evidence "$OUT"
+    [ "$status" -eq 0 ]
+    [[ "$output" != *"-smbios"* ]]
+    [[ "$output" != *"type=1,serial=MAQUI_QA_PROBE"* ]]
 }
 
 @test "plan: --disk adds a virtio drive" {

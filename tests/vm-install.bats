@@ -230,6 +230,16 @@ argv() { cat "$ST/argv-$1"; }
     [[ "$output" == *$'-serial\nfile:'"$OUT"$'/boot-2/serial.log\n'* ]]
 }
 
+@test "installer and disk boot phases omit the QA serial because no probe medium is attached" {
+    run_install --firmware bios --answers "$ANS/bios-ext4-plain"
+    [ "$status" -eq 0 ]
+    for n in 1 2 3; do
+        run argv "$n"
+        [[ "$output" != *"-smbios"* ]]
+        [[ "$output" != *"type=1,serial=MAQUI_QA_PROBE"* ]]
+    done
+}
+
 @test "kernel, initramfs and volume id are extracted from the iso with xorriso" {
     run_install --firmware bios --answers "$ANS/bios-ext4-plain"
     [ "$status" -eq 0 ]
@@ -622,7 +632,7 @@ setup_probe_env() {
     fake_cmd rc-status 'echo " dhcpcd                                [  started  ]"'
     fake_cmd ip 'echo "default via 10.0.2.2 dev eth0"'
     fake_cmd getent 'echo "203.0.113.7 repo.maquilinux.org"'
-    fake_cmd curl 'echo "$*" > "$ST/curl"'
+    fake_cmd curl 'echo "$*" > "$ST/curl"; echo "<repomd><data type=\"primary\"/></repomd>"'
     fake_cmd sleep ':'
 
     run sh "$PROBES/live-r1.sh"
@@ -631,7 +641,7 @@ setup_probe_env() {
     for n in 1 2 3 4 5 6; do
         [ "${lines[$((n - 1))]}" = "MAQUI_PROBE_${n}_EXIT:0" ]
     done
-    grep -q 'https://repo.maquilinux.org/linux/maquilinux/26.4/x86_64/repodata/repomd.xml' "$ST/curl"
+    grep -q 'https://repo.maquilinux.org/linux/maquilinux/26.4/x86_64/stable/repodata/repomd.xml' "$ST/curl"
     grep -q -- '-fsS' "$ST/curl"
 }
 

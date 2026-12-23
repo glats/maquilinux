@@ -171,7 +171,9 @@ _plan_args() {
     if [[ -n "$probe_media" ]]; then
         printf '%s\n' \
             -drive \
-            "file=${probe_media},media=cdrom,readonly=on"
+            "file=${probe_media},media=cdrom,readonly=on" \
+            -smbios \
+            type=1,serial=MAQUI_QA_PROBE
     fi
     if [[ -n "$disk" ]]; then
         printf '%s\n' \

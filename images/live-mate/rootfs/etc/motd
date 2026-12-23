@@ -1,0 +1,4 @@
+Maqui Linux live (MATE)
+
+Install: launch "Install Maqui" from the menu, or run: sudo maqui-install
+Root login is not enabled on this image.
