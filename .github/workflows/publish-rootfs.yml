@@ -16,15 +16,10 @@ name: Promote Backup to Stable
 on:
   workflow_dispatch:
     inputs:
-      backup_tag:
-        description: 'Backup to promote (e.g., post-build-rust-20260418-120000)'
+      version:
+        description: 'Version to promote (e.g., 26.4-preview-abc123)'
         required: true
         type: string
-      skip_validation:
-        description: 'Skip validation tests (only for emergencies)'
-        type: boolean
-        required: false
-        default: false
       dry_run:
         description: 'Dry run - do not actually sync to maquiroot'
         required: false
@@ -33,16 +28,16 @@ on:
 
 jobs:
   validate-and-promote:
-    name: Validate and Promote Backup
+    name: Validate and Promote Rootfs
     runs-on: [self-hosted, maquilinux]
     timeout-minutes: 30
 
     env:
       # The inputs of the job. They are plain values: lib/ci.sh never reads a
       # GITHUB_* variable itself.
-      MQL_CI_BACKUP_TAG: ${{ inputs.backup_tag }}
+      MQL_CI_VERSION: ${{ inputs.version }}
       MQL_CI_DRY_RUN: ${{ inputs.dry_run }}
-      MQL_CI_SKIP_VALIDATION: ${{ inputs.skip_validation }}
+      MQL_CI_ARTIFACT_DIR: rootfs-artifact
       MQL_CI_PUBLISHER_HOST: ${{ vars.MQL_PUBLISHER_HOST }}
 
     steps:

@@ -32,11 +32,6 @@ on:
         type: boolean
         required: false
         default: false
-      skip_validation:
-        description: 'Skip ISO validation checks (emergency use only)'
-        type: boolean
-        required: false
-        default: false
   workflow_dispatch:
     inputs:
       version:
@@ -45,11 +40,6 @@ on:
         type: string
       dry_run:
         description: 'Validate only, do not sync to remote'
-        type: boolean
-        required: false
-        default: false
-      skip_validation:
-        description: 'Skip ISO validation checks'
         type: boolean
         required: false
         default: false
@@ -65,7 +55,6 @@ jobs:
       # GITHUB_* variable itself.
       MQL_CI_VERSION: ${{ inputs.version }}
       MQL_CI_DRY_RUN: ${{ inputs.dry_run }}
-      MQL_CI_SKIP_VALIDATION: ${{ inputs.skip_validation }}
       MQL_CI_ARTIFACT_DIR: iso-artifact
       MQL_CI_PUBLISHER_HOST: ${{ vars.MQL_PUBLISHER_HOST }}
 

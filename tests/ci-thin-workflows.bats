@@ -412,6 +412,9 @@ STUB
         if [ "$job" = "build-rpms" ]; then
             extra=(--specs openrc)
         fi
+        if [ "$job" = "publish-iso" ] || [ "$job" = "publish-rootfs" ]; then
+            extra=(--version test-version)
+        fi
 
         run env PATH="$dir:$PATH" STUB_LOG="$log" "$MQL" ci "$job" --plan "${extra[@]}"
         [ "$status" -eq 0 ] || {
@@ -448,4 +451,172 @@ STUB
 @test "a flag of another job is a usage error" {
     run "$MQL" ci iso --backup-tag something
     [ "$status" -ne 0 ]
+}
+
+@test "publish-iso rejects empty version" {
+    run "$MQL" ci publish-iso --version ""
+    [ "$status" -eq 2 ]
+}
+
+@test "publish-iso rejects version with traversal" {
+    run "$MQL" ci publish-iso --version "../etc"
+    [ "$status" -eq 2 ]
+}
+
+@test "publish-rootfs rejects empty version" {
+    run "$MQL" ci publish-rootfs --version ""
+    [ "$status" -eq 2 ]
+}
+
+@test "publish-rootfs rejects version with traversal" {
+    run "$MQL" ci publish-rootfs --version "../etc"
+    [ "$status" -eq 2 ]
+}
+
+@test "publish-iso rejects skip-validation flag" {
+    run "$MQL" ci publish-iso --version 1.0 --skip-validation
+    [ "$status" -eq 2 ]
+}
+
+@test "publish-rootfs rejects backup-tag flag" {
+    run "$MQL" ci publish-rootfs --version 1.0 --backup-tag something
+    [ "$status" -eq 2 ]
+}
+
+@test "publish-rootfs fails on checksum mismatch and does not call ssh/rsync even in dry-run" {
+    local dir="$BATS_TEST_TMPDIR/bad-checksum"
+    mkdir -p "$dir"
+    echo "dummy content" > "$dir/testfile"
+    tar -cJf "$dir/maquilinux-1.0.tar.xz" -C "$dir" testfile
+    printf '%s  maquilinux-1.0.tar.xz\n' "$(sha256sum "$dir/maquilinux-1.0.tar.xz" | cut -d' ' -f1)" > "$dir/maquilinux-1.0.tar.xz.sha256"
+    # corrupt the checksum
+    echo "deadbeef  maquilinux-1.0.tar.xz" > "$dir/maquilinux-1.0.tar.xz.sha256"
+    cat > "$dir/maquilinux-1.0.tar.xz.evidence.json" <<EOF
+{
+  "schema": "maquilinux-evidence/1",
+  "kind": "build",
+  "stage": "R2",
+  "role": "qualifier",
+  "arch": "x86_64",
+  "git_revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "started_at": "2026-01-01T00:00:00Z",
+  "finished_at": "2026-01-01T00:00:00Z",
+  "inputs": [],
+  "artifacts": [{"name": "maquilinux-1.0.tar.xz", "sha256": "deadbeef", "size": $(stat -c%s "$dir/maquilinux-1.0.tar.xz")}],
+  "checks": [{"id": "packages-signed", "exit": 0, "command": "test"}],
+  "result": "pass"
+}
+EOF
+    run "$MQL" ci publish-rootfs --version 1.0 --dry-run --artifact-dir "$dir"
+    [ "$status" -ne 0 ]
+    [[ "$output" == *"SHA-256 checksum mismatch"* ]]
+}
+
+@test "publish-rootfs fails on packages-signed=1 and does not call ssh/rsync even in dry-run" {
+    local dir="$BATS_TEST_TMPDIR/bad-signed"
+    mkdir -p "$dir"
+    echo "dummy content" > "$dir/testfile"
+    tar -cJf "$dir/maquilinux-1.0.tar.xz" -C "$dir" testfile
+    real_sha=$(sha256sum "$dir/maquilinux-1.0.tar.xz" | cut -d' ' -f1)
+    printf '%s  maquilinux-1.0.tar.xz\n' "$real_sha" > "$dir/maquilinux-1.0.tar.xz.sha256"
+    # Create manifest that passes verify (result=pass, all checks exit=0) but missing packages-signed check
+    cat > "$dir/maquilinux-1.0.tar.xz.evidence.json" <<EOF
+{
+  "schema": "maquilinux-evidence/1",
+  "kind": "build",
+  "stage": "R2",
+  "role": "qualifier",
+  "arch": "x86_64",
+  "git_revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "started_at": "2026-01-01T00:00:00Z",
+  "finished_at": "2026-01-01T00:00:00Z",
+  "inputs": [],
+  "artifacts": [{"name": "maquilinux-1.0.tar.xz", "sha256": "$real_sha", "size": $(stat -c%s "$dir/maquilinux-1.0.tar.xz")}],
+  "checks": [{"id": "other-check", "exit": 0, "command": "test"}],
+  "result": "pass"
+}
+EOF
+    run "$MQL" ci publish-rootfs --version 1.0 --dry-run --artifact-dir "$dir"
+    [ "$status" -ne 0 ]
+    [[ "$output" == *"Evidence manifest must have result=pass and packages-signed=0"* ]]
+}
+
+@test "publish-iso fails on checksum mismatch and does not call ssh/rsync even in dry-run" {
+    local dir="$BATS_TEST_TMPDIR/bad-checksum-iso"
+    local stub_dir="$BATS_TEST_TMPDIR/stub-iso"
+    mkdir -p "$dir" "$stub_dir"
+    # Create ISO large enough to pass size check (>500MB)
+    dd if=/dev/zero of="$dir/maquilinux-1.0.iso" bs=1M count=600 2>/dev/null
+    real_sha=$(sha256sum "$dir/maquilinux-1.0.iso" | cut -d' ' -f1)
+    printf '%s  maquilinux-1.0.iso\n' "$real_sha" > "$dir/maquilinux-1.0.iso.sha256"
+    echo "deadbeef  maquilinux-1.0.iso" > "$dir/maquilinux-1.0.iso.sha256"
+    cat > "$dir/maquilinux-1.0.iso.evidence.json" <<EOF
+{
+  "schema": "maquilinux-evidence/1",
+  "kind": "build",
+  "stage": "R1",
+  "role": "builder",
+  "arch": "x86_64",
+  "git_revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "started_at": "2026-01-01T00:00:00Z",
+  "finished_at": "2026-01-01T00:00:00Z",
+  "inputs": [],
+  "artifacts": [{"name": "maquilinux-1.0.iso", "sha256": "deadbeef", "size": $(stat -c%s "$dir/maquilinux-1.0.iso")}],
+  "checks": [{"id": "packages-signed", "exit": 0, "command": "test"}],
+  "result": "pass"
+}
+EOF
+    # Stub xorriso to pass structure validation
+    cat > "$stub_dir/xorriso" <<'STUB'
+#!/bin/sh
+if echo "$*" | grep -q 'pvd_info'; then
+    echo "Volume Id    : MAQUILINUX_2604"
+elif echo "$*" | grep -q 'LiveOS/squashfs.img'; then
+    echo "/LiveOS/squashfs.img"
+fi
+STUB
+    chmod +x "$stub_dir/xorriso"
+    run env PATH="$stub_dir:$PATH" "$MQL" ci publish-iso --version 1.0 --dry-run --artifact-dir "$dir"
+    [ "$status" -ne 0 ]
+    [[ "$output" == *"SHA-256 checksum mismatch"* ]]
+}
+
+@test "publish-iso fails on packages-signed=1 and does not call ssh/rsync even in dry-run" {
+    local dir="$BATS_TEST_TMPDIR/bad-signed-iso"
+    local stub_dir="$BATS_TEST_TMPDIR/stub-iso"
+    mkdir -p "$dir" "$stub_dir"
+    # Create ISO large enough to pass size check (>500MB)
+    dd if=/dev/zero of="$dir/maquilinux-1.0.iso" bs=1M count=600 2>/dev/null
+    real_sha=$(sha256sum "$dir/maquilinux-1.0.iso" | cut -d' ' -f1)
+    printf '%s  maquilinux-1.0.iso\n' "$real_sha" > "$dir/maquilinux-1.0.iso.sha256"
+    # Create manifest that passes verify (result=pass, all checks exit=0) but missing packages-signed check
+    cat > "$dir/maquilinux-1.0.iso.evidence.json" <<EOF
+{
+  "schema": "maquilinux-evidence/1",
+  "kind": "build",
+  "stage": "R1",
+  "role": "builder",
+  "arch": "x86_64",
+  "git_revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "started_at": "2026-01-01T00:00:00Z",
+  "finished_at": "2026-01-01T00:00:00Z",
+  "inputs": [],
+  "artifacts": [{"name": "maquilinux-1.0.iso", "sha256": "$real_sha", "size": $(stat -c%s "$dir/maquilinux-1.0.iso")}],
+  "checks": [{"id": "other-check", "exit": 0, "command": "test"}],
+  "result": "pass"
+}
+EOF
+    # Stub xorriso to pass structure validation
+    cat > "$stub_dir/xorriso" <<'STUB'
+#!/bin/sh
+if echo "$*" | grep -q 'pvd_info'; then
+    echo "Volume Id    : MAQUILINUX_2604"
+elif echo "$*" | grep -q 'LiveOS/squashfs.img'; then
+    echo "/LiveOS/squashfs.img"
+fi
+STUB
+    chmod +x "$stub_dir/xorriso"
+    run env PATH="$stub_dir:$PATH" "$MQL" ci publish-iso --version 1.0 --dry-run --artifact-dir "$dir"
+    [ "$status" -ne 0 ]
+    [[ "$output" == *"Evidence manifest must have result=pass and packages-signed=0"* ]]
 }

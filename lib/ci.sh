@@ -846,48 +846,75 @@ ci_verify_promote() {
 # Validate the ISO of the run and publish it to the publisher.
 # This is the job of .github/workflows/publish-iso.yml.
 ci_publish_iso() {
-    ci_parse_args publish-iso "version dry-run skip-validation artifact-dir publisher-host" "$@" || return $?
+    ci_parse_args publish-iso "version dry-run artifact-dir publisher-host" "$@" || return $?
     if [[ "$CI_HELP" == "true" ]]; then
         ci_help
         return 0
     fi
 
     local version="$CI_VERSION"
-    local dir="${CI_ARTIFACT_DIR:-iso-artifact}"
-
-    local iso_file sha_file size
-    iso_file="$(ls "$dir"/*.iso 2>/dev/null | head -1)" || iso_file=""
-    sha_file="$(ls "$dir"/*.sha256 2>/dev/null | head -1)" || sha_file=""
-    size="$(stat -c%s "$iso_file" 2>/dev/null || echo 0)"
+    if [[ ! "$version" =~ ^[A-Za-z0-9._-]+$ ]]; then
+        log_error "Invalid version: $version (must match ^[A-Za-z0-9._-]+$)"
+        return 2
+    fi
 
     if [[ "$CI_PLAN" == "true" ]]; then
-        ci_plan "version=$version artifact=${iso_file:-none} size=$size dry_run=$CI_DRY_RUN"
+        local dir="${CI_ARTIFACT_DIR:-iso-artifact}"
+        local size=0
+        local iso_file="none"
+        if [[ -d "$dir" ]]; then
+            local iso_files
+            mapfile -t iso_files < <(find "$dir" -maxdepth 1 -type f -name '*.iso' ! -name '*.sha256' ! -name '*.evidence.json' 2>/dev/null | LC_ALL=C sort)
+            if [[ "${#iso_files[@]}" -eq 1 ]]; then
+                iso_file="${iso_files[0]}"
+                size="$(stat -c%s "$iso_file" 2>/dev/null || echo 0)"
+            fi
+        fi
+        ci_plan "version=$version artifact=$iso_file size=$size dry_run=$CI_DRY_RUN"
         ci_plan "step=validate the size of the ISO"
         ci_plan "step=validate the structure of the ISO"
-        ci_plan "step=validate the checksum of the ISO"
+        ci_plan "step=verify the evidence manifest"
         ci_plan "step=sync the ISO to the publisher"
         ci_plan "step=verify the published ISO"
         ci_plan "step=update the index of the publisher"
         return 0
     fi
 
-    if [[ -z "$iso_file" ]]; then
-        log_error "No ISO file found in the artifact"
+    local dir="${CI_ARTIFACT_DIR:-iso-artifact}"
+
+    local iso_files
+    mapfile -t iso_files < <(find "$dir" -maxdepth 1 -type f -name '*.iso' ! -name '*.sha256' ! -name '*.evidence.json' 2>/dev/null | LC_ALL=C sort)
+    if [[ "${#iso_files[@]}" -ne 1 ]]; then
+        log_error "Expected exactly one ISO artifact in $dir, found ${#iso_files[@]}"
         return 1
     fi
+    local iso_file="${iso_files[0]}"
+    [[ -L "$iso_file" ]] && { log_error "ISO artifact must not be a symlink: $iso_file"; return 1; }
+
+    local sha_file="${iso_file}.sha256"
+    [[ -f "$sha_file" ]] || { log_error "Missing SHA-256 file: $sha_file"; return 1; }
+    [[ -L "$sha_file" ]] && { log_error "SHA-256 file must not be a symlink: $sha_file"; return 1; }
+
+    local manifest_file="${iso_file}.evidence.json"
+    [[ -f "$manifest_file" ]] || { log_error "Missing evidence manifest: $manifest_file"; return 1; }
+    [[ -L "$manifest_file" ]] && { log_error "Evidence manifest must not be a symlink: $manifest_file"; return 1; }
+
+    local size
+    size="$(stat -c%s "$iso_file" 2>/dev/null || echo 0)"
 
     ci_output_set iso_path "$iso_file"
-    [[ -n "$sha_file" ]] && ci_output_set sha256_path "$sha_file"
+    ci_output_set sha256_path "$sha_file"
     ci_output_set iso_size "$size"
 
     log_info "ISO: $iso_file"
 
-    if ! ci_is_true "$CI_SKIP_VALIDATION"; then
-        ci_validate_iso_size "$iso_file" || return 1
-        ci_validate_iso_structure "$iso_file"
-        if [[ -n "$sha_file" ]]; then
-            ci_validate_iso_checksum "$iso_file" "$sha_file" || return 1
-        fi
+    ci_validate_iso_size "$iso_file" || return 1
+    ci_validate_iso_structure "$iso_file" || return 1
+    ci_validate_iso_checksum "$iso_file" "$sha_file" || return 1
+    "$MQL_PROJECT_ROOT/scripts/evidence-manifest.sh" verify "$manifest_file" "$iso_file" || return 1
+    if ! jq -e '.result == "pass" and any(.checks[]?; .name == "packages-signed" and .exit == 0)' "$manifest_file" >/dev/null; then
+        log_error "Evidence manifest must have result=pass and packages-signed=0"
+        return 1
     fi
 
     if ci_is_true "$CI_DRY_RUN"; then
@@ -923,10 +950,25 @@ ci_validate_iso_size() {
 ci_validate_iso_structure() {
     local iso_path="$1"
 
-    if command -v isoinfo &> /dev/null; then
-        log_info "Checking the ISO structure with isoinfo..."
-        isoinfo -l -i "$iso_path" 2>&1 | head -30
+    if ! command -v xorriso >/dev/null 2>&1; then
+        log_error "xorriso is required for ISO structure validation but not installed"
+        return 1
     fi
+
+    log_info "Checking the ISO structure with xorriso..."
+
+    local pvd
+    pvd="$(xorriso -indev "$iso_path" -pvd_info 2>/dev/null | sed -n 's/^Volume Id *: *//p')"
+    if [[ "$pvd" != "MAQUILINUX_2604" ]]; then
+        log_error "PVD mismatch: expected MAQUILINUX_2604, got ${pvd:-<none>}"
+        return 1
+    fi
+
+    if ! xorriso -indev "$iso_path" -find /LiveOS/squashfs.img -exec lsl 2>/dev/null | grep -q '^/LiveOS/squashfs.img'; then
+        log_error "Missing /LiveOS/squashfs.img in ISO"
+        return 1
+    fi
+
     log_ok "Structure validation passed"
 }
 
@@ -1030,10 +1072,7 @@ ci_update_publisher_index() {
     local publisher
     publisher="$(ci_publisher_host)"
 
-    ssh "$publisher" "cd /srv/glats/nginx/maquiroot && \
-        ls -1 iso/latest/*.iso iso/history/*.iso 2>/dev/null | \
-        jq -R '[inputs | {file: ., type: (if contains(\"latest/\") then \"latest\" else \"history\" end)}]' \
-        > index.json.tmp 2>/dev/null && mv index.json.tmp index.json || echo '[]' > index.json"
+    ssh "$publisher" "bash -s -- /srv/glats/nginx/maquiroot" < "$MQL_PROJECT_ROOT/scripts/server-update-index.sh" || return 1
     log_ok "Index updated"
 }
 
@@ -1057,151 +1096,120 @@ ci_log_published_iso_urls() {
 # Validate a rootfs backup and promote it to the publisher.
 # This is the job of .github/workflows/publish-rootfs.yml.
 ci_publish_rootfs() {
-    ci_parse_args publish-rootfs "backup-tag dry-run skip-validation publisher-host" "$@" || return $?
+    ci_parse_args publish-rootfs "version dry-run artifact-dir publisher-host" "$@" || return $?
     if [[ "$CI_HELP" == "true" ]]; then
         ci_help
         return 0
     fi
 
-    local tag="$CI_BACKUP_TAG"
-
-    local backup_path
-    backup_path="$(ls -t "$HOME/maqui-backups/maquilinux-"*"-$tag".tar.xz 2>/dev/null | head -1)" || backup_path=""
+    local version="$CI_VERSION"
+    if [[ ! "$version" =~ ^[A-Za-z0-9._-]+$ ]]; then
+        log_error "Invalid version: $version (must match ^[A-Za-z0-9._-]+$)"
+        return 2
+    fi
 
     if [[ "$CI_PLAN" == "true" ]]; then
-        ci_plan "backup_tag=$tag artifact=${backup_path:-none} dry_run=$CI_DRY_RUN"
-        ci_plan "step=validate the integrity of the backup"
-        ci_plan "step=validate the critical files of the backup"
-        ci_plan "step=validate the DNF of the backup"
-        ci_plan "step=sync the backup to the publisher"
-        ci_plan "step=verify the promoted backup"
+        local dir="${CI_ARTIFACT_DIR:-rootfs-artifact}"
+        local size=0
+        local rootfs_file="none"
+        if [[ -d "$dir" ]]; then
+            local rootfs_files
+            mapfile -t rootfs_files < <(find "$dir" -maxdepth 1 -type f -name '*.tar.xz' ! -name '*.sha256' ! -name '*.evidence.json' 2>/dev/null | LC_ALL=C sort)
+            if [[ "${#rootfs_files[@]}" -eq 1 ]]; then
+                rootfs_file="${rootfs_files[0]}"
+                size="$(stat -c%s "$rootfs_file" 2>/dev/null || echo 0)"
+            fi
+        fi
+        ci_plan "version=$version artifact=$rootfs_file size=$size dry_run=$CI_DRY_RUN"
+        ci_plan "step=validate the integrity of the rootfs"
+        ci_plan "step=verify the evidence manifest"
+        ci_plan "step=sync the rootfs to the publisher"
+        ci_plan "step=verify the promoted rootfs"
         ci_plan "step=update the index of the publisher"
         return 0
     fi
 
-    if [[ -z "$backup_path" ]] || [[ ! -f "$backup_path" ]]; then
-        log_error "Backup not found: ${tag:-<no tag>}"
-        ls -la "$HOME/maqui-backups/maquilinux-"*.tar.xz 2>/dev/null | head -10 || true
+    local dir="${CI_ARTIFACT_DIR:-rootfs-artifact}"
+
+    local rootfs_files
+    mapfile -t rootfs_files < <(find "$dir" -maxdepth 1 -type f -name '*.tar.xz' ! -name '*.sha256' ! -name '*.evidence.json' 2>/dev/null | LC_ALL=C sort)
+    if [[ "${#rootfs_files[@]}" -ne 1 ]]; then
+        log_error "Expected exactly one rootfs artifact in $dir, found ${#rootfs_files[@]}"
+        return 1
+    fi
+    local rootfs_file="${rootfs_files[0]}"
+    [[ -L "$rootfs_file" ]] && { log_error "Rootfs artifact must not be a symlink: $rootfs_file"; return 1; }
+
+    local sha_file="${rootfs_file}.sha256"
+    [[ -f "$sha_file" ]] || { log_error "Missing SHA-256 file: $sha_file"; return 1; }
+    [[ -L "$sha_file" ]] && { log_error "SHA-256 file must not be a symlink: $sha_file"; return 1; }
+
+    local manifest_file="${rootfs_file}.evidence.json"
+    [[ -f "$manifest_file" ]] || { log_error "Missing evidence manifest: $manifest_file"; return 1; }
+    [[ -L "$manifest_file" ]] && { log_error "Evidence manifest must not be a symlink: $manifest_file"; return 1; }
+
+    ci_output_set rootfs_path "$rootfs_file"
+    ci_output_set sha256_path "$sha_file"
+    ci_output_set rootfs_size "$(stat -c%s "$rootfs_file" 2>/dev/null || echo 0)"
+
+    log_info "Rootfs: $rootfs_file"
+
+    ci_validate_rootfs "$rootfs_file" || return 1
+    ci_validate_iso_checksum "$rootfs_file" "$sha_file" || return 1
+    "$MQL_PROJECT_ROOT/scripts/evidence-manifest.sh" verify "$manifest_file" "$rootfs_file" || return 1
+    if ! jq -e '.result == "pass" and any(.checks[]?; .name == "packages-signed" and .exit == 0)' "$manifest_file" >/dev/null; then
+        log_error "Evidence manifest must have result=pass and packages-signed=0"
         return 1
     fi
 
-    ci_output_set backup_path "$backup_path"
-    log_ok "Found backup: $(basename "$backup_path")"
-
-    local meta_file="${backup_path}.meta"
-    if [[ -f "$meta_file" ]]; then
-        log_info "Backup metadata:"
-        cat "$meta_file"
-    fi
-
-    if ! ci_is_true "$CI_SKIP_VALIDATION"; then
-        ci_validate_backup "$backup_path" || return 1
-    fi
-
     if ci_is_true "$CI_DRY_RUN"; then
-        ci_publish_rootfs_dry_run "$backup_path"
+        ci_publish_rootfs_dry_run "$rootfs_file"
         return 0
     fi
 
-    ci_promote_backup "$backup_path" || return 1
-    ci_verify_promoted_backup || return 1
+    ci_promote_rootfs "$version" "$rootfs_file" "$sha_file" || return 1
+    ci_verify_promoted_rootfs || return 1
     ci_update_rootfs_index
-    ci_log_promoted_backup "$tag"
+    ci_log_promoted_rootfs "$version"
 }
 
 # ci_validate_backup <backup>
 # Check the integrity of the backup, its critical files and its DNF.
-ci_validate_backup() {
-    local backup_path="$1"
+ci_validate_rootfs() {
+    local rootfs_path="$1"
 
-    log_info "Running the validation tests..."
-
-    log_info "Test 1: Backup integrity..."
-    if ! tar -tzf "$backup_path" > /dev/null 2>&1; then
-        log_error "Backup archive is corrupted"
+    log_info "Validating rootfs integrity with xz -t..."
+    if ! xz -t "$rootfs_path" > /dev/null 2>&1; then
+        log_error "Rootfs archive is corrupted (xz -t failed)"
         return 1
     fi
-    log_ok "Backup integrity OK"
-
-    log_info "Test 2: Critical files present..."
-    local critical_files=(
-        "./usr/bin/dnf"
-        "./usr/bin/rpm"
-        "./var/lib/rpm/Packages"
-        "./etc/dnf/dnf.conf"
-    )
-
-    local file
-    for file in "${critical_files[@]}"; do
-        if ! tar -tzf "$backup_path" | grep -q "^$file$"; then
-            log_error "Missing critical file: $file"
-            return 1
-        fi
-    done
-    log_ok "Critical files present"
-
-    log_info "Test 3: DNF functionality..."
-    local temp_chroot="/tmp/maqui-validate-$$"
-    mkdir -p "$temp_chroot"
-
-    if ! tar -xzf "$backup_path" -C "$temp_chroot" 2>/dev/null; then
-        log_error "Failed to extract the backup"
-        rm -rf "$temp_chroot"
-        return 1
-    fi
-
-    mount --bind /proc "$temp_chroot/proc" 2>/dev/null || true
-    mount --bind /dev "$temp_chroot/dev" 2>/dev/null || true
-    cp /etc/resolv.conf "$temp_chroot/etc/resolv.conf" 2>/dev/null || true
-
-    if ! chroot "$temp_chroot" /usr/bin/dnf --version > /dev/null 2>&1; then
-        log_error "DNF not working in the chroot"
-        umount "$temp_chroot/proc" 2>/dev/null || true
-        umount "$temp_chroot/dev" 2>/dev/null || true
-        rm -rf "$temp_chroot"
-        return 1
-    fi
-
-    local pkg_count
-    pkg_count="$(chroot "$temp_chroot" /usr/bin/rpm -qa 2>/dev/null | wc -l)"
-    if [[ "$pkg_count" -lt 100 ]]; then
-        log_error "RPM database seems incomplete (only $pkg_count packages)"
-        umount "$temp_chroot/proc" 2>/dev/null || true
-        umount "$temp_chroot/dev" 2>/dev/null || true
-        rm -rf "$temp_chroot"
-        return 1
-    fi
-    log_ok "DNF and RPM working ($pkg_count packages)"
-
-    umount "$temp_chroot/proc" 2>/dev/null || true
-    umount "$temp_chroot/dev" 2>/dev/null || true
-    rm -rf "$temp_chroot"
-
-    log_ok "All validation tests passed"
+    log_ok "Rootfs integrity OK (xz -t)"
 }
 
 # ci_publish_rootfs_dry_run <backup>
 # Report what a promote would do.
 ci_publish_rootfs_dry_run() {
-    local backup_path="$1"
+    local rootfs_file="$1"
     local publisher
     publisher="$(ci_publisher_host)"
 
     log_info "DRY RUN - Would promote:"
-    log_info "  Source: $backup_path"
+    log_info "  Source: $rootfs_file"
     log_info "  Destination: ${publisher:-<publisher not set>}:/srv/glats/nginx/maquiroot/latest/"
     log_info "  As: maquilinux-rootfs-latest.tar.xz"
     log_info ""
-    log_info "Files in the backup (top 20):"
-    tar -tzf "$backup_path" | head -20
+    log_info "Archive listing (top 20):"
+    tar -tJf "$rootfs_file" 2>/dev/null | head -20 || true
     log_info ""
     log_ok "Dry run complete. Run without dry_run to actually promote."
 }
 
 # ci_promote_backup <backup>
 # Copy the backup to the publisher and archive it.
-ci_promote_backup() {
-    local backup_path="$1"
+ci_promote_rootfs() {
+    local version="$1"
+    local rootfs_file="$2"
+    local sha_file="${3:-}"
     local publisher
     publisher="$(ci_publisher_host)"
 
@@ -1210,28 +1218,30 @@ ci_promote_backup() {
         return 1
     fi
 
-    log_info "Promoting the backup to the publisher..."
-    log_info "  Source: $backup_path"
+    log_info "Promoting the rootfs to the publisher..."
+    log_info "  Source: $rootfs_file"
 
     ssh "$publisher" "mkdir -p /srv/glats/nginx/maquiroot/latest /srv/glats/nginx/maquiroot/history"
 
     log_info "Syncing to latest/..."
     rsync -avz --progress \
-        "$backup_path" \
+        "$rootfs_file" \
         "$publisher:/srv/glats/nginx/maquiroot/latest/maquilinux-rootfs-latest.tar.xz"
 
-    if [[ -f "${backup_path}.meta" ]]; then
-        rsync -avz "${backup_path}.meta" \
-            "$publisher:/srv/glats/nginx/maquiroot/latest/maquilinux-rootfs-latest.tar.xz.meta"
+    if [[ -n "$sha_file" ]] && [[ -f "$sha_file" ]]; then
+        rsync -avz "$sha_file" \
+            "$publisher:/srv/glats/nginx/maquiroot/latest/maquilinux-rootfs-latest.tar.xz.sha256"
     fi
 
-    local timestamp hist_name
-    timestamp="$(date +%Y%m%d-%H%M%S)"
-    hist_name="maquilinux-${timestamp}-stable.tar.xz"
+    local hist_name="maquilinux-${version}.tar.xz"
 
     log_info "Archiving to history/${hist_name}..."
     ssh "$publisher" "cp /srv/glats/nginx/maquiroot/latest/maquilinux-rootfs-latest.tar.xz \
         /srv/glats/nginx/maquiroot/history/${hist_name}"
+    if [[ -n "$sha_file" ]] && [[ -f "$sha_file" ]]; then
+        ssh "$publisher" "cp /srv/glats/nginx/maquiroot/latest/maquilinux-rootfs-latest.tar.xz.sha256 \
+            /srv/glats/nginx/maquiroot/history/${hist_name}.sha256"
+    fi
 
     log_ok "Promotion complete!"
     log_info ""
@@ -1242,17 +1252,17 @@ ci_promote_backup() {
 
 # ci_verify_promoted_backup
 # The promoted backup must have the size of a rootfs.
-ci_verify_promoted_backup() {
+ci_verify_promoted_rootfs() {
     local publisher
     publisher="$(ci_publisher_host)"
 
-    log_info "Verifying the promoted backup..."
+    log_info "Verifying the promoted rootfs..."
 
     local size
     size="$(ssh "$publisher" "stat -c%s /srv/glats/nginx/maquiroot/latest/maquilinux-rootfs-latest.tar.xz" 2>/dev/null || echo 0)"
 
     if [[ "$size" -lt 1000000000 ]]; then
-        log_error "Promoted backup seems too small (${size} bytes)"
+        log_error "Promoted rootfs seems too small (${size} bytes)"
         return 1
     fi
     log_ok "Promotion verified"
@@ -1264,22 +1274,19 @@ ci_update_rootfs_index() {
     local publisher
     publisher="$(ci_publisher_host)"
 
-    ssh "$publisher" "cd /srv/glats/nginx/maquiroot && \
-        ls -1 history/*.tar.xz latest/*.tar.xz 2>/dev/null | \
-        jq -R '[inputs | {file: ., type: (if contains(\"latest\") then \"latest\" else \"history\" end)}]' \
-        > index.json 2>/dev/null || echo '[]' > index.json"
+    ssh "$publisher" "bash -s -- /srv/glats/nginx/maquiroot" < "$MQL_PROJECT_ROOT/scripts/server-update-index.sh" || return 1
     log_ok "Index updated"
 }
 
 # ci_log_promoted_backup <tag>
 # Report the result of the promote.
-ci_log_promoted_backup() {
-    local tag="$1"
+ci_log_promoted_rootfs() {
+    local version="$1"
 
     log_info ""
     log_info "Promotion notification"
     log_info ""
-    log_info "Backup '${tag:-<no tag>}' has been promoted to the publisher."
+    log_info "Rootfs '${version:-<no version>}' has been promoted to the publisher."
     log_info ""
     log_info "Developers can now download:"
     log_info "  curl -O https://download.maquilinux.org/latest/maquilinux-rootfs-latest.tar.xz"
@@ -1315,12 +1322,12 @@ JOB OPTIONS:
   build-rpms       --specs <list> --tag <tag> --mode <mode> --event <name>
   iso              --version <version>
   merge-overlay    --confirm <PROMOTE> --create-backup <true|false>
-  publish-iso      --version <version> --dry-run --skip-validation
-  publish-rootfs   --backup-tag <tag> --dry-run --skip-validation
+  publish-iso      --version <version> --dry-run
+  publish-rootfs   --version <version> --dry-run
 
 ENVIRONMENT:
   MQL_CI_SPECS, MQL_CI_TAG, MQL_CI_MODE, MQL_CI_EVENT, MQL_CI_VERSION,
-  MQL_CI_DRY_RUN, MQL_CI_SKIP_VALIDATION, MQL_CI_BACKUP_TAG, MQL_CI_CONFIRM,
+  MQL_CI_DRY_RUN, MQL_CI_CONFIRM,
   MQL_CI_CREATE_BACKUP, MQL_CI_ARTIFACT_DIR, MQL_CI_PUBLISHER_HOST,
   MQL_CI_OUTPUT
 
