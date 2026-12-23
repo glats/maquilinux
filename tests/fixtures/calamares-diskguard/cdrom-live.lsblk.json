@@ -1,0 +1,130 @@
+{
+ "blockdevices": [
+  {
+   "name": "/dev/sr0",
+   "pkname": null,
+   "type": "rom",
+   "ro": true,
+   "size": 1153433600,
+   "fstype": "iso9660",
+   "mountpoints": [
+    "/run/initramfs/live"
+   ],
+   "serial": "QM00001",
+   "pttype": null
+  },
+  {
+   "name": "/dev/sr1",
+   "pkname": null,
+   "type": "rom",
+   "ro": true,
+   "size": 1048576,
+   "fstype": "iso9660",
+   "mountpoints": [],
+   "serial": "QM00002",
+   "pttype": null
+  },
+  {
+   "name": "/dev/loop0",
+   "pkname": null,
+   "type": "loop",
+   "ro": true,
+   "size": 943718400,
+   "fstype": "squashfs",
+   "mountpoints": [
+    "/run/initramfs/squashfs"
+   ],
+   "serial": null,
+   "pttype": null
+  },
+  {
+   "name": "/dev/loop1",
+   "pkname": null,
+   "type": "loop",
+   "ro": true,
+   "size": 8589934592,
+   "fstype": null,
+   "mountpoints": [],
+   "serial": null,
+   "pttype": null,
+   "children": [
+    {
+     "name": "/dev/mapper/live-base",
+     "pkname": null,
+     "type": "dm",
+     "ro": true,
+     "size": 8589934592,
+     "fstype": "ext4",
+     "mountpoints": [],
+     "serial": null,
+     "pttype": null,
+     "children": [
+      {
+       "name": "/dev/mapper/live-rw",
+       "pkname": null,
+       "type": "dm",
+       "ro": false,
+       "size": 8589934592,
+       "fstype": "ext4",
+       "mountpoints": [
+        "/"
+       ],
+       "serial": null,
+       "pttype": null
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "/dev/loop2",
+   "pkname": null,
+   "type": "loop",
+   "ro": false,
+   "size": 34359738368,
+   "fstype": null,
+   "mountpoints": [],
+   "serial": null,
+   "pttype": null,
+   "children": [
+    {
+     "name": "/dev/mapper/live-rw",
+     "pkname": null,
+     "type": "dm",
+     "ro": false,
+     "size": 8589934592,
+     "fstype": "ext4",
+     "mountpoints": [
+      "/"
+     ],
+     "serial": null,
+     "pttype": null
+    }
+   ]
+  },
+  {
+   "name": "/dev/vda",
+   "pkname": null,
+   "type": "disk",
+   "ro": false,
+   "size": 21474836480,
+   "fstype": null,
+   "mountpoints": [],
+   "serial": "MAQUITARGET0001",
+   "pttype": null
+  },
+  {
+   "name": "/dev/zram0",
+   "pkname": null,
+   "type": "disk",
+   "ro": false,
+   "size": 4294967296,
+   "fstype": null,
+   "mountpoints": [
+    "[SWAP]"
+   ],
+   "serial": null,
+   "pttype": null
+  }
+ ]
+}

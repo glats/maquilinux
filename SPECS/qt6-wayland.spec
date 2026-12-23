@@ -17,7 +17,7 @@ Release:        1.m264%{?dist}
 Summary:        Qt 6 Wayland module
 License:        LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only
 URL:            https://www.qt.io/
-Source0:        https://download.qt.io/official_releases/qt/6.8/%{version}/submodules/qtwayland-everywhere-src-%{version}.tar.xz
+Source0:        https://download.qt.io/archive/qt/6.8/%{version}/submodules/qtwayland-everywhere-src-%{version}.tar.xz
 
 BuildRequires:  cmake
 BuildRequires:  ninja

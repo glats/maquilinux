@@ -1,3 +1,4 @@
+%global source0_sha256 9d43d409be08b8681a0155a9c65114b69c9a3fc11aef6487bb7fdc5b283c432d
 %global debug_package %{nil}
 %global _enable_debug_packages 0
 %global __debug_install_post %{nil}
@@ -17,7 +18,7 @@ Release:        1.m264%{?dist}
 Summary:        Qt 6 tools module
 License:        LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only
 URL:            https://www.qt.io/
-Source0:        https://download.qt.io/official_releases/qt/6.8/%{version}/submodules/qttools-everywhere-src-%{version}.tar.xz
+Source0:        https://download.qt.io/archive/qt/6.8/%{version}/submodules/qttools-everywhere-src-%{version}.tar.xz
 
 BuildRequires:  cmake
 BuildRequires:  ninja
@@ -35,6 +36,7 @@ Provides:       libQt6UiTools.so.6()(64bit)
 Qt 6 tools module providing designer, linguist, and other development tools.
 
 %prep
+echo "%{source0_sha256}  %{SOURCE0}" | sha256sum -c -
 %setup -q -n qttools-everywhere-src-%{version}
 
 %build
@@ -46,10 +48,13 @@ export PKG_CONFIG_LIBDIR="/usr/lib/i386-linux-gnu/pkgconfig:/usr/lib/pkgconfig:/
 export PKG_CONFIG_LIBDIR="/usr/lib/x86_64-linux-gnu/pkgconfig:/usr/lib/pkgconfig:/usr/share/pkgconfig"
 %endif
 
+export CXXFLAGS="${CXXFLAGS} -include cstdint"
 cmake -B build -G Ninja \
     -DCMAKE_INSTALL_PREFIX=%{_prefix} \
     -DCMAKE_INSTALL_LIBDIR=%{multilibdir} \
-    -DCMAKE_BUILD_TYPE=Release
+    -DCMAKE_BUILD_TYPE=Release \
+    -DQT_BUILD_EXAMPLES=OFF \
+    -DQT_BUILD_TESTS=OFF
 
 cmake --build build -- %{?_smp_mflags}
 
@@ -63,6 +68,12 @@ rm -rf %{buildroot}%{multilibdir}/pkgconfig
 rm -rf %{buildroot}%{_datadir}/qt6
 %endif
 
+cd %{buildroot}
+find . \( -type f -o -type l \) -printf '/%%P\n' | LC_ALL=C sort > %{_builddir}/qt6-tools-all.list
+find . -type l -printf '/%%P\n' | LC_ALL=C sort | grep -E '^/usr/lib(/[^/]+-linux-gnu)?/lib[^/]*\.so$' > %{_builddir}/qt6-tools-sym.list || :
+grep -E '^/usr/include/|/pkgconfig/|/cmake/|/mkspecs/|/metatypes/|/modules/|\.prl$|/qt6/bin/|^/usr/bin/' %{_builddir}/qt6-tools-all.list | cat - %{_builddir}/qt6-tools-sym.list | LC_ALL=C sort -u > %{_builddir}/qt6-tools-devel.list
+grep -vxFf %{_builddir}/qt6-tools-devel.list %{_builddir}/qt6-tools-all.list > %{_builddir}/qt6-tools-main.list || :
+
 %if "%{_target_cpu}" == "x86_64" && 0%{?enable_devel}
 %package devel
 Summary:        Development files for qt6-tools
@@ -71,32 +82,12 @@ Requires:       %{name}%{?_isa} = %{version}-%{release}
 %description devel
 Headers and libraries for developing against qt6-tools.
 
-%files devel
+%files devel -f %{_builddir}/qt6-tools-devel.list
 %license LICENSES/*
-%{_includedir}/qt6/QtDesigner/
-%{_includedir}/qt6/QtHelp/
-%{_includedir}/qt6/QtUiTools/
-%{multilibdir}/libQt6Designer*.so
-%{multilibdir}/libQt6Help.so
-%{multilibdir}/libQt6UiTools.so
-%{multilibdir}/pkgconfig/Qt6Designer*.pc
-%{multilibdir}/pkgconfig/Qt6Help.pc
-%{multilibdir}/pkgconfig/Qt6UiTools.pc
-%{multilibdir}/cmake/Qt6Designer*/
-%{multilibdir}/cmake/Qt6Help*/
-%{multilibdir}/cmake/Qt6UiTools*/
 %endif
 
-%files
+%files -f %{_builddir}/qt6-tools-main.list
 %license LICENSES/*
-%doc README.md
-%{multilibdir}/libQt6Designer*.so.6*
-%{multilibdir}/libQt6Help.so.6*
-%{multilibdir}/libQt6UiTools.so.6*
-%{_libdir}/qt6/plugins/designer/
-%{_libdir}/qt6/plugins/uiplugin/
-%{_bindir}/qt6-*
-%{_datadir}/qt6/
 
 %changelog
 * Sat Dec 12 2026 Maqui Linux <info@maquilinux.org> - 6.8.1-1.m264

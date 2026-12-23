@@ -1,0 +1,16 @@
+{
+ "loopdevices": [
+  {
+   "name": "/dev/loop0",
+   "back-file": "/run/initramfs/live/LiveOS/squashfs.img"
+  },
+  {
+   "name": "/dev/loop1",
+   "back-file": "/run/initramfs/squashfs/LiveOS/rootfs.img"
+  },
+  {
+   "name": "/dev/loop2",
+   "back-file": "/run/initramfs/overlayfs/overlay-MAQUILINUX_2604-1"
+  }
+ ]
+}

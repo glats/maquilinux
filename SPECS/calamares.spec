@@ -1,102 +1,123 @@
+%global source0_sha256 144cbbf6bdcebfb21685950db4f0777218519df095f62f4aa392f28348110d18
 %global debug_package %{nil}
 %global _enable_debug_packages 0
 %global __debug_install_post %{nil}
 %global __os_install_post %{nil}
 
-%if "%{_target_cpu}" == "i686"
-%global multilibdir /usr/lib/i386-linux-gnu
-%global enable_devel 0
-%else
-%global multilibdir /usr/lib/x86_64-linux-gnu
-%global enable_devel 1
-%endif
+%global calamares_libsubdir lib/%{_target_cpu}-linux-gnu
+%global calamares_libdir %{_prefix}/%{calamares_libsubdir}
 
 Name:           calamares
 Version:        3.4.3
-Release:        1.m264%{?dist}
+Release:        2.m264%{?dist}
 Summary:        Installer framework
 License:        GPL-3.0-or-later
 URL:            https://calamares.io/
-Source0:        https://github.com/calamares/calamares/releases/download/v%{version}/calamares-%{version}.tar.gz
-Source1:        calamares/settings.conf
-Source2:        calamares/unpackfs.conf
-Source3:        calamares/partition.conf
-Source4:        calamares/packages.conf
-Source5:        calamares/netinstall.yaml
-Source6:        calamares/shellprocess.conf
-Source7:        calamares/services-openrc.conf
-Source8:        calamares/displaymanager.conf
-Source9:        calamares/bootloader.conf
+ExclusiveArch:  x86_64
+Source0:        https://codeberg.org/Calamares/calamares/releases/download/v%{version}/calamares-%{version}.tar.gz
+Source1:        calamares-unpackfs.conf
+Source2:        calamares-shellprocess-strip-live.conf
+Source3:        calamares-services-openrc.conf
+Source4:        calamares-displaymanager.conf
+Source5:        calamares-settings-offline.conf
+Source6:        calamares-welcome-offline.conf
+Source7:        calamares-locale-offline.conf
+Source8:        calamares-partition-offline.conf
+Source9:        calamares-users-offline.conf
+Source10:       calamares-finished-offline.conf
+Source11:       calamares-dracut-offline.conf
+Source12:       calamares-maqui-diskguard.py
+Source13:       calamares-maqui-diskguard.desc
 
 BuildRequires:  cmake
 BuildRequires:  ninja
 BuildRequires:  pkgconf
-BuildRequires:  qt6-base-devel
-BuildRequires:  qt6-declarative-devel
-BuildRequires:  qt6-svg-devel
-BuildRequires:  kpmcore-devel
+BuildRequires:  qt6-base-devel >= 6.5.0
+BuildRequires:  qt6-declarative-devel >= 6.5.0
+BuildRequires:  qt6-svg-devel >= 6.5.0
+BuildRequires:  qt6-tools-devel >= 6.5.0
+BuildRequires:  kpmcore-devel >= 24.01.75
+BuildRequires:  kconfig-devel
+BuildRequires:  ki18n-devel
+BuildRequires:  kwidgetsaddons-devel
 BuildRequires:  yaml-cpp-devel
-BuildRequires:  polkit-qt-1-devel
 BuildRequires:  libpwquality-devel
-BuildRequires:  libparted-devel
-BuildRequires:  boost-devel
+BuildRequires:  parted-devel
+BuildRequires:  libxcrypt-devel
+BuildRequires:  python3-devel
+Requires:       python3
+Requires:       squashfs-tools
+Requires:       rsync
+Requires:       maqui-installer
+Requires:       openrc
+Requires:       lightdm
 
 %description
 Calamares is an installer framework for Linux distributions.
 
 %prep
+echo "%{source0_sha256}  %{SOURCE0}" | sha256sum -c -
 %setup -q -n calamares-%{version}
-cp %{SOURCE1} src/modules/welcome/main.py 2>/dev/null || :
-# Install calamares config files
-mkdir -p %{buildroot}%{_sysconfdir}/calamares/modules
-cp %{SOURCE1} %{buildroot}%{_sysconfdir}/calamares/settings.conf
-cp %{SOURCE2} %{buildroot}%{_sysconfdir}/calamares/modules/unpackfs.conf
-cp %{SOURCE3} %{buildroot}%{_sysconfdir}/calamares/modules/partition.conf
-cp %{SOURCE4} %{buildroot}%{_sysconfdir}/calamares/modules/packages.conf
-cp %{SOURCE5} %{buildroot}%{_sysconfdir}/calamares/modules/netinstall.yaml
-cp %{SOURCE6} %{buildroot}%{_sysconfdir}/calamares/modules/shellprocess.conf
-cp %{SOURCE7} %{buildroot}%{_sysconfdir}/calamares/modules/services-openrc.conf
-cp %{SOURCE8} %{buildroot}%{_sysconfdir}/calamares/modules/displaymanager.conf
-cp %{SOURCE9} %{buildroot}%{_sysconfdir}/calamares/modules/bootloader.conf
 
 %build
-%if "%{_target_cpu}" == "i686"
-export CC="gcc -m32"
-export CXX="g++ -m32"
-export PKG_CONFIG_LIBDIR="/usr/lib/i386-linux-gnu/pkgconfig:/usr/lib/pkgconfig:/usr/share/pkgconfig"
-%else
-export PKG_CONFIG_LIBDIR="/usr/lib/x86_64-linux-gnu/pkgconfig:/usr/lib/pkgconfig:/usr/share/pkgconfig"
-%endif
+export PKG_CONFIG_LIBDIR="%{calamares_libdir}/pkgconfig:%{_prefix}/lib/pkgconfig:%{_datadir}/pkgconfig"
 
 cmake -B build -G Ninja \
     -DCMAKE_INSTALL_PREFIX=%{_prefix} \
-    -DCMAKE_INSTALL_LIBDIR=%{multilibdir} \
+    -DCMAKE_INSTALL_LIBDIR=%{calamares_libsubdir} \
+    -DCMAKE_INSTALL_SYSCONFDIR=%{_sysconfdir} \
     -DCMAKE_BUILD_TYPE=Release \
-    -DINSTALL_CONFIG=ON \
+    -DINSTALL_CONFIG=OFF \
+    -DINSTALL_POLKIT=OFF \
     -DBUILD_TESTING=OFF \
-    -DWITH_PYTHONQT=OFF \
-    -DWITH_APPSTREAM=OFF
+    -DWITH_PYTHON=ON \
+    -DUSE_services=openrc \
+    -DSKIP_MODULES="netinstall packages"
 
 cmake --build build -- %{?_smp_mflags}
 
 %install
 DESTDIR=%{buildroot} cmake --install build
-
-%if "%{_target_cpu}" == "i686"
-rm -rf %{buildroot}%{_includedir}
-rm -rf %{buildroot}%{_bindir}
-rm -rf %{buildroot}%{multilibdir}/pkgconfig
-rm -rf %{buildroot}%{_datadir}/calamares
-%endif
+rm %{buildroot}%{_datadir}/applications/calamares.desktop
+test ! -e %{buildroot}%{_datadir}/calamares/settings.conf
+for module in unpackfs shellprocess services-openrc displaymanager bootloader mount fstab machineid locale keyboard localecfg users dracut grubcfg umount; do
+    test -f "%{buildroot}%{calamares_libdir}/calamares/modules/$module/module.desc"
+done
+install -D -m 0644 %{SOURCE5} %{buildroot}%{_sysconfdir}/calamares/settings.conf
+install -D -m 0644 %{SOURCE1} %{buildroot}%{_sysconfdir}/calamares/modules/unpackfs.conf
+install -D -m 0644 %{SOURCE2} %{buildroot}%{_sysconfdir}/calamares/modules/shellprocess-strip-live.conf
+install -D -m 0644 %{SOURCE3} %{buildroot}%{_sysconfdir}/calamares/modules/services-openrc.conf
+install -D -m 0644 %{SOURCE4} %{buildroot}%{_sysconfdir}/calamares/modules/displaymanager.conf
+install -D -m 0644 %{SOURCE6} %{buildroot}%{_sysconfdir}/calamares/modules/welcome.conf
+install -D -m 0644 %{SOURCE7} %{buildroot}%{_sysconfdir}/calamares/modules/locale.conf
+install -D -m 0644 %{SOURCE8} %{buildroot}%{_sysconfdir}/calamares/modules/partition.conf
+install -D -m 0644 %{SOURCE9} %{buildroot}%{_sysconfdir}/calamares/modules/users.conf
+install -D -m 0644 %{SOURCE10} %{buildroot}%{_sysconfdir}/calamares/modules/finished.conf
+install -D -m 0644 %{SOURCE11} %{buildroot}%{_sysconfdir}/calamares/modules/dracut.conf
+install -D -m 0644 %{SOURCE13} %{buildroot}%{calamares_libdir}/calamares/modules/maqui-diskguard/module.desc
+install -D -m 0644 %{SOURCE12} %{buildroot}%{calamares_libdir}/calamares/modules/maqui-diskguard/main.py
 
 %files
-%license LICENSE
+%license LICENSES/
 %doc README.md
-%{_bindir}/calamares*
-%{_libdir}/calamares/
+%{_bindir}/calamares
+%{calamares_libdir}/libcalamares*.so*
+%{calamares_libdir}/calamares/
+%{calamares_libdir}/cmake/Calamares/
+%{_includedir}/libcalamares/
 %{_datadir}/calamares/
-%{_sysconfdir}/calamares/
+%{_datadir}/icons/hicolor/scalable/apps/calamares.svg
+%{_mandir}/man8/calamares.8*
+%{_datadir}/locale/*/LC_MESSAGES/calamares-python.mo
+%dir %{_sysconfdir}/calamares
+%dir %{_sysconfdir}/calamares/modules
+%config(noreplace) %{_sysconfdir}/calamares/settings.conf
+%config(noreplace) %{_sysconfdir}/calamares/modules/*.conf
+%{calamares_libdir}/calamares/modules/maqui-diskguard/
 
 %changelog
+* Sun Dec 20 2026 Maqui Linux <info@maquilinux.org> - 3.4.3-2.m264
+- Ship the offline settings.conf, per-module configs and the maqui-diskguard job
+
 * Sat Dec 12 2026 Maqui Linux <info@maquilinux.org> - 3.4.3-1.m264
 - Initial package for Maqui Linux 26.4
