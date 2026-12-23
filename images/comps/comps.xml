@@ -58,6 +58,31 @@
     <default>false</default>
     <uservisible>true</uservisible>
     <packagelist>
+      <packagereq type="default">mate-desktop</packagereq>
+      <packagereq type="default">mate-menus</packagereq>
+      <packagereq type="default">marco</packagereq>
+      <packagereq type="default">mate-settings-daemon</packagereq>
+      <packagereq type="default">mate-session-manager</packagereq>
+      <packagereq type="default">mate-panel</packagereq>
+      <packagereq type="default">caja</packagereq>
+      <packagereq type="default">mate-terminal</packagereq>
+      <packagereq type="default">mate-control-center</packagereq>
+      <packagereq type="default">pluma</packagereq>
+      <packagereq type="default">engrampa</packagereq>
+      <packagereq type="default">lightdm</packagereq>
+      <packagereq type="default">lightdm-gtk-greeter</packagereq>
+      <packagereq type="default">xorg-server</packagereq>
+      <packagereq type="default">xkeyboard-config</packagereq>
+      <packagereq type="default">xrdb</packagereq>
+<packagereq type="default">hicolor-icon-theme</packagereq>
+      <packagereq type="default">dejavu-fonts</packagereq>
+      <packagereq type="default">libinput</packagereq>
+      <packagereq type="default">dbus</packagereq>
+      <packagereq type="default">polkit</packagereq>
+      <packagereq type="default">elogind</packagereq>
+      <packagereq type="default">NetworkManager</packagereq>
+      <packagereq type="default">pipewire</packagereq>
+      <packagereq type="default">wireplumber</packagereq>
     </packagelist>
   </group>
 

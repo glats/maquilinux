@@ -1,0 +1,19 @@
+#!/usr/sbin/openrc-run
+
+name="Light Display Manager"
+description="LightDM graphical login manager"
+supervisor=supervise-daemon
+command=/usr/sbin/lightdm
+required_files=/etc/lightdm/lightdm.conf
+
+depend() {
+    need localmount dbus
+    after elogind
+    provide display-manager
+}
+
+start_pre() {
+    checkpath --directory --mode 0711 --owner root:root /run/lightdm &&
+        checkpath --directory --mode 0750 --owner lightdm:lightdm /var/lib/lightdm &&
+        checkpath --directory --mode 0711 --owner root:root /var/lib/lightdm-data
+}
