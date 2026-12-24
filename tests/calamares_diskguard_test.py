@@ -14,8 +14,6 @@ SPEC = importlib.util.spec_from_file_location(
 guard = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(guard)
 
-SERIAL = "MAQUITARGET0001"
-CMDLINE = "quiet rd.live.image maqui.install_target_serial=" + SERIAL
 GS_OK = {
     "partitionChoices": {"install": "erase", "swap": "none"},
     "firmwareType": "efi",
@@ -49,7 +47,7 @@ def find(devices, path):
     return None
 
 
-def disk(name, serial, size=20 * GiB, **extra):
+def disk(name, size=20 * GiB, **extra):
     node = {
         "name": name,
         "pkname": None,
@@ -58,7 +56,6 @@ def disk(name, serial, size=20 * GiB, **extra):
         "size": size,
         "fstype": None,
         "mountpoints": [],
-        "serial": serial,
         "pttype": None,
     }
     node.update(extra)
@@ -71,10 +68,9 @@ class Base(unittest.TestCase):
         self.loops = load("live.losetup.json")
         self.live = source("cdrom-live.source")
 
-    def check(self, gs=None, cmdline=CMDLINE, efi=True, live=None):
+    def check(self, gs=None, efi=True, live=None):
         return guard.evaluate(
             GS_OK if gs is None else gs,
-            cmdline,
             self.lsblk,
             self.loops,
             self.live if live is None else live,
@@ -107,34 +103,6 @@ class Accepts(Base):
         tree = guard.Tree(self.lsblk, self.loops)
         live = tree.live_set(self.live)
         self.assertEqual(tree.candidates(live), ["/dev/vda"])
-
-
-class Identity(Base):
-    def test_missing_identity(self):
-        self.refused("target-identity-missing", cmdline="quiet")
-
-    def test_duplicate_identity_is_ambiguous(self):
-        self.refused(
-            "target-identity-missing",
-            cmdline=CMDLINE + " maqui.install_target_serial=OTHERSERIAL1",
-        )
-
-    def test_malformed_identity(self):
-        self.refused(
-            "target-identity-missing",
-            cmdline="maqui.install_target_serial=a;rm -rf",
-        )
-        self.refused("target-identity-missing", cmdline="maqui.install_target_serial=x")
-
-    def test_wrong_serial_refused(self):
-        self.refused(
-            "target-identity-mismatch",
-            cmdline="maqui.install_target_serial=SOMEOTHERDISK1",
-        )
-
-    def test_target_without_serial_refused(self):
-        self.target()["serial"] = None
-        self.refused("target-identity-mismatch")
 
 
 class SelectionPolicy(Base):
@@ -183,12 +151,7 @@ class LiveMedium(Base):
         self.lsblk["blockdevices"] = [
             d for d in self.lsblk["blockdevices"] if d["name"] != "/dev/vda"
         ]
-        self.refused("no-candidate-disk", cmdline="maqui.install_target_serial=USBLIVE0001")
-
-    def test_live_disk_serial_never_matches(self):
-        self.lsblk = load("usb-live.lsblk.json")
-        self.live = source("usb-live.source")
-        self.refused("target-identity-mismatch", cmdline="maqui.install_target_serial=USBLIVE0001")
+        self.refused("no-candidate-disk")
 
     def test_device_spanning_target_and_live_disk(self):
         self.lsblk = load("usb-live.lsblk.json")
@@ -201,7 +164,6 @@ class LiveMedium(Base):
             "size": GiB,
             "fstype": None,
             "mountpoints": [],
-            "serial": None,
             "pttype": None,
         }
         find(self.lsblk["blockdevices"], "/dev/vda").setdefault("children", []).append(span)
@@ -218,7 +180,6 @@ class LiveMedium(Base):
                 "size": GiB,
                 "fstype": None,
                 "mountpoints": [],
-                "serial": None,
                 "pttype": None,
             }
         )
@@ -226,17 +187,27 @@ class LiveMedium(Base):
         self.refused("ambiguous-candidates")
 
 
+class TargetSelection(Base):
+    def test_single_blank_disk_is_accepted(self):
+        self.assertEqual(self.check(), [])
+
+    def test_single_blank_disk_without_serial_is_accepted(self):
+        self.assertNotIn("serial", self.target())
+        self.assertNotIn("SERIAL", guard.LSBLK_COLUMNS)
+        self.assertEqual(self.check(), [])
+
+
 class Ambiguity(Base):
     def test_second_blank_disk(self):
-        self.add_top(disk("/dev/vdb", "SECONDDISK0001"))
+        self.add_top(disk("/dev/vdb"))
         self.refused("ambiguous-candidates:/dev/vda,/dev/vdb")
 
     def test_extra_disk_even_if_read_only(self):
-        self.add_top(disk("/dev/vdb", "ROFLASH00001", ro=True))
+        self.add_top(disk("/dev/vdb", ro=True))
         self.refused("ambiguous-candidates")
 
     def test_extra_nvme_with_data(self):
-        self.add_top(disk("/dev/nvme0n1", "NVME0000001", pttype="gpt", mountpoints=[]))
+        self.add_top(disk("/dev/nvme0n1", pttype="gpt", mountpoints=[]))
         self.refused("ambiguous-candidates")
 
     def test_volume_manager_node_is_a_candidate(self):
@@ -249,14 +220,13 @@ class Ambiguity(Base):
                 "size": 10 * GiB,
                 "fstype": "ext4",
                 "mountpoints": [],
-                "serial": None,
                 "pttype": None,
             }
         )
         self.refused("ambiguous-candidates")
 
     def test_empty_optical_drive_is_a_candidate(self):
-        self.add_top(disk("/dev/sr2", "EMPTYDRIVE001", type="rom", ro=True, size=0))
+        self.add_top(disk("/dev/sr2", type="rom", ro=True, size=0))
         self.refused("ambiguous-candidates")
 
 
@@ -270,7 +240,6 @@ class TargetState(Base):
             "size": GiB,
             "fstype": "ext4",
             "mountpoints": [],
-            "serial": None,
             "pttype": None,
         }
         node.update(extra)
@@ -296,7 +265,6 @@ class TargetState(Base):
                 "size": GiB,
                 "fstype": "ext4",
                 "mountpoints": ["/target"],
-                "serial": None,
                 "pttype": None,
             }
         ]
@@ -344,7 +312,7 @@ class Glue(Base):
         return calls
 
     def good_system(self):
-        return lambda: (CMDLINE, self.lsblk, self.loops, self.live, True)
+        return lambda: (self.lsblk, self.loops, self.live, True)
 
     def test_run_accepts(self):
         calls = self.install_fake(GS_OK, self.good_system())

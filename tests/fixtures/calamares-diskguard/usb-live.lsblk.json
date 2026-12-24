@@ -8,7 +8,6 @@
    "size": 17179869184,
    "fstype": null,
    "mountpoints": [],
-   "serial": "USBLIVE0001",
    "pttype": "gpt",
    "children": [
     {
@@ -21,7 +20,6 @@
      "mountpoints": [
       "/run/initramfs/live"
      ],
-     "serial": null,
      "pttype": null
     },
     {
@@ -32,7 +30,6 @@
      "size": 10485760,
      "fstype": "vfat",
      "mountpoints": [],
-     "serial": null,
      "pttype": null
     }
    ]
@@ -45,7 +42,6 @@
    "size": 1048576,
    "fstype": "iso9660",
    "mountpoints": [],
-   "serial": "QM00002",
    "pttype": null
   },
   {
@@ -58,7 +54,6 @@
    "mountpoints": [
     "/run/initramfs/squashfs"
    ],
-   "serial": null,
    "pttype": null
   },
   {
@@ -69,7 +64,6 @@
    "size": 8589934592,
    "fstype": null,
    "mountpoints": [],
-   "serial": null,
    "pttype": null,
    "children": [
     {
@@ -80,7 +74,6 @@
      "size": 8589934592,
      "fstype": "ext4",
      "mountpoints": [],
-     "serial": null,
      "pttype": null,
      "children": [
       {
@@ -93,7 +86,6 @@
        "mountpoints": [
         "/"
        ],
-       "serial": null,
        "pttype": null
       }
      ]
@@ -108,7 +100,6 @@
    "size": 34359738368,
    "fstype": null,
    "mountpoints": [],
-   "serial": null,
    "pttype": null,
    "children": [
     {
@@ -121,7 +112,6 @@
      "mountpoints": [
       "/"
      ],
-     "serial": null,
      "pttype": null
     }
    ]
@@ -131,10 +121,9 @@
    "pkname": null,
    "type": "disk",
    "ro": false,
-   "size": 21474836480,
+   "size": 34359738368,
    "fstype": null,
    "mountpoints": [],
-   "serial": "MAQUITARGET0001",
    "pttype": null
   },
   {
@@ -147,7 +136,6 @@
    "mountpoints": [
     "[SWAP]"
    ],
-   "serial": null,
    "pttype": null
   }
  ]

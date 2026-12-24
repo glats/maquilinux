@@ -9,7 +9,7 @@
 
 Name:           calamares
 Version:        3.4.3
-Release:        2.m264%{?dist}
+Release:        3.m264%{?dist}
 Summary:        Installer framework
 License:        GPL-3.0-or-later
 URL:            https://calamares.io/
@@ -116,6 +116,9 @@ install -D -m 0644 %{SOURCE12} %{buildroot}%{calamares_libdir}/calamares/modules
 %{calamares_libdir}/calamares/modules/maqui-diskguard/
 
 %changelog
+* Thu Dec 24 2026 Maqui Linux <info@maquilinux.org> - 3.4.3-3.m264
+- Drop the maqui.install_target_serial cmdline requirement from the disk guard. The live media cannot know the target serial in advance, so the guard now accepts the single blank disk its other checks identify.
+
 * Sun Dec 20 2026 Maqui Linux <info@maquilinux.org> - 3.4.3-2.m264
 - Ship the offline settings.conf, per-module configs and the maqui-diskguard job
 

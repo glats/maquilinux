@@ -3,14 +3,12 @@ import os
 import re
 import subprocess
 
-TARGET_KEY = "maqui.install_target_serial"
 LIVE_MOUNT = "/run/initramfs/live"
 EFI_SYSFS = "/sys/firmware/efi/efivars"
 MIN_DISK_BYTES = 30 * 1024 ** 3
 ESP_BYTES = 512 * 1024 ** 2
-SERIAL_RE = re.compile(r"^[A-Za-z0-9._-]{4,64}$")
 IGNORED_NAME_RE = re.compile(r"^/dev/(zram|ram|fd)[0-9]*$")
-LSBLK_COLUMNS = "NAME,PKNAME,TYPE,RO,SIZE,FSTYPE,MOUNTPOINTS,SERIAL,PTTYPE"
+LSBLK_COLUMNS = "NAME,PKNAME,TYPE,RO,SIZE,FSTYPE,MOUNTPOINTS,PTTYPE"
 GS_KEYS = (
     "partitionChoices",
     "firmwareType",
@@ -31,17 +29,6 @@ def pretty_name():
 
 def truthy(value):
     return str(value).strip().lower() in ("1", "true", "yes")
-
-
-def cmdline_serial(cmdline):
-    found = [
-        token.split("=", 1)[1]
-        for token in cmdline.split()
-        if token.startswith(TARGET_KEY + "=")
-    ]
-    if len(found) != 1 or not SERIAL_RE.match(found[0]):
-        return None
-    return found[0]
 
 
 def gs_refusals(gs):
@@ -168,7 +155,7 @@ class Tree:
         return sorted(found)
 
 
-def system_refusals(tree, live_source, serial, efi_present):
+def system_refusals(tree, live_source, efi_present):
     refusals = []
     if not efi_present:
         refusals.append("efi-variables-absent")
@@ -187,8 +174,6 @@ def system_refusals(tree, live_source, serial, efi_present):
     node = tree.nodes[target]
     if node.get("type") != "disk":
         refusals.append("target-not-disk")
-    if not serial or node.get("serial") != serial:
-        refusals.append("target-identity-mismatch")
     if node["ro"]:
         refusals.append("target-read-only")
     if node["size"] < MIN_DISK_BYTES:
@@ -204,18 +189,13 @@ def system_refusals(tree, live_source, serial, efi_present):
     return refusals
 
 
-def evaluate(gs, cmdline, lsblk, loops, live_source, efi_present):
+def evaluate(gs, lsblk, loops, live_source, efi_present):
     refusals = gs_refusals(gs)
-    serial = cmdline_serial(cmdline)
-    if serial is None:
-        refusals.append("target-identity-missing")
-    refusals.extend(system_refusals(Tree(lsblk, loops), live_source, serial, efi_present))
+    refusals.extend(system_refusals(Tree(lsblk, loops), live_source, efi_present))
     return refusals
 
 
 def collect_system():
-    with open("/proc/cmdline", encoding="utf-8") as handle:
-        cmdline = handle.read()
     lsblk = json.loads(
         subprocess.run(
             ["lsblk", "-J", "-b", "-p", "-o", LSBLK_COLUMNS],
@@ -241,7 +221,7 @@ def collect_system():
         timeout=30,
     )
     live_source = live.stdout.strip() if live.returncode == 0 else ""
-    return cmdline, lsblk, loops, live_source, os.path.isdir(EFI_SYSFS)
+    return lsblk, loops, live_source, os.path.isdir(EFI_SYSFS)
 
 
 def run():
@@ -252,8 +232,8 @@ def run():
         if libcalamares.globalstorage.contains(key):
             gs[key] = libcalamares.globalstorage.value(key)
     try:
-        cmdline, lsblk, loops, live_source, efi_present = collect_system()
-        refusals = evaluate(gs, cmdline, lsblk, loops, live_source, efi_present)
+        lsblk, loops, live_source, efi_present = collect_system()
+        refusals = evaluate(gs, lsblk, loops, live_source, efi_present)
     except Exception as error:
         refusals = ["inspection-failed:" + type(error).__name__]
     if not refusals:
