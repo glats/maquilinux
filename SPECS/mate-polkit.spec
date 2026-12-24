@@ -9,7 +9,7 @@
 
 Name:           mate-polkit
 Version:        1.28.1
-Release:        1.m264%{?dist}
+Release:        2.m264%{?dist}
 Summary:        PolicyKit authentication agent for the MATE desktop
 License:        GPL-2.0-or-later
 URL:            https://mate-desktop.org
@@ -51,6 +51,8 @@ meson compile -C build
 %install
 DESTDIR=%{buildroot} meson install -C build
 cd %{buildroot}
+test -x %{buildroot}%{_prefix}/libexec/polkit-mate-authentication-agent-1
+test -f %{buildroot}%{_sysconfdir}/xdg/autostart/polkit-mate-authentication-agent-1.desktop
 find . \( -type f -o -type l \) | sed 's|^\.||' | LC_ALL=C sort > %{_builddir}/mate-polkit-files.list
 test -s %{_builddir}/mate-polkit-files.list
 
@@ -59,5 +61,8 @@ test -s %{_builddir}/mate-polkit-files.list
 %doc AUTHORS NEWS README
 
 %changelog
+* Thu Dec 24 2026 Maqui Linux <info@maquilinux.org> - 1.28.1-2.m264
+- Fail the build unless the agent and its XDG autostart entry are installed, so a MATE session cannot ship without a polkit authentication agent.
+
 * Tue Dec 22 2026 Maqui Linux <info@maquilinux.org> - 1.28.1-1.m264
 - Initial package for Maqui Linux 26.4

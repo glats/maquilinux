@@ -304,6 +304,11 @@ ROOTFS_OUT() { echo "${MQL_OUT_DIR:-$PROJ/out}/maquilinux-26.4-rootfs-x86_64.tar
 
     rule="$MATE_IR/etc/polkit-1/rules.d/49-maqui-install.rules"
     [ "$(stat -c %a "$rule")" = 644 ]
+    if [ "$EUID" -eq 0 ]; then
+        [ "$(stat -c %U:%G "$rule")" = root:root ]
+        [ "$(stat -c %U:%G "$MATE_IR/etc/lightdm/lightdm.conf")" = root:root ]
+        [ "$(stat -c %U:%G "$MATE_IR/usr/share/applications/install-maqui.desktop")" = root:root ]
+    fi
     grep -q 'org.freedesktop.policykit.exec' "$rule"
     grep -q '/usr/bin/calamares' "$rule"
     grep -q 'subject.user == "live"' "$rule"
@@ -339,6 +344,9 @@ ROOTFS_OUT() { echo "${MQL_OUT_DIR:-$PROJ/out}/maquilinux-26.4-rootfs-x86_64.tar
     [ "$(stat -c %a "$MATE_IR/etc/shadow")" = 600 ]
     [ -d "$MATE_IR/home/live" ]
     [ "$(stat -c %a "$MATE_IR/home/live")" = 700 ]
+    if [ "$EUID" -eq 0 ]; then
+        [ "$(stat -c %U "$MATE_IR/home/live")" = live ]
+    fi
     [ "$(cat "$MATE_IR/etc/passwd.maqui-live-orig")" = "root:x:0:0:root:/root:/bin/bash" ]
 
     grep -qx 'Maqui Linux live (MATE)' "$MATE_IR/etc/motd"

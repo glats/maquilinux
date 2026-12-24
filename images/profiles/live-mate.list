@@ -2,6 +2,8 @@ filesystem
 maquilinux
 maquilinux-release
 maquilinux-macros
+iana-etc
+which
 linux
 grub
 dracut

@@ -137,12 +137,15 @@ _iso_chroot_exec() {
         /bin/sh -c "$1" sh "${@:2}"
 }
 
-# _iso_overlay_place <installroot> <source> <relative path> [install mode]
+# _iso_overlay_place <installroot> <source> <relative path> [preserve]
 # Put one overlay path into the installroot and print its record: "restore
 # /path" when the installroot already had the path (the original is kept as
 # <path>.maqui-live-orig), "rm /path" when the overlay created it.
+# Overlaid paths become root:root; the overlay sources are checkout files that
+# must not leak their builder owner into the image. Pass "preserve" to keep the
+# staged ownership instead, for paths that belong to another account.
 _iso_overlay_place() {
-    local root="$1" src="$2" rel="$3"
+    local root="$1" src="$2" rel="$3" owner="${4:-root:root}"
     local dest="$root/$rel" record
 
     mkdir -p "$(dirname "$dest")"
@@ -154,6 +157,9 @@ _iso_overlay_place() {
     fi
 
     cp -a "$src" "$dest"
+    if [[ "$owner" != preserve ]] && (( EUID == 0 )); then
+        chown -h "$owner" "$dest"
+    fi
     printf '%s\n' "$record"
 }
 
@@ -252,7 +258,7 @@ iso_live_overlay_apply() {
     done
 
     if [[ -n "$stage" ]]; then
-        text+="$(_iso_overlay_place "$root" "$stage/home/live" home/live)"$'\n' || return 1
+        text+="$(_iso_overlay_place "$root" "$stage/home/live" home/live preserve)"$'\n' || return 1
         rm -rf "$stage"
     fi
 

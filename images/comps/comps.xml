@@ -80,6 +80,7 @@
       <packagereq type="default">xf86-input-libinput</packagereq>
       <packagereq type="default">dbus</packagereq>
       <packagereq type="default">polkit</packagereq>
+      <packagereq type="default">mate-polkit</packagereq>
       <packagereq type="default">elogind</packagereq>
       <packagereq type="default">NetworkManager</packagereq>
       <packagereq type="default">pipewire</packagereq>
