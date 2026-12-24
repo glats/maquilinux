@@ -17,11 +17,29 @@ source "$MQL_PROJECT_ROOT/lib/common.sh"
 # ============================================================================
 
 mql_mount_missing() {
-    local sudo_cmd="$1" target="${!#}"
+    local sudo_cmd="$1" target="${!#}" wanted="" current="" previous=""
     shift
-    if ! mountpoint -q "$target" 2>/dev/null; then
-        "$sudo_cmd" mount "$@" || return 1
+    local arg
+    for arg in "$@"; do
+        [[ "$arg" == "$target" ]] && break
+        previous="$arg"
+    done
+    case "$*" in
+        *--bind*) wanted="$previous" ;;
+    esac
+    if mountpoint -q "$target" 2>/dev/null; then
+        if [[ -n "$wanted" ]]; then
+            current="$(findmnt -rn -o SOURCE --target "$target" 2>/dev/null | head -n 1)"
+            case "$current" in
+                *"[$wanted]") return 0 ;;
+                *'['*']') "$sudo_cmd" umount -l -- "$target" 2>/dev/null || return 1 ;;
+                *) return 0 ;;
+            esac
+        else
+            return 0
+        fi
     fi
+    "$sudo_cmd" mount "$@" || return 1
 }
 
 # mql_chroot_mount [disk_path]
@@ -32,8 +50,8 @@ mql_chroot_mount() {
     sudo_cmd="$(find_sudo)" || { log_error "sudo not found"; return 1; }
 
     if ! mountpoint -q "$disk/merged" 2>/dev/null; then
-        day="$(date +%Y%m%d)" || return 1
-        MQL_ROOTFS="$disk" "$MQL_PROJECT_ROOT/mql" backup snapshot create "mount-$day" || return 1
+        day="$(date +%Y%m%d-%H%M%S)" || return 1
+        MQL_ROOTFS="$disk" "$MQL_PROJECT_ROOT/mql" backup snapshot create-upper "mount-$day" || return 1
 
         log_step "Mounting overlay at $disk/merged"
         "$sudo_cmd" mkdir -p "$disk/layers/upper" "$disk/layers/work" "$disk/merged" || return 1
@@ -52,16 +70,33 @@ mql_chroot_mount() {
     mql_mount_missing "$sudo_cmd" -t tmpfs tmpfs   "$disk/merged/run" || return 1
     mql_mount_missing "$sudo_cmd" --bind /dev/shm  "$disk/merged/dev/shm" || return 1
 
-    # Bind workspace (project root) into chroot
-    "$sudo_cmd" mkdir -p "$disk/merged/mnt/workspace" || return 1
+    # Bind workspace (project root) into chroot; build-spec.sh reads /workspace
+    "$sudo_cmd" mkdir -p "$disk/merged/workspace" "$disk/merged/mnt/workspace" || return 1
+    mql_mount_missing "$sudo_cmd" --bind "$(get_project_root)" "$disk/merged/workspace" || return 1
     mql_mount_missing "$sudo_cmd" --bind "$(get_project_root)" "$disk/merged/mnt/workspace" || return 1
 
     # Bind RPMS specifically at /mnt/repo for DNF5 local repo access
     # gpgcheck=0: no rpm-sign/gpg-sequoia in bootstrap phase yet
+    local project_root
+    project_root="$(get_project_root)"
+    mkdir -p "$project_root/RPMS" "$project_root/BUILD" "$project_root/BUILDROOT" \
+        "$project_root/SRPMS" || return 1
     "$sudo_cmd" mkdir -p "$disk/merged/mnt/repo" || return 1
-    mql_mount_missing "$sudo_cmd" --bind "$(get_project_root)/RPMS" "$disk/merged/mnt/repo" || return 1
+    mql_mount_missing "$sudo_cmd" --bind "$project_root/RPMS" "$disk/merged/mnt/repo" || return 1
 
     # Ensure yum.repos.d exists in overlay and write local repo config
+
+    # Bind snapshots directory for build snapshots
+    # The snapshots are at the session root, not the disk path
+    local session_root
+    session_root="$(dirname "$(get_rootfs_path)")"
+    mkdir -p "$session_root/snapshots" "$session_root/build/layers/upper" || return 1
+    "$sudo_cmd" mkdir -p "$disk/merged/mnt/maquilinux/snapshots" || return 1
+    mql_mount_missing "$sudo_cmd" --bind "$session_root/snapshots" "$disk/merged/mnt/maquilinux/snapshots" || return 1
+
+    # Bind layers/upper for build snapshots (snapshot needs upper layer access)
+    "$sudo_cmd" mkdir -p "$disk/merged/mnt/maquilinux/layers/upper" || return 1
+    mql_mount_missing "$sudo_cmd" --bind "$session_root/build/layers/upper" "$disk/merged/mnt/maquilinux/layers/upper" || return 1
     source "$MQL_PROJECT_ROOT/lib/arch.sh" || return 1
     local arch repo_dir
     local -a repo_dirs=()

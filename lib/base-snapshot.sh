@@ -2,6 +2,22 @@
 
 source "$MQL_PROJECT_ROOT/lib/common.sh"
 
+base_snapshot_manifest_write() {
+    local tree="$1" target="$2" temporary="$2.tmp"
+    if [[ "${MQL_SNAPSHOT_NO_ELEVATE:-0}" == 1 || "$(id -u)" == 0 ]]; then
+        base_snapshot_manifest write "$tree" > "$temporary" || return 1
+        mv -f -- "$temporary" "$target"
+        return $?
+    fi
+    sudo -n env "MQL_PROJECT_ROOT=${MQL_PROJECT_ROOT:-$(dirname -- "${BASH_SOURCE[0]}")/..}" \
+        bash -c '
+        set -euo pipefail
+        source "$1"
+        base_snapshot_manifest write "$2" > "$3"
+    ' _ "${BASH_SOURCE[0]}" "$tree" "$temporary" || return 1
+    sudo -n mv -f -- "$temporary" "$target"
+}
+
 base_snapshot_manifest() {
     python3 -I - "$@" <<'PY'
 import hashlib
@@ -128,7 +144,78 @@ base_snapshot_verify_tree() {
         log_error "Missing snapshot manifest: $manifest"
         return 1
     fi
-    base_snapshot_manifest verify "$tree" "$manifest"
+    if [[ "${MQL_SNAPSHOT_NO_ELEVATE:-0}" == 1 || "$(id -u)" == 0 ]]; then
+        base_snapshot_manifest verify "$tree" "$manifest"
+        return $?
+    fi
+    sudo -n env "MQL_PROJECT_ROOT=${MQL_PROJECT_ROOT:-$(dirname -- "${BASH_SOURCE[0]}")/..}" \
+        bash -c '
+        set -euo pipefail
+        source "$1"
+        base_snapshot_manifest verify "$2" "$3"
+    ' _ "${BASH_SOURCE[0]}" "$tree" "$manifest"
+}
+
+base_snapshot_elevated() {
+    if [[ "${MQL_SNAPSHOT_NO_ELEVATE:-0}" == 1 ]]; then
+        "$@"
+        return $?
+    fi
+    if [[ "$(id -u)" == 0 ]]; then
+        "$@"
+        return $?
+    fi
+    sudo -n "$@"
+}
+
+base_snapshot_reflink_supported() {
+    local directory="$1" probe source
+    probe="$(mktemp -d -- "$directory/.reflink-probe.XXXXXX" 2>/dev/null)" || return 1
+    source="$probe/source"
+    if ! printf 'probe\n' >"$source" 2>/dev/null; then
+        rm -rf -- "$probe"
+        return 1
+    fi
+    if cp -a --reflink=always -- "$source" "$probe/copy" 2>/dev/null; then
+        rm -rf -- "$probe"
+        return 0
+    fi
+    rm -rf -- "$probe"
+    return 1
+}
+
+base_snapshot_copy_mode() {
+    local directory="$1" choice="${MQL_SNAPSHOT_REFLINK:-auto}"
+    case "$choice" in
+        always)
+            printf '%s\n' '--reflink=always'
+            return 0
+            ;;
+        never)
+            printf '%s\n' '--reflink=never'
+            return 0
+            ;;
+    esac
+    if base_snapshot_reflink_supported "$directory"; then
+        printf '%s\n' '--reflink=always'
+        return 0
+    fi
+    log_info "Reflink is unsupported on this filesystem; snapshotting with a plain copy"
+    printf '%s\n' '--reflink=never'
+}
+
+base_snapshot_tree_bytes() {
+    local tree="$1" value
+    value="$(du -s --block-size=1 -- "$tree" 2>/dev/null | cut -f1)" || return 1
+    [[ "$value" =~ ^[0-9]+$ ]] || return 1
+    printf '%s\n' "$value"
+}
+
+base_snapshot_free_bytes() {
+    local directory="$1" value
+    value="$(df -P -B1 -- "$directory" 2>/dev/null | awk 'NR == 2 { print $4 }')" || return 1
+    [[ "$value" =~ ^[0-9]+$ ]] || return 1
+    printf '%s\n' "$value"
 }
 
 base_snapshot_dir() {
@@ -199,12 +286,27 @@ base_snapshot_create_tree() {
         log_error "Snapshot already exists: $snapshot (or its .partial directory)"
         return 1
     fi
-    mkdir -- "$partial" || return 1
-    if ! cp -a --reflink=always -- "$tree" "$partial/$kind"; then
-        log_error "Reflink copy failed; incomplete snapshot retained: $partial"
+    local copy_mode tree_bytes free_bytes required
+    copy_mode="$(base_snapshot_copy_mode "$directory")" || return 1
+    tree_bytes="$(base_snapshot_tree_bytes "$tree")" || return 1
+    free_bytes="$(base_snapshot_free_bytes "$directory")" || return 1
+    required=$((tree_bytes + (64 * 1024 * 1024)))
+    if ((free_bytes < required)); then
+        log_error "Not enough space for a $kind snapshot: need $((required / 1048576)) MiB, have $((free_bytes / 1048576)) MiB in $directory"
         return 1
     fi
-    base_snapshot_manifest write "$tree" > "$partial/manifest.jsonl" || return 1
+    base_snapshot_elevated mkdir -- "$partial" || return 1
+    if ! base_snapshot_elevated cp -a "$copy_mode" -- "$tree" "$partial/$kind"; then
+        base_snapshot_elevated rm -rf -- "$partial/$kind" || true
+        log_error "Snapshot copy failed; incomplete snapshot retained: $partial"
+        return 1
+    fi
+    local manifest="$partial/manifest.jsonl"
+    if ! base_snapshot_manifest_write "$tree" "$manifest"; then
+        base_snapshot_elevated rm -rf -- "$partial" || true
+        log_error "Could not write the snapshot manifest for: $tree"
+        return 1
+    fi
     base_snapshot_verify_tree "$partial" || return 1
 
     if ! mv -T -n -- "$partial" "$snapshot" || [[ -e "$partial" ]]; then

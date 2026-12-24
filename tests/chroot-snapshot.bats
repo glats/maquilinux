@@ -22,7 +22,7 @@ chroot_command() {
         source "$MQL_PROJECT_ROOT/lib/chroot.sh"
         find_sudo() { echo sudo_stub; }
         sudo_stub() { "$@"; }
-        date() { echo 20261213; }
+        date() { echo 20261213-010101; }
         mountpoint() { [[ ${ALREADY_MOUNTED:-} == 1 ]]; }
         mount() {
             printf "mount %s\n" "$*" >> "$CALLS"
@@ -37,7 +37,7 @@ chroot_command() {
     run chroot_command --mount
     [ "$status" -eq 0 ]
     mapfile -t calls < "$CALLS"
-    [ "${calls[0]}" = "snapshot $DISK backup snapshot create mount-20261213" ]
+    [ "${calls[0]}" = "snapshot $DISK backup snapshot create-upper mount-20261213-010101" ]
     [[ "${calls[1]}" == "mount -t overlay overlay -o lowerdir=$DISK/base,"*" $DISK/merged" ]]
     [ -d "$DISK/layers/upper" ]
     [ -d "$DISK/layers/work" ]
@@ -47,8 +47,19 @@ chroot_command() {
     export SNAPSHOT_STATUS=1
     run chroot_command --mount
     [ "$status" -eq 1 ]
-    [ "$(< "$CALLS")" = "snapshot $DISK backup snapshot create mount-20261213" ]
+    [ "$(< "$CALLS")" = "snapshot $DISK backup snapshot create-upper mount-20261213-010101" ]
     [ ! -e "$DISK/layers" ]
+}
+
+@test "fresh mount creates every bind source so no mount fails on a missing path" {
+    run chroot_command --mount
+    [ "$status" -eq 0 ]
+    [ -d "$MQL_PROJECT_ROOT/RPMS" ]
+    [ -d "$MQL_PROJECT_ROOT/BUILD" ]
+    [ -d "$MQL_PROJECT_ROOT/BUILDROOT" ]
+    [ -d "$MQL_PROJECT_ROOT/SRPMS" ]
+    [ -d "$(dirname "$DISK")/snapshots" ]
+    [ -d "$(dirname "$DISK")/build/layers/upper" ]
 }
 
 @test "an already mounted overlay is not snapshotted or mounted again" {

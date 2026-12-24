@@ -119,6 +119,7 @@ COMMANDS:
   release               Generate release artifacts
     rootfs              Generate rootfs from RPMs
     rootfs --target <path>  Generate rootfs into specific directory
+    rootfs-console      Package a console rootfs before live overlay
     tarball             Package rootfs as .tar.xz
     iso                 Generate bootable live ISO
 
@@ -152,7 +153,7 @@ CONFIGURATION:
 
   Key variables:
     MQL_ROOTFS=$rootfs
-    MQL_SNAPSHOT_DIR=${MQL_SNAPSHOT_DIR:-<set in mql.local>}
+    MQL_SNAPSHOT_DIR=${MQL_SNAPSHOT_DIR:-/mnt/maquilinux/snapshots}
     MQL_RELEASEVER=${MQL_RELEASEVER:-26.4}
     MQL_REPO_DEST=${MQL_REPO_DEST:-/srv/glats/nginx/repo/maquilinux/26.4}
 
@@ -314,6 +315,7 @@ main() {
             shift || true
             case "$subcmd" in
                 rootfs)  mql_release_rootfs "$@"  ;;
+                rootfs-console) mql_release_rootfs_console "$@" ;;
                 tarball) mql_release_tarball "$@" ;;
                 compose) mql_release_compose "$@" ;;
                 iso)     mql_release_iso "$@"     ;;

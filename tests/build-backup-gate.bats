@@ -20,6 +20,8 @@ EOF
     ln -s "$root/lib" "$WORK/lib"
     ln -s "$root/scripts/build-chain.sh" "$WORK/scripts/build-chain.sh"
     export MQL_PROJECT_ROOT="$WORK" MQL_ROOTFS="$WORK/rootfs" MQL_SNAPSHOT_DIR="$WORK/snapshots"
+    export MQL_SNAPSHOT_REFLINK=always
+    export MQL_SNAPSHOT_NO_ELEVATE=1
     export CALLS="$WORK/calls" REAL_CP="$(type -P cp)"
     : > "$CALLS"
     printf 'payload\n' > "$MQL_ROOTFS/layers/upper/file"

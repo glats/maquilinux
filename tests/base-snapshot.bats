@@ -12,13 +12,23 @@ setup() {
     cat > "$WORK/bin/cp" <<'EOF'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >> "$COPY_LOG"
-[[ "$1" == -a && "$2" == --reflink=always && "$3" == -- ]] || exit 90
+if [[ "$1" == -a && "$2" == "--reflink=always" ]]; then
+    if [[ ${REFLINK_UNSUPPORTED:-} == 1 ]]; then
+        printf "cp: failed to clone '%s' from '%s'\n" "$5" "$4" >&2
+        exit 1
+    fi
+    shift 2
+fi
+[[ "$1" == -a ]] || exit 90
 if [[ ${COPY_FAIL:-} == 1 ]]; then
     exit 1
 fi
-"$REAL_CP" -a -- "$4" "$5" || exit
+for arg; do
+    case "$arg" in --) continue ;; *) last_two=("${last_two[1]}" "$arg") ;; esac
+done
+"$REAL_CP" -a -- "${last_two[0]}" "${last_two[1]}" || exit
 if [[ ${COPY_DAMAGE:-} == 1 ]]; then
-    printf 'corrupt\n' > "$5/file"
+    printf 'corrupt\n' > "${last_two[1]}/file"
 fi
 EOF
     cat > "$WORK/bin/stat" <<'EOF'
@@ -33,6 +43,7 @@ EOF
     printf '#!/usr/bin/env bash\nexit 0\n' > "$WORK/bin/mountpoint"
     chmod +x "$WORK/bin/"*
     export PATH="$WORK/bin:$PATH"
+    export MQL_SNAPSHOT_NO_ELEVATE=1
     printf 'payload\n' > "$MQL_ROOTFS/base/file"
     ln "$MQL_ROOTFS/base/file" "$MQL_ROOTFS/base/hard-link"
     ln -s file "$MQL_ROOTFS/base/symlink"
@@ -135,14 +146,49 @@ fixture_snapshot() {
     [ ! -e "$SNAPSHOT.partial" ]
 }
 
-@test "snapshot creation does not fall back when reflink copying fails" {
+@test "snapshot creation stops once when the copy itself fails" {
     export COPY_FAIL=1
     run fixture_snapshot
     [ "$status" -ne 0 ]
-    [[ "$output" == *"Reflink copy failed"* ]]
+    [[ "$output" == *"Snapshot copy failed"* ]]
     [ ! -e "$SNAPSHOT" ]
     [ -d "$SNAPSHOT.partial" ]
-    [ "$(wc -l < "$COPY_LOG")" -eq 1 ]
+}
+
+@test "an unsupported reflink is detected once by a probe, not per file" {
+    export REFLINK_UNSUPPORTED=1
+    run fixture_snapshot
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"Reflink is unsupported on this filesystem"* ]]
+    [[ "$output" != *"failed to clone"* ]]
+    [ "$(grep -c 'reflink=always' "$COPY_LOG")" -eq 1 ]
+    [ "$(grep -c 'reflink=never' "$COPY_LOG")" -eq 1 ]
+}
+
+@test "a plain-copy snapshot still verifies against the manifest" {
+    export REFLINK_UNSUPPORTED=1
+    run snapshot create fixture
+    [ "$status" -eq 0 ]
+    [ "$(< "$SNAPSHOT/base/file")" = payload ]
+    run snapshot verify "$NAME"
+    [ "$status" -eq 0 ]
+}
+
+@test "snapshot creation refuses when free space cannot hold the tree" {
+    cat > "$WORK/bin/du" <<'EOF'
+#!/usr/bin/env bash
+printf '999999999999\n'
+EOF
+    cat > "$WORK/bin/df" <<'EOF'
+#!/usr/bin/env bash
+printf 'Filesystem 1-blocks Used Available Use%% Mounted\n'
+printf '/dev/stub 1 1 1024 1%% /stub\n'
+EOF
+    chmod +x "$WORK/bin/du" "$WORK/bin/df"
+    run fixture_snapshot
+    [ "$status" -ne 0 ]
+    [[ "$output" == *"Not enough space"* ]]
+    [ ! -e "$SNAPSHOT" ]
 }
 
 @test "snapshot creation rejects a copy that differs from the base" {

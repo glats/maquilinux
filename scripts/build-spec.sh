@@ -132,8 +132,9 @@ verify_chroot() {
     exit 1
   fi
 
-  # Check workspace bind-mounted
-  if ! mountpoint -q "$CHROOT_TARGET/workspace" 2>/dev/null; then
+  # Check workspace bind-mounted (mql chroot --mount binds mnt/workspace)
+  if ! mountpoint -q "$CHROOT_TARGET/workspace" 2>/dev/null &&
+     ! mountpoint -q "$CHROOT_TARGET/mnt/workspace" 2>/dev/null; then
     echo "ERROR: Workspace not bind-mounted at $CHROOT_TARGET/workspace" >&2
     echo "Run: sudo mount --bind $TOPDIR $CHROOT_TARGET/workspace" >&2
     exit 1
