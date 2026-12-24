@@ -135,7 +135,7 @@ getent passwd elogind >/dev/null || useradd -r -g elogind -d / -s /usr/sbin/nolo
 
 %changelog
 * Thu Dec 24 2026 Maqui Linux <info@maquilinux.org> - %{version}-6.m264
-- Pass only the service name and runlevel to the service-enable macro. The extra argument was consumed as the macro's own name, so the generated scriptlet ran "rc-update add 1 elogind" and elogind was never enabled at boot.
+- Pass only the service name and runlevel to the service-enable macro. The scriptlet argument was consumed as the macro's own name, so the generated scriptlet enabled the service called "1" and elogind was never enabled at boot.
 
 * Wed Dec 23 2026 Maqui Linux <info@maquilinux.org> - %{version}-5.m264
 - Point /etc/init.d/elogind command= at the multilib elogind binary path

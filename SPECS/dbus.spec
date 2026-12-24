@@ -122,7 +122,7 @@ Headers and libraries for developing against dbus.
 
 %changelog
 * Thu Dec 24 2026 Maqui Linux <info@maquilinux.org> - %{version}-7.m264
-- Pass only the service name to the service-enable macro. The extra argument was consumed as the macro's own name, so the generated scriptlet ran "rc-update add 1 dbus" and the bus was never enabled.
+- Pass only the service name to the service-enable macro. The scriptlet argument was consumed as the macro's own name, so the generated scriptlet enabled the service called "1" and the bus was never enabled.
 
 * Thu Dec 24 2026 Maqui Linux <info@maquilinux.org> - %{version}-6.m264
 - Own /var/lib/dbus, which meson creates as an empty directory that a file-only manifest drops. Without it dbus-uuidgen cannot write the machine ID and Calamares machineid failed at 14/29.

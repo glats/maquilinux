@@ -93,7 +93,7 @@ PAM_REBUILD_SPECS=(
     s=$(spec_of elogind)
     grep -qE -- '-Dcgroup-controller=openrc' "$s"
     grep -qE '^Source[0-9]*:[[:space:]]+elogind\.initd$' "$s"
-    grep -qE '%maqui_service_enable[[:space:]]+\$1[[:space:]]+elogind[[:space:]]+boot' "$s"
+    grep -qE '%maqui_service_enable[[:space:]]+elogind[[:space:]]+boot' "$s"
 }
 
 @test "polkit spec uses -Djs_engine=duktape -Dsession_tracking=elogind and depends on duktape" {
@@ -129,13 +129,13 @@ PAM_REBUILD_SPECS=(
 
 @test "nftables service installed but DISABLED via macro" {
     s=$(spec_of nftables)
-    grep -qE '%maqui_service_disable[[:space:]]+\$1[[:space:]]+nftables' "$s"
-    ! grep -qE '%maqui_service_enable[[:space:]]+\$1[[:space:]]+nftables' "$s"
+    grep -qE '%maqui_service_disable[[:space:]]+nftables' "$s"
+    ! grep -qE '%maqui_service_enable[[:space:]]+nftables' "$s"
 }
 
 @test "dbus enabled at default runlevel" {
     s=$(spec_of dbus)
-    grep -qE '%maqui_service_enable[[:space:]]+\$1[[:space:]]+dbus' "$s"
+    grep -qE '%maqui_service_enable[[:space:]]+dbus' "$s"
 }
 
 @test "bluez, linux-firmware, intel-microcode specs exist; intel-microcode ships dracut config drop-in" {
