@@ -9,7 +9,7 @@
 
 Name:           calamares
 Version:        3.4.3
-Release:        5.m264%{?dist}
+Release:        6.m264%{?dist}
 Summary:        Installer framework
 License:        GPL-3.0-or-later
 URL:            https://calamares.io/
@@ -136,6 +136,10 @@ install -D -m 0644 %{SOURCE12} %{buildroot}%{calamares_libdir}/calamares/modules
 %{calamares_libdir}/calamares/modules/maqui-diskguard/
 
 %changelog
+* Thu Dec 24 2026 Maqui Linux <info@maquilinux.org> - 3.4.3-6.m264
+- Re-enable dbus and elogind on the installed system. The live overlay enables them and --strip-live-files removes those links, so only lightdm (and NetworkManager) were put back and the installed desktop had no bus and no session manager.
+- Enable only services whose init script actually exists, and treat every re-enable as mandatory so a silent skip cannot ship again.
+
 * Thu Dec 24 2026 Maqui Linux <info@maquilinux.org> - 3.4.3-5.m264
 - Generate the machine ID with dbus tooling only. systemd is not in Maqui, so systemd: true made systemd-machine-id-setup fail and aborted the install at 14/29.
 - Create /etc/machine-id before the machineid job and link /var/lib/dbus/machine-id to it.

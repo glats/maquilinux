@@ -14,7 +14,7 @@
 
 Name:           dbus
 Version:        1.16.6
-Release:        6.m264%{?dist}
+Release:        7.m264%{?dist}
 Summary:        D-Bus message bus system
 License:        GPL-2.0-or-later AND AFL-2.1
 URL:            https://dbus.freedesktop.org/
@@ -92,13 +92,13 @@ getent group dbus >/dev/null || groupadd -r dbus
 getent passwd dbus >/dev/null || useradd -r -g dbus -d / -s /usr/sbin/nologin dbus
 
 %post
-%maqui_service_enable $1 dbus
+%maqui_service_enable dbus
 
 %preun
-%maqui_service_disable $1 dbus
+%maqui_service_disable dbus
 
 %postun
-%maqui_service_restart $1 dbus
+%maqui_service_restart dbus
 
 %if "%{_target_cpu}" == "x86_64" && 0%{?enable_devel}
 %package devel
@@ -121,6 +121,9 @@ Headers and libraries for developing against dbus.
 %dir %attr(0755,dbus,dbus) /var/lib/dbus
 
 %changelog
+* Thu Dec 24 2026 Maqui Linux <info@maquilinux.org> - %{version}-7.m264
+- Pass only the service name to the service-enable macro. The extra argument was consumed as the macro's own name, so the generated scriptlet ran "rc-update add 1 dbus" and the bus was never enabled.
+
 * Thu Dec 24 2026 Maqui Linux <info@maquilinux.org> - %{version}-6.m264
 - Own /var/lib/dbus, which meson creates as an empty directory that a file-only manifest drops. Without it dbus-uuidgen cannot write the machine ID and Calamares machineid failed at 14/29.
 

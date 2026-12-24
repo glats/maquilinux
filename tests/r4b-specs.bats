@@ -236,22 +236,104 @@ NEW_SPECS=(
     grep -qxE '[[:space:]]+- /usr/sbin/maqui-install --strip-live-files --root /' "$config"
 }
 
-@test "calamares selects LightDM and requires its default OpenRC runlevel entry" {
+_overlay_runlevel_links() {
+    local root="$IMAGES/live-mate/rootfs/etc/runlevels" d f
+    for d in "$root"/*; do
+        [ -d "$d" ] || continue
+        for f in "$d"/*; do
+            [ -e "$f" ] || [ -L "$f" ] || continue
+            printf '%s/%s\n' "$(basename "$d")" "$(basename "$f")"
+        done
+    done | LC_ALL=C sort
+}
+
+_installer_services() {
+    awk '
+        function flush() { if (name != "") print level "/" name; name = "" }
+        /^services:/ { s = 1; next }
+        /^disable:/  { flush(); s = 0; next }
+        /^[a-z]/     { flush(); s = 0; next }
+        s && /^  - name:/ { flush(); name = $3; level = "default" }
+        s && /^    runlevel:/ { level = $2 }
+        END { flush() }
+    ' "$1" | LC_ALL=C sort
+}
+
+@test "calamares selects LightDM as the display manager" {
     local display="$SOURCES/calamares-displaymanager.conf"
-    local services="$SOURCES/calamares-services-openrc.conf"
     [ -f "$display" ]
-    [ -f "$services" ]
     [ "$(awk '/^[[:space:]]*- / {print $2}' "$display")" = lightdm ]
+}
+
+@test "calamares re-enables every service and runlevel the live-mate overlay enables" {
+    local services="$SOURCES/calamares-services-openrc.conf"
+    [ -f "$services" ] || { echo "missing $services"; return 1; }
     grep -qx 'initdDir: /etc/init.d' "$services"
     grep -qx 'runlevelsDir: /etc/runlevels' "$services"
-    grep -qx 'services:' "$services"
-    awk '/^services:/{s=1;next} /^[a-z]/{s=0} s' "$services" |
-        grep -qx '  - name: lightdm'
-    awk '/^services:/{s=1;next} /^[a-z]/{s=0} s' "$services" |
-        grep -qx '  - name: NetworkManager'
-    [ "$(awk '/^[[:space:]]*- name:/ {print $3}' "$services" | head -1)" = lightdm ]
-    grep -qxE '[[:space:]]+runlevel: default' "$services"
-    grep -qxE '[[:space:]]+mandatory: true' "$services"
+
+    local overlay configured
+    overlay="$(_overlay_runlevel_links)"
+    [ -n "$overlay" ] || { echo "no runlevel links found in the live-mate overlay"; return 1; }
+
+    overlay="$(printf '%s\n' "$overlay" | grep -v '/maqui-autorun$')"
+    [ -n "$overlay" ] || { echo "no services left after excluding maqui-autorun"; return 1; }
+
+    configured="$(_installer_services "$services")"
+
+    local missing
+    missing="$(comm -23 <(printf '%s\n' "$overlay") <(printf '%s\n' "$configured"))"
+    if [ -n "$missing" ]; then
+        printf 'live-mate enables <runlevel>/<service> pairs the installer never re-enables:\n%s\n' "$missing"
+        return 1
+    fi
+
+    local pair name
+    while IFS= read -r pair; do
+        name="${pair#*/}"
+        awk -v want="$name" '
+            /^services:/ { s = 1; next }
+            /^disable:/  { s = 0 }
+            /^[a-z]/     { s = 0 }
+            s && /^  - name:/ { cur = $3 }
+            s && cur == want && /^    mandatory: true/ { found = 1 }
+            END { exit !found }
+        ' "$services" || {
+            echo "service $name is not mandatory in $services"
+            return 1
+        }
+    done <<< "$overlay"
+}
+
+@test "every service the desktop init scripts need is enabled by the installer" {
+    local services="$SOURCES/calamares-services-openrc.conf"
+    local openrc_base name dep deps
+    openrc_base="$(
+        tar -xzf "$SOURCES/openrc-"*.tar.gz -O --wildcards 'openrc-*/runlevels/meson.build' 2>/dev/null |
+            grep -oE "'[a-z][a-z0-9-]*'" | tr -d "'" | LC_ALL=C sort -u
+    )"
+    [ -n "$openrc_base" ] || { echo "could not read the openrc runlevel list"; return 1; }
+
+    deps="$(
+        for name in lightdm elogind NetworkManager; do
+            awk '/^depend\(\)/,/^}/' "$ROOT/SOURCES/$name.initd" 2>/dev/null |
+                awk '/^[[:space:]]*need /{ for (i = 2; i <= NF; i++) print $i }'
+        done | LC_ALL=C sort -u |
+            comm -23 - <(printf '%s\n' "$openrc_base")
+    )"
+    [ -n "$deps" ] || { echo "no need-dependencies found in the desktop init scripts"; return 1; }
+
+    while IFS= read -r dep; do
+        awk -v want="$dep" '
+            /^services:/ { s = 1; next }
+            /^[a-z]/     { s = 0 }
+            s && /^  - name:/ { cur = $3 }
+            s && cur == want && /^    runlevel: default/ { found = 1 }
+            END { exit !found }
+        ' "$services" || {
+            echo "$dep is needed by a desktop init script but not enabled"
+            return 1
+        }
+    done <<< "$deps"
 }
 
 @test "calamares offline settings runs the disk guard before partition writes" {

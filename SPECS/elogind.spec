@@ -2,7 +2,7 @@
 
 Name:           elogind
 Version:        257.16
-Release:        5.m264%{?dist}
+Release:        6.m264%{?dist}
 Summary:        The systemd project's logind, extracted to a standalone package
 License:        LGPL-2.1-or-later
 URL:            https://github.com/elogind/elogind
@@ -120,13 +120,13 @@ getent group elogind >/dev/null || groupadd -r elogind
 getent passwd elogind >/dev/null || useradd -r -g elogind -d / -s /usr/sbin/nologin elogind
 
 %post
-%maqui_service_enable $1 elogind boot
+%maqui_service_enable elogind boot
 
 %preun
-%maqui_service_disable $1 elogind boot
+%maqui_service_disable elogind boot
 
 %postun
-%maqui_service_restart $1 elogind
+%maqui_service_restart elogind
 
 %files -f %{_builddir}/elogind-files.list
 %defattr(-,root,root,-)
@@ -134,6 +134,9 @@ getent passwd elogind >/dev/null || useradd -r -g elogind -d / -s /usr/sbin/nolo
 %dir %attr(0755,root,root) /run/user
 
 %changelog
+* Thu Dec 24 2026 Maqui Linux <info@maquilinux.org> - %{version}-6.m264
+- Pass only the service name and runlevel to the service-enable macro. The extra argument was consumed as the macro's own name, so the generated scriptlet ran "rc-update add 1 elogind" and elogind was never enabled at boot.
+
 * Wed Dec 23 2026 Maqui Linux <info@maquilinux.org> - %{version}-5.m264
 - Point /etc/init.d/elogind command= at the multilib elogind binary path
 

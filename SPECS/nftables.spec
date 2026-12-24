@@ -2,7 +2,7 @@
 
 Name:           nftables
 Version:        1.1.7
-Release:        1.m264%{?dist}
+Release:        2.m264%{?dist}
 Summary:        Netfilter nftables high level userspace API library and tools
 License:        GPL-2.0-or-later
 URL:            https://netfilter.org/projects/nftables/
@@ -87,12 +87,15 @@ find . \( -type f -o -type l \) -printf '/%%P\n' | LC_ALL=C sort | awk '
 ' > %{_builddir}/nftables-files.list
 
 %preun
-%maqui_service_disable $1 nftables
+%maqui_service_disable nftables
 
 %files -f %{_builddir}/nftables-files.list
 %defattr(-,root,root,-)
 
 %changelog
+* Thu Dec 24 2026 Maqui Linux <info@maquilinux.org> - %{version}-2.m264
+- Pass only the service name to the service-disable macro. The extra argument was consumed as the macro's own name, so erasing the package never removed its runlevel link.
+
 * Sat Dec 12 2026 Maqui Linux <info@maquilinux.org> - 1.1.7-1.m264
 - Initial Maqui Linux release with m264 tag
 - Service installed but DISABLED by default
