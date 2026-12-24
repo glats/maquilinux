@@ -322,6 +322,60 @@ NEW_SPECS=(
     grep -q '%{calamares_libdir}/calamares/modules/maqui-diskguard/' "$spec"
 }
 
+@test "calamares spec installs a config for every module in the settings sequence" {
+    local spec="$SPECS/calamares.spec"
+    local settings="$SOURCES/calamares-settings-offline.conf"
+    local module conf missing=()
+    while IFS= read -r module; do
+        case "$module" in
+            summary|localecfg) continue ;;
+            maqui-diskguard) continue ;;
+            shellprocess)
+                conf="shellprocess-strip-live.conf"
+                ;;
+            *)
+                conf="$module.conf"
+                ;;
+        esac
+        grep -qE "calamares/modules/$conf\$" "$spec" || missing+=("$conf")
+    done < <(awk '/^- (show|exec):/{e=1;next} /^- [a-z]/{e=0} e && /^[[:space:]]+- /{gsub(/^[[:space:]]+- /,"");sub(/@.*/,"");print}' "$settings" | sort -u)
+    if (( ${#missing[@]} )); then
+        printf 'settings runs modules with no shipped config: %s\n' "${missing[*]}"
+        return 1
+    fi
+}
+
+@test "calamares spec installs bootloader.conf with an EFI GRUB target" {
+    local spec="$SPECS/calamares.spec"
+    local conf="$SOURCES/calamares-bootloader.conf"
+    grep -qE 'calamares/modules/bootloader.conf$' "$spec" || {
+        echo "spec does not install bootloader.conf"
+        return 1
+    }
+    [ -f "$conf" ] || { echo "missing SOURCES/calamares-bootloader.conf"; return 1; }
+    grep -qx 'efiBootLoader: "grub"' "$conf"
+    grep -qx 'grubInstall: "/usr/sbin/grub-install"' "$conf"
+    grep -qx 'grubMkconfig: "/usr/sbin/grub-mkconfig"' "$conf"
+    grep -qx 'grubCfg: "/boot/grub/grub.cfg"' "$conf"
+    grep -qx 'efiBootMgr: "/usr/sbin/efibootmgr"' "$conf"
+    grep -qx 'installEFIFallback: true' "$conf"
+    grep -qx 'installHybridGRUB: false' "$conf"
+}
+
+@test "calamares spec installs the Maqui branding and settings selects it" {
+    local spec="$SPECS/calamares.spec"
+    local settings="$SOURCES/calamares-settings-offline.conf"
+    local desc="$SOURCES/calamares-branding-maqui.desc"
+    [ -f "$desc" ] || { echo "missing SOURCES/calamares-branding-maqui.desc"; return 1; }
+    grep -qx 'componentName:  maqui' "$desc"
+    grep -qE 'productName: +"Maqui Linux"' "$desc"
+    grep -qE 'version: +26\.4' "$desc"
+    grep -q 'maquilinux.org' "$desc"
+    grep -qx 'branding: maqui' "$settings"
+    grep -qE 'calamares/branding/maqui/branding.desc$' "$spec"
+    [ -f "$SOURCES/calamares-maqui-logo.png" ]
+}
+
 # ============================================================================
 # 13. lib/repo.sh passes --groupfile to createrepo_c when comps.xml exists
 # ============================================================================

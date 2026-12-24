@@ -1,0 +1,38 @@
+---
+componentName:  maqui
+
+welcomeStyleCalamares:   false
+welcomeExpandingLogo:   true
+
+windowExpanding:    normal
+windowSize: 800px,520px
+windowPlacement: center
+
+sidebar: widget
+navigation: widget
+
+strings:
+    productName:         "Maqui Linux"
+    shortProductName:    Maqui
+    version:             26.4
+    shortVersion:        26.4
+    versionedName:       "Maqui Linux 26.4"
+    shortVersionedName:  Maqui 26.4
+    bootloaderEntryName: Maqui
+    productUrl:          https://maquilinux.org/
+    supportUrl:          https://maquilinux.org/
+    knownIssuesUrl:      https://maquilinux.org/
+    releaseNotesUrl:     https://maquilinux.org/
+    donateUrl:           ""
+
+images:
+    productIcon:         "calamares-maqui-logo.png"
+    productLogo:         "calamares-maqui-logo.png"
+
+style:
+   SidebarBackground:        "#292F34"
+   SidebarText:              "#FFFFFF"
+   SidebarTextCurrent:       "#292F34"
+   SidebarBackgroundCurrent: "#D35400"
+
+slideshow: [ "calamares-maqui-logo.png" ]

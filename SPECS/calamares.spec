@@ -9,7 +9,7 @@
 
 Name:           calamares
 Version:        3.4.3
-Release:        3.m264%{?dist}
+Release:        4.m264%{?dist}
 Summary:        Installer framework
 License:        GPL-3.0-or-later
 URL:            https://calamares.io/
@@ -28,6 +28,15 @@ Source10:       calamares-finished-offline.conf
 Source11:       calamares-dracut-offline.conf
 Source12:       calamares-maqui-diskguard.py
 Source13:       calamares-maqui-diskguard.desc
+Source14:       calamares-bootloader.conf
+Source15:       calamares-mount.conf
+Source16:       calamares-fstab.conf
+Source17:       calamares-grubcfg.conf
+Source18:       calamares-umount.conf
+Source19:       calamares-branding-maqui.desc
+Source20:       calamares-maqui-logo.png
+Source21:       calamares-keyboard.conf
+Source22:       calamares-machineid.conf
 
 BuildRequires:  cmake
 BuildRequires:  ninja
@@ -94,6 +103,15 @@ install -D -m 0644 %{SOURCE8} %{buildroot}%{_sysconfdir}/calamares/modules/parti
 install -D -m 0644 %{SOURCE9} %{buildroot}%{_sysconfdir}/calamares/modules/users.conf
 install -D -m 0644 %{SOURCE10} %{buildroot}%{_sysconfdir}/calamares/modules/finished.conf
 install -D -m 0644 %{SOURCE11} %{buildroot}%{_sysconfdir}/calamares/modules/dracut.conf
+install -D -m 0644 %{SOURCE14} %{buildroot}%{_sysconfdir}/calamares/modules/bootloader.conf
+install -D -m 0644 %{SOURCE15} %{buildroot}%{_sysconfdir}/calamares/modules/mount.conf
+install -D -m 0644 %{SOURCE16} %{buildroot}%{_sysconfdir}/calamares/modules/fstab.conf
+install -D -m 0644 %{SOURCE17} %{buildroot}%{_sysconfdir}/calamares/modules/grubcfg.conf
+install -D -m 0644 %{SOURCE18} %{buildroot}%{_sysconfdir}/calamares/modules/umount.conf
+install -D -m 0644 %{SOURCE21} %{buildroot}%{_sysconfdir}/calamares/modules/keyboard.conf
+install -D -m 0644 %{SOURCE22} %{buildroot}%{_sysconfdir}/calamares/modules/machineid.conf
+install -D -m 0644 %{SOURCE19} %{buildroot}%{_datadir}/calamares/branding/maqui/branding.desc
+install -D -m 0644 %{SOURCE20} %{buildroot}%{_datadir}/calamares/branding/maqui/calamares-maqui-logo.png
 install -D -m 0644 %{SOURCE13} %{buildroot}%{calamares_libdir}/calamares/modules/maqui-diskguard/module.desc
 install -D -m 0644 %{SOURCE12} %{buildroot}%{calamares_libdir}/calamares/modules/maqui-diskguard/main.py
 
@@ -116,6 +134,11 @@ install -D -m 0644 %{SOURCE12} %{buildroot}%{calamares_libdir}/calamares/modules
 %{calamares_libdir}/calamares/modules/maqui-diskguard/
 
 %changelog
+* Thu Dec 24 2026 Maqui Linux <info@maquilinux.org> - 3.4.3-4.m264
+- Ship bootloader.conf; without it the bootloader job refused to install GRUB on EFI and the installed system did not boot.
+- Ship mount.conf, fstab.conf, grubcfg.conf and umount.conf, and regenerate the initramfs for every kernel in the target.
+- Add the Maqui branding component and point settings.conf at it.
+
 * Thu Dec 24 2026 Maqui Linux <info@maquilinux.org> - 3.4.3-3.m264
 - Drop the maqui.install_target_serial cmdline requirement from the disk guard. The live media cannot know the target serial in advance, so the guard now accepts the single blank disk its other checks identify.
 
