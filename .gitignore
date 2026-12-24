@@ -44,3 +44,4 @@ mql.local
 # Local AI runtime state
 .atl/
 __pycache__/
+!images/**/rootfs/**
