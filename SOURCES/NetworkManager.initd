@@ -7,7 +7,7 @@ description="Network connection manager"
 command="/usr/sbin/NetworkManager"
 command_args="--no-daemon"
 command_background=true
-pidfile="/run/NetworkManager/NetworkManager.pid"
+pidfile="/run/NetworkManager/openrc.pid"
 required_files="/etc/NetworkManager/NetworkManager.conf"
 
 depend() {

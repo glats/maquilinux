@@ -193,6 +193,17 @@ PAM_REBUILD_SPECS=(
     grep -q 'depend()' "$f"
 }
 
+@test "NetworkManager init script pidfile does not collide with NetworkManager's own default" {
+    # NetworkManager defaults to NMRUNDIR/NetworkManager.pid. If the init script
+    # names the same file, start-stop-daemon writes the pid, NM reads it back,
+    # sees itself and exits 1, and OpenRC reports the service as crashed.
+    f="$SRC_DIR/NetworkManager.initd"
+    local pidfile
+    pidfile=$(sed -n 's/^pidfile="\(.*\)"$/\1/p' "$f")
+    [ -n "$pidfile" ]
+    [ "$pidfile" != "/run/NetworkManager/NetworkManager.pid" ]
+}
+
 @test "pipewire-launcher.desktop exists and is a valid XDG autostart file" {
     f="$SRC_DIR/pipewire-launcher.desktop"
     [ -f "$f" ]

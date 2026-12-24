@@ -2,7 +2,7 @@
 
 Name:           NetworkManager
 Version:        1.58.1
-Release:        2.m264%{?dist}
+Release:        3.m264%{?dist}
 Summary:        Network connection manager
 License:        GPL-2.0-or-later AND LGPL-2.1-or-later
 URL:            https://networkmanager.dev/
@@ -166,6 +166,9 @@ find . \( -type f -o -type l \) -printf '/%%P\n' | LC_ALL=C sort | awk '
 %dir %attr(0755,root,root) /run/NetworkManager
 
 %changelog
+* Thu Dec 24 2026 Maqui Linux <info@maquilinux.org> - 1.58.1-3.m264
+- Give the OpenRC pidfile its own path. It equalled NetworkManager's default /run/NetworkManager/NetworkManager.pid, so start-stop-daemon wrote the pid and then NetworkManager read it back, saw itself and exited 1, which OpenRC reported as crashed.
+
 * Wed Dec 23 2026 Maqui Linux <info@maquilinux.org> - 1.58.1-2.m264
 - Add command_background=true to NetworkManager.initd and drop provide network to avoid colliding with OpenRC's real network service
 
