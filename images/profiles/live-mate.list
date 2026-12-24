@@ -38,5 +38,6 @@ openssh
 chrony
 gzip
 @maqui-desktop-mate
+xf86-input-libinput
 calamares
 dejavu-fonts

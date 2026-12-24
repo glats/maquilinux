@@ -14,7 +14,7 @@
 
 Name:           dbus
 Version:        1.16.6
-Release:        4.m264%{?dist}
+Release:        5.m264%{?dist}
 Summary:        D-Bus message bus system
 License:        GPL-2.0-or-later AND AFL-2.1
 URL:            https://dbus.freedesktop.org/
@@ -81,6 +81,7 @@ rm -rf %{buildroot}/usr/lib/systemd
 rm -f %{buildroot}%{_datadir}/info/dir
 cd %{buildroot}
 find . \( -type f -o -type l \) -printf '/%%P\n' | LC_ALL=C sort | awk '
+    $0 == "/usr/libexec/dbus-daemon-launch-helper" { print "%%attr(04750,root,dbus) " $0; next }
     $0 == "/etc/init.d/dbus" { print; next }
     $0 ~ "^/etc/"            { print "%%config(noreplace) " $0; next }
                              { print }
@@ -119,6 +120,9 @@ Headers and libraries for developing against dbus.
 %dir %attr(0755,dbus,dbus) /run/dbus
 
 %changelog
+* Thu Dec 24 2026 Maqui Linux <info@maquilinux.org> - %{version}-5.m264
+- Install dbus-daemon-launch-helper as 04750 root:dbus. The setuid-root mode from the build tree left the helper unreadable to the dbus group, so the bus could not activate services.
+
 * Wed Dec 23 2026 Maqui Linux <info@maquilinux.org> - %{version}-4.m264
 - Run dbus-daemon in the background under OpenRC; the foreground daemon kept the service from ever finishing starting
 
