@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Install Maqui
+Comment=Install Maqui Linux on this computer
+Exec=pkexec /usr/bin/calamares
+Icon=calamares
+Terminal=false
+Categories=System;

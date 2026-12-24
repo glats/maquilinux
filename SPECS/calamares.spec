@@ -9,7 +9,7 @@
 
 Name:           calamares
 Version:        3.4.3
-Release:        6.m264%{?dist}
+Release:        7.m264%{?dist}
 Summary:        Installer framework
 License:        GPL-3.0-or-later
 URL:            https://calamares.io/
@@ -38,6 +38,7 @@ Source20:       calamares-maqui-logo.png
 Source21:       calamares-keyboard.conf
 Source22:       calamares-machineid.conf
 Source23:       calamares-shellprocess-machine-id.conf
+Source24:       calamares-polkit.policy
 
 BuildRequires:  cmake
 BuildRequires:  ninja
@@ -116,6 +117,7 @@ install -D -m 0644 %{SOURCE19} %{buildroot}%{_datadir}/calamares/branding/maqui/
 install -D -m 0644 %{SOURCE20} %{buildroot}%{_datadir}/calamares/branding/maqui/calamares-maqui-logo.png
 install -D -m 0644 %{SOURCE13} %{buildroot}%{calamares_libdir}/calamares/modules/maqui-diskguard/module.desc
 install -D -m 0644 %{SOURCE12} %{buildroot}%{calamares_libdir}/calamares/modules/maqui-diskguard/main.py
+install -D -m 0644 %{SOURCE24} %{buildroot}%{_datadir}/polkit-1/actions/io.calamares.calamares.policy
 
 %files
 %license LICENSES/
@@ -129,6 +131,7 @@ install -D -m 0644 %{SOURCE12} %{buildroot}%{calamares_libdir}/calamares/modules
 %{_datadir}/icons/hicolor/scalable/apps/calamares.svg
 %{_mandir}/man8/calamares.8*
 %{_datadir}/locale/*/LC_MESSAGES/calamares-python.mo
+%{_datadir}/polkit-1/actions/io.calamares.calamares.policy
 %dir %{_sysconfdir}/calamares
 %dir %{_sysconfdir}/calamares/modules
 %config(noreplace) %{_sysconfdir}/calamares/settings.conf
@@ -136,6 +139,9 @@ install -D -m 0644 %{SOURCE12} %{buildroot}%{calamares_libdir}/calamares/modules
 %{calamares_libdir}/calamares/modules/maqui-diskguard/
 
 %changelog
+* Thu Dec 24 2026 Maqui Linux <info@maquilinux.org> - 3.4.3-7.m264
+- Ship the calamares polkit action. The spec builds with -DINSTALL_POLKIT=OFF, so no .policy annotated /usr/bin/calamares and pkexec stripped DISPLAY and XAUTHORITY, which made the installer exit with "could not connect to display".
+
 * Thu Dec 24 2026 Maqui Linux <info@maquilinux.org> - 3.4.3-6.m264
 - Re-enable dbus and elogind on the installed system. The live overlay enables them and --strip-live-files removes those links, so only lightdm (and NetworkManager) were put back and the installed desktop had no bus and no session manager.
 - Enable only services whose init script actually exists, and treat every re-enable as mandatory so a silent skip cannot ship again.

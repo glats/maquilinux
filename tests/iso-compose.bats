@@ -309,9 +309,10 @@ ROOTFS_OUT() { echo "${MQL_OUT_DIR:-$PROJ/out}/maquilinux-26.4-rootfs-x86_64.tar
         [ "$(stat -c %U:%G "$MATE_IR/etc/lightdm/lightdm.conf")" = root:root ]
         [ "$(stat -c %U:%G "$MATE_IR/usr/share/applications/install-maqui.desktop")" = root:root ]
     fi
-    grep -q 'org.freedesktop.policykit.exec' "$rule"
+    grep -q 'io.calamares.calamares.pkexec.run' "$rule"
     grep -q '/usr/bin/calamares' "$rule"
     grep -q 'subject.user == "live"' "$rule"
+    ! grep -q 'org.freedesktop.policykit.exec"' "$rule"
 
     [ "$(readlink "$MATE_IR/etc/runlevels/default/lightdm")" = /etc/init.d/lightdm ]
     [ "$(readlink "$MATE_IR/etc/runlevels/default/dbus")" = /etc/init.d/dbus ]
@@ -332,6 +333,7 @@ ROOTFS_OUT() { echo "${MQL_OUT_DIR:-$PROJ/out}/maquilinux-26.4-rootfs-x86_64.tar
     grep -qx 'restore /etc/group' "$files"
     grep -qx 'restore /etc/shadow' "$files"
     grep -qx 'rm /home/live' "$files"
+    ! grep -q 'Desktop/install-maqui' "$files"
     grep -qx 'rm /etc/maqui-live.files' "$files"
     ! grep -q 'rm /etc/motd' "$files"
 
@@ -347,11 +349,39 @@ ROOTFS_OUT() { echo "${MQL_OUT_DIR:-$PROJ/out}/maquilinux-26.4-rootfs-x86_64.tar
     if [ "$EUID" -eq 0 ]; then
         [ "$(stat -c %U "$MATE_IR/home/live")" = live ]
     fi
+
+    local icon="$MATE_IR/home/live/Desktop/install-maqui.desktop"
+    [ -f "$icon" ]
+    [ "$(stat -c %a "$icon")" = 755 ]
+    grep -qx 'Exec=pkexec /usr/bin/calamares' "$icon"
+    if [ "$EUID" -eq 0 ]; then
+        [ "$(stat -c %U:%G "$icon")" = live:live ]
+    fi
     [ "$(cat "$MATE_IR/etc/passwd.maqui-live-orig")" = "root:x:0:0:root:/root:/bin/bash" ]
 
     grep -qx 'Maqui Linux live (MATE)' "$MATE_IR/etc/motd"
     ! grep -qi 'autologin root' "$MATE_IR/etc/motd"
     [ "$(cat "$MATE_IR/etc/motd.maqui-live-orig")" = "original motd" ]
+}
+
+@test "the live-mate overlay ships an executable Install Maqui launcher on the live desktop" {
+    local src="$ROOT/images/live-mate/rootfs/home/live/Desktop/install-maqui.desktop"
+    [ -f "$src" ] || { echo "missing $src"; return 1; }
+    [ "$(stat -c %a "$src")" = 755 ] || {
+        echo "launcher is not executable: $(stat -c %a "$src")"
+        return 1
+    }
+    grep -qx '\[Desktop Entry\]' "$src"
+    grep -qx 'Exec=pkexec /usr/bin/calamares' "$src"
+    grep -qx 'Type=Application' "$src"
+    grep -qE '^Name=Install Maqui$' "$src"
+
+    local sys="$ROOT/images/live-mate/rootfs/usr/share/applications/install-maqui.desktop"
+    [ -f "$sys" ] || { echo "missing menu entry $sys"; return 1; }
+    diff -q "$src" "$sys" >/dev/null || {
+        echo "the desktop launcher and the menu entry must stay identical"
+        return 1
+    }
 }
 
 @test "the live-mate undo records restore every original when replayed" {

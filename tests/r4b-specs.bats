@@ -259,6 +259,29 @@ _installer_services() {
     ' "$1" | LC_ALL=C sort
 }
 
+@test "the calamares polkit action allows a GUI and matches the live rule action id" {
+    local policy="$SOURCES/calamares-polkit.policy"
+    local spec="$SPECS/calamares.spec"
+    local rule="$IMAGES/live-mate/rootfs/etc/polkit-1/rules.d/49-maqui-install.rules"
+    [ -f "$policy" ] || { echo "missing $policy"; return 1; }
+    [ -f "$rule" ] || { echo "missing $rule"; return 1; }
+
+    grep -q '<annotate key="org.freedesktop.policykit.exec.path">/usr/bin/calamares</annotate>' "$policy"
+    grep -q '<annotate key="org.freedesktop.policykit.exec.allow_gui">true</annotate>' "$policy"
+
+    grep -q '<allow_active>auth_admin</allow_active>' "$policy"
+
+    local action
+    action="$(sed -n 's/.*<action id="\([^"]*\)">.*/\1/p' "$policy")"
+    [ -n "$action" ] || { echo "no action id in $policy"; return 1; }
+
+    grep -q "action.id == \"$action\"" "$rule"
+    grep -q 'subject.user == "live"' "$rule"
+    ! grep -q 'org.freedesktop.policykit.exec"' "$rule"
+
+    grep -qE 'polkit-1/actions/io\.calamares\.calamares\.policy$' "$spec"
+}
+
 @test "calamares selects LightDM as the display manager" {
     local display="$SOURCES/calamares-displaymanager.conf"
     [ -f "$display" ]

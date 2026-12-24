@@ -189,8 +189,12 @@ _iso_live_account_stage() {
 
     install -d -m 0755 "$stage/etc" "$stage/home"
     install -d -m 0700 "$stage/home/live"
+    install -d -m 0755 "$stage/home/live/Desktop"
+    install -m 0755 "$MQL_PROJECT_ROOT/images/live-mate/rootfs/home/live/Desktop/install-maqui.desktop" \
+        "$stage/home/live/Desktop/install-maqui.desktop"
     if (( EUID == 0 )); then
-        chown "$uid:$gid" "$stage/home/live"
+        chown "$uid:$gid" "$stage/home/live" "$stage/home/live/Desktop"
+        chown -h "$uid:$gid" "$stage/home/live/Desktop/install-maqui.desktop"
     fi
 
     {
@@ -245,7 +249,7 @@ iso_live_overlay_apply() {
     for src in "${sources[@]}"; do
         while IFS= read -r -d '' rel; do
             chosen["${rel#./}"]="$src"
-        done < <(cd "$src" && find . \( -type f -o -type l \) -print0 | sort -z)
+        done < <(cd "$src" && find . \( -type f -o -type l \) -a ! -path './home/live/*' -print0 | sort -z)
     done
     mapfile -t ordered < <(printf '%s\n' "${!chosen[@]}" | LC_ALL=C sort)
 
