@@ -14,7 +14,7 @@
 
 Name:           dbus
 Version:        1.16.6
-Release:        5.m264%{?dist}
+Release:        6.m264%{?dist}
 Summary:        D-Bus message bus system
 License:        GPL-2.0-or-later AND AFL-2.1
 URL:            https://dbus.freedesktop.org/
@@ -118,8 +118,12 @@ Headers and libraries for developing against dbus.
 %files -f %{_builddir}/dbus-files.list
 %defattr(-,root,root,-)
 %dir %attr(0755,dbus,dbus) /run/dbus
+%dir %attr(0755,dbus,dbus) /var/lib/dbus
 
 %changelog
+* Thu Dec 24 2026 Maqui Linux <info@maquilinux.org> - %{version}-6.m264
+- Own /var/lib/dbus, which meson creates as an empty directory that a file-only manifest drops. Without it dbus-uuidgen cannot write the machine ID and Calamares machineid failed at 14/29.
+
 * Thu Dec 24 2026 Maqui Linux <info@maquilinux.org> - %{version}-5.m264
 - Install dbus-daemon-launch-helper as 04750 root:dbus. The setuid-root mode from the build tree left the helper unreadable to the dbus group, so the bus could not activate services.
 

@@ -1,7 +1,7 @@
 Summary: Maqui Linux base configuration
 Name: maquilinux
 Version: 2
-Release: 3.m264%{?dist}
+Release: 4.m264%{?dist}
 License: BSD-3-Clause
 Group: Maquilinux/Base
 URL: https://maquilinux.org
@@ -116,6 +116,32 @@ cat > %{buildroot}/etc/hostname <<- EOF
 maquilinux
 EOF
 
+cat > %{buildroot}/etc/shells <<- EOF
+/bin/sh
+/bin/bash
+/usr/bin/sh
+/usr/bin/bash
+EOF
+
+cat > %{buildroot}/etc/profile <<- 'EOF'
+# /etc/profile: system-wide shell initialisation for login shells.
+
+umask 022
+
+export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+
+if [ -d /etc/profile.d ]; then
+    for _maqui_profile in /etc/profile.d/*.sh; do
+        [ -r "$_maqui_profile" ] && . "$_maqui_profile"
+    done
+    unset _maqui_profile
+fi
+
+if [ -n "${BASH_VERSION-}" ] && [ -z "${PS1-}" ]; then
+    PS1='\u@\h:\w\$ '
+fi
+EOF
+
 
 cat > %{buildroot}/etc/fstab <<- EOF
 # <file system> <dir> <type> <options> <dump> <pass>
@@ -158,6 +184,8 @@ chmod -v 600 %{buildroot}/var/log/btmp
 %config(noreplace) %attr(0600,root,root) %verify(not md5 size mtime) /etc/shadow
 %config(noreplace) /etc/hosts
 %config(noreplace) /etc/hostname
+%config(noreplace) /etc/shells
+%config(noreplace) /etc/profile
 # /etc/resolv.conf now owned by maquilinux-release
 %config(noreplace) /etc/fstab
 %config(noreplace) /etc/os-release
@@ -165,6 +193,10 @@ chmod -v 600 %{buildroot}/var/log/btmp
 %config(noreplace) /etc/dnf/vars/releasever
 
 %changelog
+* Thu Dec 24 2026 Maqui Linux <info@maquilinux.org> - 2-4.m264
+- Ship /etc/shells so pkexec can validate the caller's shell; without it pkexec exited 127 and the installer launcher did nothing.
+- Ship /etc/profile so login shells get a PATH and the /etc/profile.d fragments; no package provided it.
+
 * Wed Dec 23 2026 Maqui Linux <info@maquilinux.org> - 2-3.m264
 - Seed the uucp group and the dhcpcd account, which dhcpcd and OpenRC expect and which the dhcpcd package installs before this package does.
 
