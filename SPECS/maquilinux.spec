@@ -124,8 +124,6 @@ cat > %{buildroot}/etc/shells <<- EOF
 EOF
 
 cat > %{buildroot}/etc/profile <<- 'EOF'
-# /etc/profile: system-wide shell initialisation for login shells.
-
 umask 022
 
 export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"

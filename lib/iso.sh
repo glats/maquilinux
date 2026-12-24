@@ -141,9 +141,6 @@ _iso_chroot_exec() {
 # Put one overlay path into the installroot and print its record: "restore
 # /path" when the installroot already had the path (the original is kept as
 # <path>.maqui-live-orig), "rm /path" when the overlay created it.
-# Overlaid paths become root:root; the overlay sources are checkout files that
-# must not leak their builder owner into the image. Pass "preserve" to keep the
-# staged ownership instead, for paths that belong to another account.
 _iso_overlay_place() {
     local root="$1" src="$2" rel="$3" owner="${4:-root:root}"
     local dest="$root/$rel" record

@@ -194,9 +194,6 @@ PAM_REBUILD_SPECS=(
 }
 
 @test "NetworkManager init script pidfile does not collide with NetworkManager's own default" {
-    # NetworkManager defaults to NMRUNDIR/NetworkManager.pid. If the init script
-    # names the same file, start-stop-daemon writes the pid, NM reads it back,
-    # sees itself and exits 1, and OpenRC reports the service as crashed.
     f="$SRC_DIR/NetworkManager.initd"
     local pidfile
     pidfile=$(sed -n 's/^pidfile="\(.*\)"$/\1/p' "$f")

@@ -501,7 +501,6 @@ _installer_services() {
     grep -qE '^  config: shellprocess-machine-id\.conf$' "$settings"
     awk '/^- exec:/{e=1;next} /^- show:/{e=0} e' "$settings" |
         grep -qE '^  - shellprocess@machine-id$'
-    # the machine-id step must run before the machineid job
     local order
     order=$(awk '/^- exec:/{e=1;next} /^- show:/{e=0} e && /^  - /{print $2}' "$settings" |
         grep -nE '^(shellprocess@machine-id|machineid)$' | cut -d: -f2 | tr '\n' ' ')
