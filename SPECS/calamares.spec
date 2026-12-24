@@ -9,7 +9,7 @@
 
 Name:           calamares
 Version:        3.4.3
-Release:        4.m264%{?dist}
+Release:        5.m264%{?dist}
 Summary:        Installer framework
 License:        GPL-3.0-or-later
 URL:            https://calamares.io/
@@ -37,6 +37,7 @@ Source19:       calamares-branding-maqui.desc
 Source20:       calamares-maqui-logo.png
 Source21:       calamares-keyboard.conf
 Source22:       calamares-machineid.conf
+Source23:       calamares-shellprocess-machine-id.conf
 
 BuildRequires:  cmake
 BuildRequires:  ninja
@@ -110,6 +111,7 @@ install -D -m 0644 %{SOURCE17} %{buildroot}%{_sysconfdir}/calamares/modules/grub
 install -D -m 0644 %{SOURCE18} %{buildroot}%{_sysconfdir}/calamares/modules/umount.conf
 install -D -m 0644 %{SOURCE21} %{buildroot}%{_sysconfdir}/calamares/modules/keyboard.conf
 install -D -m 0644 %{SOURCE22} %{buildroot}%{_sysconfdir}/calamares/modules/machineid.conf
+install -D -m 0644 %{SOURCE23} %{buildroot}%{_sysconfdir}/calamares/modules/shellprocess-machine-id.conf
 install -D -m 0644 %{SOURCE19} %{buildroot}%{_datadir}/calamares/branding/maqui/branding.desc
 install -D -m 0644 %{SOURCE20} %{buildroot}%{_datadir}/calamares/branding/maqui/calamares-maqui-logo.png
 install -D -m 0644 %{SOURCE13} %{buildroot}%{calamares_libdir}/calamares/modules/maqui-diskguard/module.desc
@@ -134,6 +136,11 @@ install -D -m 0644 %{SOURCE12} %{buildroot}%{calamares_libdir}/calamares/modules
 %{calamares_libdir}/calamares/modules/maqui-diskguard/
 
 %changelog
+* Thu Dec 24 2026 Maqui Linux <info@maquilinux.org> - 3.4.3-5.m264
+- Generate the machine ID with dbus tooling only. systemd is not in Maqui, so systemd: true made systemd-machine-id-setup fail and aborted the install at 14/29.
+- Create /etc/machine-id before the machineid job and link /var/lib/dbus/machine-id to it.
+- Disable dhcpcd on the installed system so NetworkManager is the only network manager.
+
 * Thu Dec 24 2026 Maqui Linux <info@maquilinux.org> - 3.4.3-4.m264
 - Ship bootloader.conf; without it the bootloader job refused to install GRUB on EFI and the installed system did not boot.
 - Ship mount.conf, fstab.conf, grubcfg.conf and umount.conf, and regenerate the initramfs for every kernel in the target.

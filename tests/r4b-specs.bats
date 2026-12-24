@@ -245,7 +245,11 @@ NEW_SPECS=(
     grep -qx 'initdDir: /etc/init.d' "$services"
     grep -qx 'runlevelsDir: /etc/runlevels' "$services"
     grep -qx 'services:' "$services"
-    [ "$(awk '/^[[:space:]]*- name:/ {print $3}' "$services")" = lightdm ]
+    awk '/^services:/{s=1;next} /^[a-z]/{s=0} s' "$services" |
+        grep -qx '  - name: lightdm'
+    awk '/^services:/{s=1;next} /^[a-z]/{s=0} s' "$services" |
+        grep -qx '  - name: NetworkManager'
+    [ "$(awk '/^[[:space:]]*- name:/ {print $3}' "$services" | head -1)" = lightdm ]
     grep -qxE '[[:space:]]+runlevel: default' "$services"
     grep -qxE '[[:space:]]+mandatory: true' "$services"
 }
@@ -331,7 +335,10 @@ NEW_SPECS=(
             summary|localecfg) continue ;;
             maqui-diskguard) continue ;;
             shellprocess)
-                conf="shellprocess-strip-live.conf"
+                for conf in shellprocess-strip-live.conf shellprocess-machine-id.conf; do
+                    grep -qE "calamares/modules/$conf\$" "$spec" || missing+=("$conf")
+                done
+                continue
                 ;;
             *)
                 conf="$module.conf"
@@ -360,6 +367,69 @@ NEW_SPECS=(
     grep -qx 'efiBootMgr: "/usr/sbin/efibootmgr"' "$conf"
     grep -qx 'installEFIFallback: true' "$conf"
     grep -qx 'installHybridGRUB: false' "$conf"
+}
+
+@test "the maquilinux base spec ships /etc/shells and /etc/profile" {
+    local spec="$SPECS/maquilinux.spec"
+    grep -qE '^cat > %\{buildroot\}/etc/shells' "$spec" || {
+        echo "maquilinux.spec does not create /etc/shells"
+        return 1
+    }
+    grep -qE '^%config\(noreplace\) /etc/shells$' "$spec"
+    grep -qE '^/bin/sh$' "$spec"
+    grep -qE '^/bin/bash$' "$spec"
+    grep -qE '^/usr/bin/sh$' "$spec"
+    grep -qE '^/usr/bin/bash$' "$spec"
+    grep -qE '^cat > %\{buildroot\}/etc/profile' "$spec" || {
+        echo "maquilinux.spec does not create /etc/profile"
+        return 1
+    }
+    grep -qE '^%config\(noreplace\) /etc/profile$' "$spec"
+    grep -q 'export PATH=' "$spec"
+    grep -q '/etc/profile.d' "$spec"
+}
+
+@test "mate-polkit ships the MATE polkit agent and its XDG autostart entry" {
+    local spec="$SPECS/mate-polkit.spec"
+    grep -qE 'polkit-mate-authentication-agent-1$' "$spec"
+    grep -qE 'xdg/autostart/polkit-mate-authentication-agent-1\.desktop$' "$spec"
+}
+
+@test "mate-polkit is in the MATE comps group and the desktop build order" {
+    grep -qE '<packagereq type="default">mate-polkit</packagereq>' "$IMAGES/comps/comps.xml"
+    awk '/<id>maqui-desktop-mate<\/id>/,/<\/group>/' "$IMAGES/comps/comps.xml" |
+        grep -qE '<packagereq type="default">mate-polkit</packagereq>'
+    grep -qx 'mate-polkit' "$ROOT/scripts/data/mate-bootstrap-order.txt"
+}
+
+@test "calamares machineid uses dbus tooling only, never systemd" {
+    local conf="$SOURCES/calamares-machineid.conf"
+    [ -f "$conf" ] || { echo "missing SOURCES/calamares-machineid.conf"; return 1; }
+    grep -qx 'systemd: false' "$conf"
+    grep -qx 'dbus: true' "$conf"
+    grep -qx 'dbus-symlink: true' "$conf"
+}
+
+@test "calamares creates /etc/machine-id before the machineid job links dbus to it" {
+    local settings="$SOURCES/calamares-settings-offline.conf"
+    local conf="$SOURCES/calamares-shellprocess-machine-id.conf"
+    [ -f "$conf" ] || { echo "missing SOURCES/calamares-shellprocess-machine-id.conf"; return 1; }
+    grep -qx 'dontChroot: false' "$conf"
+    grep -q 'dbus-uuidgen --ensure=/etc/machine-id' "$conf"
+    grep -qE '^  config: shellprocess-machine-id\.conf$' "$settings"
+    awk '/^- exec:/{e=1;next} /^- show:/{e=0} e' "$settings" |
+        grep -qE '^  - shellprocess@machine-id$'
+    # the machine-id step must run before the machineid job
+    local order
+    order=$(awk '/^- exec:/{e=1;next} /^- show:/{e=0} e && /^  - /{print $2}' "$settings" |
+        grep -nE '^(shellprocess@machine-id|machineid)$' | cut -d: -f2 | tr '\n' ' ')
+    [ "$order" = "shellprocess@machine-id machineid " ]
+}
+
+@test "calamares disables dhcpcd so NetworkManager is the only network manager" {
+    local conf="$SOURCES/calamares-services-openrc.conf"
+    awk '/^disable:/{d=1;next} /^[a-z]/{d=0} d && /name: dhcpcd/' "$conf" | grep -q 'dhcpcd'
+    grep -qE 'name: NetworkManager' "$conf"
 }
 
 @test "calamares spec installs the Maqui branding and settings selects it" {
