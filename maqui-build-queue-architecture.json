@@ -1,0 +1,409 @@
+{
+  "$schema": "https://archify.maquilinux.org/schema/v1",
+  "title": "Maqui Linux Distributed Build Queue System",
+  "description": "Architecture for distributed RPM build queue with dependency resolution, multi-worker coordination, and persistent state",
+  "version": "1.0",
+  "theme": "dark",
+  "diagrams": [
+    {
+      "id": "system-overview",
+      "type": "architecture",
+      "title": "System Overview",
+      "description": "High-level components and data flows",
+      "layout": "horizontal",
+      "nodes": [
+        {
+          "id": "developer",
+          "type": "actor",
+          "label": "Developer",
+          "shape": "person",
+          "description": "Pushes spec changes to Git"
+        },
+        {
+          "id": "git-repo",
+          "type": "store",
+          "label": "Git Repository\n(SPECS/, SOURCES/)",
+          "shape": "cylinder",
+          "description": "Source of truth for specs and sources"
+        },
+        {
+          "id": "trigger-service",
+          "type": "service",
+          "label": "Push Trigger Service",
+          "shape": "hexagon",
+          "description": "Webhook / polling / CI hook → enqueues build requests"
+        },
+        {
+          "id": "queue-store",
+          "type": "store",
+          "label": "Build Queue Store\n(git branch / shared dir / HTTP index)",
+          "shape": "cylinder",
+          "description": "Persistent queue: requests, claims, results, leases"
+        },
+        {
+          "id": "dep-resolver",
+          "type": "service",
+          "label": "Dependency Resolver",
+          "shape": "diamond",
+          "description": "BuildRequires/Provides graph → topological build order"
+        },
+        {
+          "id": "worker-heavy",
+          "type": "worker",
+          "label": "Heavy Worker\n(ThinkCentre - 4 cores, KVM)",
+          "shape": "box",
+          "description": "rust, gcc, glibc, kernel, llvm, chromium"
+        },
+        {
+          "id": "worker-light-1",
+          "type": "worker",
+          "label": "Light Worker 1\n(rog - 8 cores, KVM)",
+          "shape": "box",
+          "description": "lib*, utils, fonts, docs, python pkgs"
+        },
+        {
+          "id": "worker-light-2",
+          "type": "worker",
+          "label": "Light Worker 2\n(additional hosts)",
+          "shape": "box",
+          "description": "noarch, headers, firmware, themes"
+        },
+        {
+          "id": "artifact-store",
+          "type": "store",
+          "label": "Artifact Store\n(RPMS/, logs/, manifests/)",
+          "shape": "cylinder",
+          "description": "Built RPMs, build logs, evidence manifests"
+        },
+        {
+          "id": "signer",
+          "type": "actor",
+          "label": "Signer Role",
+          "shape": "person",
+          "description": "Holds signing key, signs RPMs"
+        },
+        {
+          "id": "publisher",
+          "type": "actor",
+          "label": "Publisher Role",
+          "shape": "person",
+          "description": "Holds publish creds, promotes to stable"
+        },
+        {
+          "id": "results-api",
+          "type": "service",
+          "label": "Results API\n(central visibility)",
+          "shape": "hexagon",
+          "description": "Query build status, logs, artifacts, manifests"
+        }
+      ],
+      "edges": [
+        { "from": "developer", "to": "git-repo", "label": "git push" },
+        { "from": "git-repo", "to": "trigger-service", "label": "webhook / poll" },
+        { "from": "trigger-service", "to": "queue-store", "label": "enqueue request" },
+        { "from": "queue-store", "to": "dep-resolver", "label": "read specs for deps" },
+        { "from": "dep-resolver", "to": "queue-store", "label": "write build plan" },
+        { "from": "queue-store", "to": "worker-heavy", "label": "pull claim (heavy)" },
+        { "from": "queue-store", "to": "worker-light-1", "label": "pull claim (light)" },
+        { "from": "queue-store", "to": "worker-light-2", "label": "pull claim (light)" },
+        { "from": "worker-heavy", "to": "artifact-store", "label": "push RPMs, logs, manifests" },
+        { "from": "worker-light-1", "to": "artifact-store", "label": "push RPMs, logs, manifests" },
+        { "from": "worker-light-2", "to": "artifact-store", "label": "push RPMs, logs, manifests" },
+        { "from": "artifact-store", "to": "signer", "label": "pull for signing" },
+        { "from": "signer", "to": "artifact-store", "label": "push signed RPMs" },
+        { "from": "artifact-store", "to": "publisher", "label": "pull for publish" },
+        { "from": "artifact-store", "to": "results-api", "label": "index for visibility" },
+        { "from": "results-api", "to": "developer", "label": "query status / logs" }
+      ]
+    },
+    {
+      "id": "queue-data-model",
+      "type": "er",
+      "title": "Queue Data Model",
+      "description": "Entities and relationships in the persistent queue store",
+      "entities": [
+        {
+          "name": "BuildRequest",
+          "fields": [
+            { "name": "id", "type": "ULID", "pk": true, "desc": "Globally unique, sortable, time-ordered" },
+            { "name": "spec_name", "type": "string", "desc": "Package name from SPECS/<name>.spec" },
+            { "name": "spec_version", "type": "string", "desc": "Version from spec at enqueue time" },
+            { "name": "spec_release", "type": "string", "desc": "Release from spec at enqueue time" },
+            { "name": "git_revision", "type": "string", "desc": "Git commit SHA of spec/sources" },
+            { "name": "architectures", "type": "string[]", "desc": "Target arches: [x86_64, i686]" },
+            { "name": "priority", "type": "int", "desc": "Queue priority (lower = higher priority)" },
+            { "name": "submitted_by", "type": "string", "desc": "Git author / trigger identity" },
+            { "name": "submitted_at", "type": "datetime", "desc": "RFC3339 UTC timestamp" },
+            { "name": "status", "type": "enum", "values": ["PENDING", "PLANNED", "CLAIMED", "BUILDING", "BUILT", "SIGNED", "PUBLISHED", "FAILED", "ABANDONED", "SKIPPED"], "desc": "Request lifecycle state" },
+            { "name": "retry_count", "type": "int", "default": "0", "desc": "Number of build attempts" },
+            { "name": "depends_on", "type": "ULID[]", "desc": "Request IDs that must complete first (BuildRequires)" }
+          ]
+        },
+        {
+          "name": "BuildClaim",
+          "fields": [
+            { "name": "id", "type": "ULID", "pk": true },
+            { "name": "request_id", "type": "ULID", "fk": "BuildRequest.id" },
+            { "name": "worker_id", "type": "string", "desc": "Worker identity (hostname + pid)" },
+            { "name": "worker_class", "type": "enum", "values": ["heavy", "light"], "desc": "Worker capability class" },
+            { "name": "claimed_at", "type": "datetime", "desc": "Lease start time" },
+            { "name": "lease_expires_at", "type": "datetime", "desc": "Lease expiration (e.g., +4h for heavy, +1h for light)" },
+            { "name": "heartbeat_at", "type": "datetime", "desc": "Last worker heartbeat" },
+            { "name": "status", "type": "enum", "values": ["ACTIVE", "EXPIRED", "COMPLETED", "ABANDONED"] }
+          ]
+        },
+        {
+          "name": "BuildResult",
+          "fields": [
+            { "name": "id", "type": "ULID", "pk": true },
+            { "name": "request_id", "type": "ULID", "fk": "BuildRequest.id", "unique": true },
+            { "name": "claim_id", "type": "ULID", "fk": "BuildClaim.id" },
+            { "name": "worker_id", "type": "string" },
+            { "name": "status", "type": "enum", "values": ["SUCCESS", "FAILED", "CANCELLED"] },
+            { "name": "started_at", "type": "datetime" },
+            { "name": "finished_at", "type": "datetime" },
+            { "name": "duration_seconds", "type": "int" },
+            { "name": "rpms", "type": "object[]", "desc": "[{name, arch, sha256, size, path}]" },
+            { "name": "log_path", "type": "string", "desc": "Path to build log in artifact store" },
+            { "name": "manifest_path", "type": "string", "desc": "Path to evidence manifest" },
+            { "name": "exit_code", "type": "int" },
+            { "name": "error_summary", "type": "string", "nullable": true }
+          ]
+        },
+        {
+          "name": "WorkerRegistration",
+          "fields": [
+            { "name": "worker_id", "type": "string", "pk": true, "desc": "e.g., thinkcentre-01, rog-01" },
+            { "name": "host", "type": "string", "desc": "Hostname / IP" },
+            { "name": "worker_class", "type": "enum", "values": ["heavy", "light"], "desc": "Capability class" },
+            { "name": "capabilities", "type": "string[]", "desc": "e.g., [kvm, rpm-sequoia, rust-toolchain, sudo-overlay]" },
+            { "name": "max_parallel", "type": "int", "default": "1", "desc": "Max concurrent builds" },
+            { "name": "status", "type": "enum", "values": ["ONLINE", "OFFLINE", "DRAINING", "MAINTENANCE"] },
+            { "name": "last_heartbeat", "type": "datetime" },
+            { "name": "registered_at", "type": "datetime" }
+          ]
+        },
+        {
+          "name": "DependencyEdge",
+          "fields": [
+            { "name": "id", "type": "ULID", "pk": true },
+            { "name": "request_id", "type": "ULID", "fk": "BuildRequest.id" },
+            { "name": "provider_spec", "type": "string", "desc": "Spec name that Provides the dependency" },
+            { "name": "provider_request_id", "type": "ULID", "nullable": true, "fk": "BuildRequest.id", "desc": "Request ID of provider if also in queue" },
+            { "name": "dep_type", "type": "enum", "values": ["BUILDREQUIRES", "REQUIRES", "PKGCONFIG", "FILE"] },
+            { "name": "resolved", "type": "boolean", "default": "false" },
+            { "name": "resolved_at", "type": "datetime", "nullable": true }
+          ]
+        }
+      ],
+      "relationships": [
+        { "from": "BuildRequest", "to": "BuildClaim", "type": "one-to-many", "label": "has claims" },
+        { "from": "BuildRequest", "to": "BuildResult", "type": "one-to-one", "label": "has result" },
+        { "from": "BuildClaim", "to": "BuildResult", "type": "one-to-one", "label": "produces" },
+        { "from": "BuildRequest", "to": "DependencyEdge", "type": "one-to-many", "label": "depends on" },
+        { "from": "WorkerRegistration", "to": "BuildClaim", "type": "one-to-many", "label": "claims" }
+      ]
+    },
+    {
+      "id": "worker-protocol",
+      "type": "sequence",
+      "title": "Worker Pull Protocol",
+      "description": "How workers claim and execute build requests",
+      "actors": [
+        { "id": "queue", "name": "Queue Store", "type": "system" },
+        { "id": "worker", "name": "Worker (Heavy/Light)", "type": "worker" },
+        { "id": "chroot", "name": "Overlay Chroot", "type": "system" },
+        { "id": "artifacts", "name": "Artifact Store", "type": "system" }
+      ],
+      "steps": [
+        { "from": "worker", "to": "queue", "label": "POLL: list PENDING/PLANNED requests\nfiltered by worker_class & capabilities", "type": "request" },
+        { "from": "queue", "to": "worker", "label": "RETURN: candidate requests\n(topological order, deps satisfied)", "type": "response" },
+        { "from": "worker", "to": "queue", "label": "CLAIM: atomic rename/commit\nrequest → CLAIMED + lease + heartbeat", "type": "request" },
+        { "from": "queue", "to": "worker", "label": "CONFIRM: claim accepted\nor REJECT: conflict (another worker won)", "type": "response" },
+        { "from": "worker", "to": "chroot", "label": "MOUNT: overlayfs + bind mounts\n(requires sudo/CAP_SYS_ADMIN)", "type": "request" },
+        { "from": "chroot", "to": "worker", "label": "READY: chroot mounted at /mnt/workspace", "type": "response" },
+        { "from": "worker", "to": "chroot", "label": "INSTALL DEPS: dnf install BuildRequires\nfrom local repo /mnt/repo", "type": "request" },
+        { "from": "chroot", "to": "worker", "label": "DEPS INSTALLED", "type": "response" },
+        { "from": "worker", "to": "chroot", "label": "BUILD: rpmbuild -bb SPECS/<spec>.spec\n(captures stdout/stderr to log)", "type": "request" },
+        { "from": "chroot", "to": "worker", "label": "RPMs PRODUCED in RPMS/<arch>/", "type": "response" },
+        { "from": "worker", "to": "chroot", "label": "UNMOUNT: cleanup overlay", "type": "request" },
+        { "from": "worker", "to": "artifacts", "label": "STAGE: write RPMs, log, manifest\nto private work area", "type": "request" },
+        { "from": "artifacts", "to": "worker", "label": "STAGED", "type": "response" },
+        { "from": "worker", "to": "queue", "label": "COMMIT RESULT: atomic move\nBUILT/FAILED + result record + manifest", "type": "request" },
+        { "from": "queue", "to": "worker", "label": "CONFIRMED: request status updated\nlease released", "type": "response" },
+        { "from": "worker", "to": "queue", "label": "HEARTBEAT: periodic lease renewal\n(every 30s during build)", "type": "request" }
+      ]
+    },
+    {
+      "id": "dependency-resolution",
+      "type": "flowchart",
+      "title": "Dependency Resolution Algorithm",
+      "description": "Topological sort of BuildRequires with RPM Provides matching",
+      "nodes": [
+        { "id": "start", "type": "start", "label": "Enqueue BuildRequest\nfor spec X" },
+        { "id": "parse-spec", "type": "process", "label": "Parse SPECS/X.spec\nExtract BuildRequires:" },
+        { "id": "check-installed", "type": "decision", "label": "For each BuildRequire:\nInstalled in chroot?" },
+        { "id": "check-rpm", "type": "decision", "label": "RPM exists in\nlocal repo (RPMS/)?" },
+        { "id": "check-spec", "type": "decision", "label": "SPEC exists in\nSPECS/<dep>.spec?" },
+        { "id": "create-spec", "type": "process", "label": "MISSING CONTRACT:\nCreate SPECS/<dep>.spec\n(requires human)" },
+        { "id": "enqueue-dep", "type": "process", "label": "Enqueue BuildRequest\nfor dependency" },
+        { "id": "recursive", "type": "process", "label": "RECURSE: Resolve\ndependency's deps first" },
+        { "id": "build-dep", "type": "process", "label": "BUILD dependency\n(worker pulls & builds)" },
+        { "id": "install-dep", "type": "process", "label": "INSTALL built RPM\ninto chroot / repo" },
+        { "id": "all-resolved", "type": "decision", "label": "All BuildRequires\nresolved & installed?" },
+        { "id": "mark-planned", "type": "process", "label": "Mark request PLANNED\nwith depends_on[] = provider IDs" },
+        { "id": "cycle-detect", "type": "decision", "label": "Cycle detected?\n(A→B→C→A)" },
+        { "id": "bootstrap", "type": "process", "label": "BOOTSTRAP: Build minimal\nversion, install, rebuild full" },
+        { "id": "ready", "type": "end", "label": "Request ready for\nworker claim" },
+        { "id": "failed", "type": "end", "label": "FAILED: missing\nprovider / cycle" }
+      ],
+      "edges": [
+        { "from": "start", "to": "parse-spec" },
+        { "from": "parse-spec", "to": "check-installed" },
+        { "from": "check-installed", "to": "check-rpm", "label": "No" },
+        { "from": "check-installed", "to": "all-resolved", "label": "Yes (all)" },
+        { "from": "check-rpm", "to": "check-spec", "label": "No" },
+        { "from": "check-rpm", "to": "install-dep", "label": "Yes" },
+        { "from": "install-dep", "to": "all-resolved" },
+        { "from": "check-spec", "to": "create-spec", "label": "No" },
+        { "from": "check-spec", "to": "enqueue-dep", "label": "Yes" },
+        { "from": "create-spec", "to": "failed", "label": "Human must create" },
+        { "from": "enqueue-dep", "to": "recursive" },
+        { "from": "recursive", "to": "build-dep" },
+        { "from": "build-dep", "to": "install-dep" },
+        { "from": "all-resolved", "to": "mark-planned", "label": "Yes" },
+        { "from": "all-resolved", "to": "cycle-detect", "label": "No (some unresolved)" },
+        { "from": "cycle-detect", "to": "bootstrap", "label": "Yes" },
+        { "from": "cycle-detect", "to": "failed", "label": "No (missing provider)" },
+        { "from": "bootstrap", "to": "mark-planned" },
+        { "from": "mark-planned", "to": "ready" }
+      ]
+    },
+    {
+      "id": "state-transitions",
+      "type": "state",
+      "title": "Build Request State Machine",
+      "description": "Lifecycle states and valid transitions",
+      "states": [
+        { "id": "PENDING", "type": "initial", "label": "PENDING", "description": "Request enqueued, deps not yet resolved" },
+        { "id": "PLANNED", "type": "normal", "label": "PLANNED", "description": "Deps resolved, build order determined, waiting for worker" },
+        { "id": "CLAIMED", "type": "normal", "label": "CLAIMED", "description": "Worker has claimed request, lease active" },
+        { "id": "BUILDING", "type": "normal", "label": "BUILDING", "description": "Build in progress inside chroot" },
+        { "id": "BUILT", "type": "normal", "label": "BUILT", "description": "Build succeeded, artifacts staged, awaiting signer" },
+        { "id": "SIGNED", "type": "normal", "label": "SIGNED", "description": "Signer has signed RPMs, awaiting publisher" },
+        { "id": "PUBLISHED", "type": "final", "label": "PUBLISHED", "description": "Published to stable repo, complete" },
+        { "id": "FAILED", "type": "final", "label": "FAILED", "description": "Build failed, log available, may retry" },
+        { "id": "ABANDONED", "type": "final", "label": "ABANDONED", "description": "Lease expired without result, re-queueable" },
+        { "id": "SKIPPED", "type": "final", "label": "SKIPPED", "description": "RPMs already exist, --skip-built honored" }
+      ],
+      "transitions": [
+        { "from": "PENDING", "to": "PLANNED", "label": "deps resolved", "condition": "All BuildRequires satisfied" },
+        { "from": "PENDING", "to": "FAILED", "label": "missing provider", "condition": "No spec/RPM for BuildRequire" },
+        { "from": "PENDING", "to": "SKIPPED", "label": "RPMs exist", "condition": "--skip-built / --continue" },
+        { "from": "PLANNED", "to": "CLAIMED", "label": "worker claims", "condition": "Atomic claim succeeds" },
+        { "from": "PLANNED", "to": "PENDING", "label": "dep failed", "condition": "Dependency build failed" },
+        { "from": "CLAIMED", "to": "BUILDING", "label": "build starts", "condition": "Chroot mounted, deps installing" },
+        { "from": "CLAIMED", "to": "ABANDONED", "label": "lease expires", "condition": "No heartbeat, lease timeout" },
+        { "from": "BUILDING", "to": "BUILT", "label": "build success", "condition": "RPMs produced, manifest written" },
+        { "from": "BUILDING", "to": "FAILED", "label": "build failed", "condition": "Non-zero exit, error logged" },
+        { "from": "BUILT", "to": "SIGNED", "label": "signer signs", "condition": "Signer verifies & signs RPMs" },
+        { "from": "SIGNED", "to": "PUBLISHED", "label": "publisher promotes", "condition": "promote.sh succeeds" },
+        { "from": "FAILED", "to": "PENDING", "label": "retry", "condition": "retry_count < max, human re-queues" },
+        { "from": "ABANDONED", "to": "PLANNED", "label": "re-claim", "condition": "New worker claims expired request" }
+      ]
+    },
+    {
+      "id": "failure-handling",
+      "type": "flowchart",
+      "title": "Failure Handling & Recovery",
+      "description": "How the system detects, classifies, and recovers from failures",
+      "nodes": [
+        { "id": "build-fail", "type": "start", "label": "Build exits non-zero\nor times out" },
+        { "id": "classify", "type": "process", "label": "Classify failure:\n- DEP_MISSING\n- BUILD_ERROR\n- CHROOT_ERROR\n- TIMEOUT\n- WORKER_CRASH\n- NETWORK" },
+        { "id": "dep-missing", "type": "decision", "label": "DEP_MISSING?" },
+        { "id": "build-error", "type": "decision", "label": "BUILD_ERROR?" },
+        { "id": "chroot-error", "type": "decision", "label": "CHROOT_ERROR?" },
+        { "id": "timeout", "type": "decision", "label": "TIMEOUT?" },
+        { "id": "worker-crash", "type": "decision", "label": "WORKER_CRASH\n(lease expired)?" },
+        { "id": "retryable", "type": "process", "label": "RETRYABLE:\nIncrement retry_count\nRe-queue as PENDING" },
+        { "id": "non-retryable", "type": "process", "label": "NON-RETRYABLE:\nMark FAILED\nAlert human" },
+        { "id": "heal", "type": "process", "label": "AUTO-HEAL (--heal):\nFix common spec issues\n(%%files, C23, nullptr)\nRetry once" },
+        { "id": "chroot-reset", "type": "process", "label": "RESET CHROOT:\nmql chroot --reset\nClear overlay, retry" },
+        { "id": "extend-lease", "type": "process", "label": "EXTEND LEASE:\nIf worker alive but slow\nExtend lease, continue" },
+        { "id": "reclaim", "type": "process", "label": "RECLAIM:\nNew worker claims\nDiscard partial work" },
+        { "id": "park", "type": "end", "label": "PARKED:\nMax retries exceeded\nHuman intervention required" },
+        { "id": "complete", "type": "end", "label": "Handled:\nState updated, logs preserved" }
+      ],
+      "edges": [
+        { "from": "build-fail", "to": "classify" },
+        { "from": "classify", "to": "dep-missing", "label": "dep missing" },
+        { "from": "classify", "to": "build-error", "label": "build error" },
+        { "from": "classify", "to": "chroot-error", "label": "chroot error" },
+        { "from": "classify", "to": "timeout", "label": "timeout" },
+        { "from": "classify", "to": "worker-crash", "label": "worker crash" },
+        { "from": "dep-missing", "to": "non-retryable", "label": "Yes" },
+        { "from": "dep-missing", "to": "build-error", "label": "No" },
+        { "from": "build-error", "to": "heal", "label": "Yes & --heal enabled" },
+        { "from": "build-error", "to": "retryable", "label": "Yes & retry < max" },
+        { "from": "build-error", "to": "non-retryable", "label": "No or max retries" },
+        { "from": "heal", "to": "retryable", "label": "heal fixed" },
+        { "from": "heal", "to": "non-retryable", "label": "heal failed" },
+        { "from": "chroot-error", "to": "chroot-reset", "label": "Yes" },
+        { "from": "chroot-reset", "to": "retryable", "label": "reset ok" },
+        { "from": "chroot-reset", "to": "non-retryable", "label": "reset failed" },
+        { "from": "timeout", "to": "extend-lease", "label": "worker responsive" },
+        { "from": "timeout", "to": "reclaim", "label": "worker dead" },
+        { "from": "worker-crash", "to": "reclaim", "label": "always" },
+        { "from": "retryable", "to": "complete" },
+        { "from": "non-retryable", "to": "park" },
+        { "from": "extend-lease", "to": "complete" },
+        { "from": "reclaim", "to": "complete" }
+      ]
+    },
+    {
+      "id": "delivery-boundary",
+      "type": "timeline",
+      "title": "First Delivery Boundary: Rust + rpm-sequoia Unblock",
+      "description": "Phased delivery to unblock Rust bootstrapping and rpm-sequoia adoption",
+      "events": [
+        { "id": "phase0", "time": "Week 0", "label": "Phase 0: Foundation", "details": [
+          "Queue store implementation (git branch option - atomic claims, audit trail)",
+          "BuildRequest / BuildClaim / BuildResult data model (JSON files)",
+          "Worker registration + heartbeat protocol",
+          "Dependency resolver: parse BuildRequires → provider matching"
+        ]},
+        { "id": "phase1", "time": "Week 1-2", "label": "Phase 1: Worker Pull Loop", "details": [
+          "Worker poll → claim → build → commit result",
+          "Chroot integration: mount, install deps, rpmbuild, unmount",
+          "Evidence manifest generation (reuse scripts/evidence-manifest.sh)",
+          "Artifact staging: RPMs + logs + manifest atomic commit"
+        ]},
+        { "id": "phase2", "time": "Week 2-3", "label": "Phase 2: Heavy Worker (ThinkCentre)", "details": [
+          "Deploy heavy worker with rust-toolchain, rpm-sequoia, sudo overlay",
+          "Build rust bootstrap: rust → rust-std → cargo → rustc",
+          "Build rpm-sequoia (depends on rust, openssl, libsqlite3)",
+          "Verify: rpm-sequoia can read/write RPMs, verify signatures"
+        ]},
+        { "id": "phase3", "time": "Week 3-4", "label": "Phase 3: Light Workers + Results API", "details": [
+          "Deploy light workers (rog + additional) for parallel builds",
+          "Results API: query status, stream logs, download artifacts",
+          "Signer integration: pull BUILT → sign → push SIGNED",
+          "Publisher integration: pull SIGNED → promote.sh → PUBLISHED"
+        ]},
+        { "id": "phase4", "time": "Week 4-5", "label": "Phase 4: Hardening & CI", "details": [
+          "Lease/heartbeat monitoring, auto-reclaim abandoned claims",
+          "Retry policy: max 2 retries, then park for human",
+          "GitHub webhook trigger: push to main → enqueue affected specs",
+          "Dependency graph visualization, cycle detection UI"
+        ]},
+        { "id": "phase5", "time": "Week 5-6", "label": "Phase 5: Go Builder Integration", "details": [
+          "Replace bash build-chain.sh with internal/plan (Go)",
+          "Port evidence-manifest → internal/manifest (parity test)",
+          "Port arch table → internal/arch",
+          "Port lint → internal/lint",
+          "Full Go binary parity, then cutover"
+        ]}
+      ]
+    }
+  ]
+}
