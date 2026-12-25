@@ -117,3 +117,39 @@ func TestScanDir(t *testing.T) {
 		t.Fatalf("ScanDir got %#v", got)
 	}
 }
+
+func TestAudit(t *testing.T) {
+	tests := []struct {
+		name  string
+		specs []Spec
+		want  []Issue
+	}{
+		{
+			name:  "clean inventory",
+			specs: []Spec{{File: "a.spec", Name: "a"}},
+			want:  []Issue{},
+		},
+		{
+			name: "duplicate and mismatch",
+			specs: []Spec{
+				{File: "b.spec", Name: "dup"},
+				{File: "wrong.spec", Name: "right"},
+				{File: "c.spec", Name: "dup"},
+			},
+			want: []Issue{
+				{Kind: "duplicate-name", Name: "dup", Files: []string{"b.spec", "c.spec"}},
+				{Kind: "file-name-mismatch", Name: "dup", Files: []string{"b.spec"}},
+				{Kind: "file-name-mismatch", Name: "dup", Files: []string{"c.spec"}},
+				{Kind: "file-name-mismatch", Name: "right", Files: []string{"wrong.spec"}},
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := Audit(tt.specs); !reflect.DeepEqual(got, tt.want) {
+				t.Fatalf("Audit mismatch\ngot:  %#v\nwant: %#v", got, tt.want)
+			}
+		})
+	}
+}

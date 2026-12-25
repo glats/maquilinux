@@ -39,10 +39,11 @@ func run(args []string, out, errOut io.Writer) int {
 			return 1
 		}
 		result := struct {
-			Directory string               `json:"directory"`
-			Count     int                  `json:"count"`
-			Specs     []specinventory.Spec `json:"specs"`
-		}{dir, len(specs), specs}
+			Directory string                `json:"directory"`
+			Count     int                   `json:"count"`
+			Specs     []specinventory.Spec  `json:"specs"`
+			Issues    []specinventory.Issue `json:"issues"`
+		}{dir, len(specs), specs, specinventory.Audit(specs)}
 		encoder := json.NewEncoder(out)
 		encoder.SetIndent("", "  ")
 		if err := encoder.Encode(result); err != nil {

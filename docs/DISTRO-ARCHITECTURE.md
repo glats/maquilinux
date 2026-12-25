@@ -47,7 +47,7 @@ At the time of this decision the repository had 359 flat spec files, flat `SPECS
 ## Implementation order
 
 1. Confirm the open decisions and update this document.
-2. Inventory the 359 specs: RPM metadata, dependencies, architectures, profiles and build resources. Do not change package contents in this step.
+2. Inventory the current specs: RPM metadata, dependencies, architectures, profiles and build resources. Do not change package contents in this step.
 3. Migrate the core package layout and add the package-manifest contract while keeping compatibility with existing `mql` paths and tests.
 4. Implement the Go planner, local scheduler and pull workers. Add parity checks against the current dependency order and evidence manifests.
 5. Add community repository manifests, separate namespaces and signing policy. Reassess a COPR-like self-service layer, Kubernetes workers or REAPI caching only after the local matrix works.

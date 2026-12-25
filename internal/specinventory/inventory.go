@@ -25,6 +25,13 @@ type Spec struct {
 	Conditional   bool     `json:"conditional,omitempty"`
 }
 
+// Issue is an inventory consistency problem that needs attention before migration.
+type Issue struct {
+	Kind  string   `json:"kind"`
+	Name  string   `json:"name,omitempty"`
+	Files []string `json:"files"`
+}
+
 func newSpec(file string) Spec {
 	return Spec{
 		File:          file,
@@ -172,6 +179,41 @@ func isOperator(token string) bool {
 	default:
 		return false
 	}
+}
+
+// Audit reports duplicate package names and spec files whose basename does not
+// match their Name tag. Results are sorted for stable JSON output.
+func Audit(specs []Spec) []Issue {
+	issues := make([]Issue, 0)
+	byName := make(map[string][]string)
+	for _, spec := range specs {
+		byName[spec.Name] = append(byName[spec.Name], spec.File)
+		if spec.File != spec.Name+".spec" {
+			issues = append(issues, Issue{
+				Kind:  "file-name-mismatch",
+				Name:  spec.Name,
+				Files: []string{spec.File},
+			})
+		}
+	}
+	for name, files := range byName {
+		if len(files) < 2 {
+			continue
+		}
+		sorted := append([]string(nil), files...)
+		sort.Strings(sorted)
+		issues = append(issues, Issue{Kind: "duplicate-name", Name: name, Files: sorted})
+	}
+	sort.Slice(issues, func(i, j int) bool {
+		if issues[i].Name != issues[j].Name {
+			return issues[i].Name < issues[j].Name
+		}
+		if issues[i].Kind != issues[j].Kind {
+			return issues[i].Kind < issues[j].Kind
+		}
+		return issues[i].Files[0] < issues[j].Files[0]
+	})
+	return issues
 }
 
 // ScanDir parses every .spec file in dir in lexical order.
