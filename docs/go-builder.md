@@ -7,10 +7,11 @@ alone is over 600 — with one static Go binary. It proposes a layout, a
 CI-neutral contract, an order in which to port, and how the Go tool coexists
 with the bash `mql` during the transition.
 
-The inventory prototype is the first implementation: `internal/specinventory`
-and `cmd/maqui-build` provide static spec metadata. The final binary name, Go
-version floor, coexistence model and gate integration remain open; the other
-paths under `cmd/` and `internal/` are still proposed.
+The first implementation provides static spec metadata in
+`internal/specinventory` and internal dependency edges in `internal/specgraph`,
+exposed through `cmd/maqui-build`. The final binary name, Go version floor,
+coexistence model and gate integration remain open; the other paths under
+`cmd/` and `internal/` are still proposed.
 
 ## Goals and non-goals
 

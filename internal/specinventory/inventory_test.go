@@ -39,7 +39,7 @@ func TestParseFile(t *testing.T) {
 				ExclusiveArch: []string{},
 				BuildRequires: []string{"gcc", "make", "pkgconf >= 1.8"},
 				Provides:      []string{"/bin/sh", "bash-devel"},
-				Subpackages:   []string{"devel"},
+				Subpackages:   []string{"bash-devel"},
 			},
 		},
 		{

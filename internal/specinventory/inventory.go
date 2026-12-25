@@ -92,7 +92,7 @@ func parseLine(spec *Spec, line string, section *string) {
 		spec.Conditional = true
 	}
 	if strings.HasPrefix(trimmed, "%package") {
-		if subpackage := packageName(trimmed); subpackage != "" {
+		if subpackage := packageName(trimmed, spec.Name); subpackage != "" {
 			spec.Subpackages = append(spec.Subpackages, subpackage)
 		}
 		*section = "package"
@@ -144,15 +144,18 @@ func isSectionStart(line string) bool {
 	return false
 }
 
-func packageName(line string) string {
+func packageName(line, baseName string) string {
 	fields := strings.Fields(strings.TrimPrefix(line, "%package"))
 	if len(fields) == 0 {
 		return ""
 	}
-	if fields[0] == "-n" && len(fields) > 1 {
-		return fields[1]
+	if fields[0] == "-n" {
+		if len(fields) > 1 {
+			return fields[1]
+		}
+		return ""
 	}
-	return fields[0]
+	return baseName + "-" + fields[0]
 }
 
 func requirements(value string) []string {
