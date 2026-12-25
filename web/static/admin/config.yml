@@ -1,0 +1,21 @@
+backend:
+  name: github
+  repo: glats/maquilinux
+  branch: main
+  base_url: https://auth.maquilinux.org
+
+media_folder: web/static/images
+public_folder: /images
+
+collections:
+  - name: pages
+    label: Pages
+    files:
+      - name: home
+        label: Home
+        file: web/content/_index.md
+        fields:
+          - { name: title, label: Title, widget: string }
+          - { name: tagline, label: Tagline, widget: string }
+          - { name: description, label: Meta description, widget: text }
+          - { name: release, label: Release, widget: string }

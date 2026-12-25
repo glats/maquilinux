@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Maqui branding
+Comment=Apply Maqui Uva desktop defaults
+Exec=/usr/bin/maqui-branding
+OnlyShowIn=MATE;
+NoDisplay=true
+X-GNOME-Autostart-enabled=true
+X-MATE-Autostart-enabled=true

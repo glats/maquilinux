@@ -1,0 +1,12 @@
+#!/bin/sh
+# Apply Maqui Uva desktop defaults for the live session.
+
+gsettings set org.mate.background picture-filename '/usr/share/backgrounds/maqui/maqui-uva-light.png' 2>/dev/null || true
+gsettings set org.mate.background picture-options 'zoom' 2>/dev/null || true
+gsettings set org.mate.background color-shading-type 'solid' 2>/dev/null || true
+gsettings set org.mate.background primary-color '#F4EFE6' 2>/dev/null || true
+gsettings set org.mate.background secondary-color '#F4EFE6' 2>/dev/null || true
+gsettings set org.mate.interface gtk-theme 'Adwaita' 2>/dev/null || true
+gsettings set org.mate.interface icon-theme 'hicolor' 2>/dev/null || true
+gsettings set org.mate.Marco.general theme 'Adwaita' 2>/dev/null || true
+gsettings set org.mate.Marco.general titlebar-font 'DejaVu Sans Bold 10' 2>/dev/null || true

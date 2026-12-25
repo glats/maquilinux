@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ .Site.Title }}</title>
+  <meta name="description" content="{{ with .Params.description }}{{ . }}{{ else }}{{ .Site.Title }}{{ end }}">
+  <meta name="theme-color" content="#F4EFE6" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#141217" media="(prefers-color-scheme: dark)">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="{{ "css/site.css" | relURL }}">
+</head>
+<body>
+  <main class="page">
+    <section class="hero" aria-labelledby="site-title">
+      <h1 class="wordmark" id="site-title">{{ .Title | replaceRE " " "<br>" | safeHTML }}</h1>
+      <div class="hero-panel">
+        <p class="tagline">{{ .Params.tagline }}</p>
+        <p class="release">Version {{ .Params.release }}, live MATE image for x86_64.</p>
+        <div class="actions">
+          <a class="button button-primary" href="https://download.maquilinux.org/iso/latest/maquilinux-latest.iso">Download MATE ISO</a>
+          <a class="button button-quiet" href="https://github.com/glats/maquilinux">View source</a>
+        </div>
+      </div>
+    </section>
+    <section class="links" aria-label="Downloads and project links">
+      <div class="link-group">
+        <h2>Downloads</h2>
+        <ul>
+          <li><a href="https://download.maquilinux.org/iso/latest/maquilinux-latest.iso">MATE live ISO</a></li>
+          <li><a href="https://download.maquilinux.org/iso/latest/maquilinux-latest.iso.sha256">SHA-256 checksum</a></li>
+          <li><a href="https://download.maquilinux.org/latest/maquilinux-rootfs-latest.tar.xz">Rootfs tarball</a></li>
+          <li><a href="https://download.maquilinux.org/iso/history/">ISO archive</a></li>
+        </ul>
+      </div>
+      <div class="link-group">
+        <h2>Project</h2>
+        <ul>
+          <li><a href="https://github.com/glats/maquilinux">Source code</a></li>
+          <li><a href="https://repo.maquilinux.org/linux/maquilinux/">Package repository</a></li>
+          <li><a href="https://github.com/glats/maquilinux/tree/main/docs">Documentation</a></li>
+        </ul>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

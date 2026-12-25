@@ -45,3 +45,8 @@ mql.local
 .atl/
 __pycache__/
 !images/**/rootfs/**
+
+# Website build output
+web/public/
+web/resources/
+web/.hugo_build.lock

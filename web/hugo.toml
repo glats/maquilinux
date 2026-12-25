@@ -1,0 +1,5 @@
+baseURL = "https://maquilinux.org/"
+languageCode = "en-us"
+title = "Maqui Linux"
+defaultContentLanguage = "en"
+disableKinds = ["taxonomy", "term"]
