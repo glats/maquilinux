@@ -7,9 +7,10 @@ alone is over 600 — with one static Go binary. It proposes a layout, a
 CI-neutral contract, an order in which to port, and how the Go tool coexists
 with the bash `mql` during the transition.
 
-This is a decision document only. It contains no Go code, no `go.mod`, and no
-implementation. Paths it names under `cmd/` and `internal/` are proposed and do
-not exist yet.
+The inventory prototype is the first implementation: `internal/specinventory`
+and `cmd/maqui-build` provide static spec metadata. The final binary name, Go
+version floor, coexistence model and gate integration remain open; the other
+paths under `cmd/` and `internal/` are still proposed.
 
 ## Goals and non-goals
 
