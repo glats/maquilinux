@@ -912,7 +912,7 @@ ci_publish_iso() {
     ci_validate_iso_structure "$iso_file" || return 1
     ci_validate_iso_checksum "$iso_file" "$sha_file" || return 1
     "$MQL_PROJECT_ROOT/scripts/evidence-manifest.sh" verify "$manifest_file" "$iso_file" || return 1
-    if ! jq -e '.result == "pass" and any(.checks[]?; .name == "packages-signed" and .exit == 0)' "$manifest_file" >/dev/null; then
+    if ! jq -e '.result == "pass" and any(.checks[]?; .id == "packages-signed" and .exit == 0)' "$manifest_file" >/dev/null; then
         log_error "Evidence manifest must have result=pass and packages-signed=0"
         return 1
     fi
@@ -964,7 +964,7 @@ ci_validate_iso_structure() {
         return 1
     fi
 
-    if ! xorriso -indev "$iso_path" -find /LiveOS/squashfs.img -exec lsl 2>/dev/null | grep -q '^/LiveOS/squashfs.img'; then
+    if ! xorriso -indev "$iso_path" -find /LiveOS/squashfs.img 2>/dev/null | grep -q "/LiveOS/squashfs.img"; then
         log_error "Missing /LiveOS/squashfs.img in ISO"
         return 1
     fi
@@ -1157,7 +1157,7 @@ ci_publish_rootfs() {
     ci_validate_rootfs "$rootfs_file" || return 1
     ci_validate_iso_checksum "$rootfs_file" "$sha_file" || return 1
     "$MQL_PROJECT_ROOT/scripts/evidence-manifest.sh" verify "$manifest_file" "$rootfs_file" || return 1
-    if ! jq -e '.result == "pass" and any(.checks[]?; .name == "packages-signed" and .exit == 0)' "$manifest_file" >/dev/null; then
+    if ! jq -e '.result == "pass" and any(.checks[]?; .id == "packages-signed" and .exit == 0)' "$manifest_file" >/dev/null; then
         log_error "Evidence manifest must have result=pass and packages-signed=0"
         return 1
     fi
