@@ -1,6 +1,1 @@
----
-type:       "job"
-name:       "maqui-diskguard"
-interface:  "python"
-script:     "main.py"
-noconfig:   true
+../packages/calamares/sources/calamares-maqui-diskguard.desc

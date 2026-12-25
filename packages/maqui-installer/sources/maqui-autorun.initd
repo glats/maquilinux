@@ -1,0 +1,41 @@
+#!/usr/sbin/openrc-run
+
+description="Run the Maqui qualification hooks of a disposable QEMU guest"
+
+depend() {
+	need localmount
+	after net
+}
+
+start() {
+	local dev rc serial
+
+	if [ -e /sys/class/dmi/id/product_serial ]; then
+		read -r serial < /sys/class/dmi/id/product_serial
+		if [ "$serial" = "MAQUI_QA_PROBE" ]; then
+			dev="$(blkid -L MAQUI_PROBE 2>/dev/null)" || dev=""
+			if [ -n "$dev" ]; then
+				mkdir -p /run/maqui-probe
+				mount -o ro "$dev" /run/maqui-probe
+				sh /run/maqui-probe/probe.sh > /dev/console 2>&1
+				poweroff
+				return 0
+			fi
+		fi
+	fi
+
+	if grep -q 'maqui.autoinstall' /proc/cmdline; then
+		dev="$(blkid -L MAQUI_ANSWERS 2>/dev/null)" || dev=""
+		if [ -n "$dev" ]; then
+			mkdir -p /run/maqui-answers
+			mount -o ro "$dev" /run/maqui-answers
+			rc=0
+			maqui-install --config /run/maqui-answers/install.conf > /dev/console 2>&1 || rc=$?
+			echo "MAQUI_PROBE_1_EXIT:$rc" > /dev/console
+			poweroff
+			return 0
+		fi
+	fi
+
+	return 0
+}

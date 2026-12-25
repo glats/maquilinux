@@ -170,6 +170,74 @@ get_project_root() {
     echo "$script_dir"
 }
 
+# Resolve a source package name to its spec file in either layout.
+mql_spec_file() {
+    local source="$1"
+    local root="${2:-${MQL_PROJECT_ROOT:-$(get_project_root)}}"
+    local package_spec="$root/packages/$source/$source.spec"
+    local legacy_spec="$root/SPECS/$source.spec"
+    if [[ -f "$package_spec" ]]; then
+        printf '%s\n' "$package_spec"
+        return 0
+    fi
+    if [[ -f "$legacy_spec" ]]; then
+        printf '%s\n' "$legacy_spec"
+        return 0
+    fi
+    return 1
+}
+
+# Resolve a source name or explicit spec path for user-facing commands.
+mql_resolve_spec() {
+    local input="$1"
+    local root="${2:-${MQL_PROJECT_ROOT:-$(get_project_root)}}"
+    local base source
+    if [[ -f "$input" ]]; then
+        printf '%s\n' "$input"
+        return 0
+    fi
+    if [[ -f "$root/$input" ]]; then
+        printf '%s\n' "$root/$input"
+        return 0
+    fi
+    base="${input##*/}"
+    source="${base%.spec}"
+    mql_spec_file "$source" "$root"
+}
+
+# List specs from the new package layout first, then legacy-only specs.
+mql_list_spec_files() {
+    local root="${1:-${MQL_PROJECT_ROOT:-$(get_project_root)}}"
+    local file source
+    local -A seen=()
+    shopt -s nullglob
+    for file in "$root"/packages/*/*.spec; do
+        source="${file##*/}"
+        source="${source%.spec}"
+        printf '%s\n' "$file"
+        seen["$source"]=1
+    done
+    for file in "$root"/SPECS/*.spec; do
+        [[ -f "$file" ]] || continue
+        source="${file##*/}"
+        source="${source%.spec}"
+        [[ -n "${seen[$source]:-}" ]] && continue
+        printf '%s\n' "$file"
+    done
+    shopt -u nullglob
+}
+
+# Source directory for one package; fall back to the legacy cache.
+mql_package_sources_dir() {
+    local source="$1"
+    local root="${2:-${MQL_PROJECT_ROOT:-$(get_project_root)}}"
+    if [[ -d "$root/packages/$source/sources" ]]; then
+        printf '%s\n' "$root/packages/$source/sources"
+    else
+        printf '%s\n' "$root/SOURCES"
+    fi
+}
+
 # Path helper functions - always read from env so overrides are picked up
 get_repo_dest() {
     local releasever="${MQL_RELEASEVER:-26.4}"

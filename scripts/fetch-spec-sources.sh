@@ -15,24 +15,37 @@ WORKSPACE="$(dirname "$SCRIPT_DIR")"
 # shellcheck source=../lib/common.sh
 source "$SCRIPT_DIR/../lib/common.sh"
 
-SOURCES_DIR="$WORKSPACE/SOURCES"
-SPECS_DIR="$WORKSPACE/SPECS"
-
-# Ensure SOURCES directory exists
-mkdir -p "$SOURCES_DIR"
-
 # Get spec file
-SPEC_NAME="${1:-}"
-if [ -z "$SPEC_NAME" ]; then
+SPEC_INPUT="${1:-}"
+if [ -z "$SPEC_INPUT" ]; then
     log_error "Usage: $0 <spec-name>"
     exit 1
 fi
 
-SPEC_FILE="$SPECS_DIR/${SPEC_NAME}.spec"
-if [ ! -f "$SPEC_FILE" ]; then
-    log_error "Spec not found: $SPEC_FILE"
+SPEC_FILE="$(mql_resolve_spec "$SPEC_INPUT" "$WORKSPACE")" || SPEC_FILE=""
+if [ -z "$SPEC_FILE" ] || [ ! -f "$SPEC_FILE" ]; then
+    log_error "Spec not found: $SPEC_INPUT"
     exit 1
 fi
+SPEC_NAME="$(basename "$SPEC_FILE" .spec)"
+
+# Local sources belong to the package directory; keep legacy SOURCES as alias.
+SPEC_SOURCE=""
+SOURCES_DIR="$WORKSPACE/SOURCES"
+if [[ "$SPEC_FILE" == "$WORKSPACE/packages/"*/*.spec ]]; then
+    SPEC_SOURCE="$(basename "$(dirname "$SPEC_FILE")")"
+    SOURCES_DIR="$WORKSPACE/packages/$SPEC_SOURCE/sources"
+fi
+
+# Ensure source directories exist
+mkdir -p "$SOURCES_DIR" "$WORKSPACE/SOURCES"
+
+ensure_source_alias() {
+    local name="$1"
+    [[ -n "$SPEC_SOURCE" ]] || return 0
+    [[ -e "$WORKSPACE/SOURCES/$name" || -L "$WORKSPACE/SOURCES/$name" ]] && return 0
+    ln -s "../packages/$SPEC_SOURCE/sources/$name" "$WORKSPACE/SOURCES/$name"
+}
 
 log_info "Checking sources for: $SPEC_NAME"
 
@@ -131,6 +144,7 @@ while IFS= read -r line_num; do
         url=$(sed -n "$((line_num - 1))p" "$SPEC_FILE" | grep -E '^#[[:space:]]*Download URL:' | sed -E 's/^#[[:space:]]*Download URL:[[:space:]]+//' | xargs || true)
         if [ -z "$url" ]; then
             if [ -f "$SOURCES_DIR/$local_name" ]; then
+                ensure_source_alias "$local_name"
                 log_info "Local source present: $local_name"
                 continue
             fi
@@ -160,6 +174,7 @@ while IFS= read -r line_num; do
     
     if curl -L --fail --progress-bar -o "$target_file.tmp" "$url"; then
         mv "$target_file.tmp" "$target_file"
+        ensure_source_alias "$local_name"
         log_info "  Saved: $local_name"
     else
         log_error "  Failed to download: $url"

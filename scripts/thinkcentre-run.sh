@@ -9,6 +9,7 @@ STAGE_DIR="${MQL_STAGE_DIR:-$SELF_DIR/stage}"
 BOOTSTRAP="${MQL_BOOTSTRAP:-$STAGE_DIR/scripts/thinkcentre-dev-bootstrap.sh}"
 ORDER_FILE="${MQL_BOOTSTRAP_ORDER:-$STAGE_DIR/scripts/data/mate-bootstrap-order.txt}"
 STAGE_SPECS="${MQL_STAGE_SPECS:-$STAGE_DIR/SPECS}"
+STAGE_PACKAGES="${MQL_STAGE_PACKAGES:-$STAGE_DIR/packages}"
 STAGE_SOURCES="${MQL_STAGE_SOURCES:-$STAGE_DIR/SOURCES}"
 CERT_DIR="${MQL_CERT_DIR:-$STAGE_SOURCES}"
 EXT_MNT="${MQL_EXT_MNT:-/run/media/glats/maquilinux}"
@@ -113,24 +114,47 @@ bootstrap() {
     fi
 }
 
+stage_spec_file() {
+    local package="$1"
+    local package_spec="$STAGE_PACKAGES/$package/$package.spec"
+    if [[ -f "$package_spec" ]]; then
+        printf '%s\n' "$package_spec"
+        return 0
+    fi
+    if [[ -f "$STAGE_SPECS/$package.spec" ]]; then
+        printf '%s\n' "$STAGE_SPECS/$package.spec"
+        return 0
+    fi
+    return 1
+}
+
 check_inputs() {
     local missing=0 f
     log_step "checking staged inputs"
     [[ -f "$BOOTSTRAP" ]] || { log_warn "missing bootstrap script: $BOOTSTRAP"; missing=1; }
     [[ -f "$ORDER_FILE" ]] || { log_warn "missing order file: $ORDER_FILE"; missing=1; }
-    [[ -d "$STAGE_SPECS" ]] || { log_warn "missing SPECS directory: $STAGE_SPECS"; missing=1; }
+    if [[ ! -d "$STAGE_PACKAGES" && ! -d "$STAGE_SPECS" ]]; then
+        log_warn "missing SPECS directory: $STAGE_SPECS"
+        missing=1
+    fi
     [[ -d "$STAGE_SOURCES" ]] || { log_warn "missing SOURCES directory: $STAGE_SOURCES"; missing=1; }
     [[ -f "$TOOLCHAIN_SUMS" ]] || { log_warn "missing toolchain SHA256SUMS: $TOOLCHAIN_SUMS"; missing=1; }
-    if [[ -d "$STAGE_SOURCES" ]] && ! compgen -G "$STAGE_SOURCES/$CERT_GLOB" >/dev/null; then
-        log_warn "no pinned certificate matching $STAGE_SOURCES/$CERT_GLOB"
-        missing=1
+    if [[ -d "$STAGE_SOURCES" ]]; then
+        local certs=()
+        shopt -s nullglob
+        certs=("$STAGE_SOURCES"/$CERT_GLOB)
+        shopt -u nullglob
+        if ((${#certs[@]} == 0)); then
+            log_warn "no pinned certificate matching $STAGE_SOURCES/$CERT_GLOB"
+            missing=1
+        fi
     fi
     if [[ -f "$ORDER_FILE" ]]; then
         while IFS= read -r f; do
             f="${f%%#*}"
             f="$(printf '%s' "$f" | tr -d '[:space:]')"
             [[ -n "$f" ]] || continue
-            [[ -f "$STAGE_SPECS/$f.spec" ]] || { log_warn "missing spec for order entry: $f"; missing=1; }
+            stage_spec_file "$f" >/dev/null || { log_warn "missing spec for order entry: $f"; missing=1; }
         done <"$ORDER_FILE"
     fi
     ((missing == 0)) || die "staged inputs are incomplete; stage the tree again"
@@ -209,7 +233,9 @@ check_workspace() {
     [[ -f "$CHECKOUT_DIR/lib/common.sh" ]] || die "staged workspace has no lib/common.sh"
     ensure_executable "$CHECKOUT_DIR/scripts/build-spec.sh" "scripts/build-spec.sh"
     ensure_executable "$CHECKOUT_DIR/scripts/install-spec.sh" "scripts/install-spec.sh"
-    [[ -d "$CHECKOUT_DIR/SPECS" ]] || die "staged workspace has no SPECS: $CHECKOUT_DIR/SPECS"
+    if [[ ! -d "$CHECKOUT_DIR/SPECS" && ! -d "$CHECKOUT_DIR/packages" ]]; then
+        die "staged workspace has no SPECS or packages: $CHECKOUT_DIR"
+    fi
     [[ -d "$CHECKOUT_DIR/SOURCES" ]] || die "staged workspace has no SOURCES: $CHECKOUT_DIR/SOURCES"
     [[ -f "$CHECKOUT_DIR/mql.conf" ]] || die "staged workspace has no mql.conf: $CHECKOUT_DIR/mql.conf"
     [[ -f "$CHECKOUT_DIR/mql.local" ]] || die "staged workspace has no mql.local: $CHECKOUT_DIR/mql.local"
@@ -285,8 +311,8 @@ package_rpm_dir() {
 }
 
 spec_name() {
-    local spec="$STAGE_SPECS/$1.spec"
-    [[ -f "$spec" ]] || return 1
+    local spec
+    spec="$(stage_spec_file "$1")" || return 1
     sed -n 's/^Name:[[:space:]]*//p' "$spec" | head -n 1 | tr -d ' \t'
 }
 
@@ -420,7 +446,7 @@ spec_for_rpm() {
     local rpm="$1" base name package sub
     base="$(basename -- "$rpm")"
     while IFS= read -r package; do
-        [[ -f "$STAGE_SPECS/$package.spec" ]] || continue
+        stage_spec_file "$package" >/dev/null || continue
         name="$(spec_name "$package")"
         if [[ "$base" == "$name-"[0-9]* ]]; then
             printf '%s\n' "$package"
@@ -428,7 +454,7 @@ spec_for_rpm() {
         fi
     done < <(order_entries)
     while IFS= read -r package; do
-        [[ -f "$STAGE_SPECS/$package.spec" ]] || continue
+        stage_spec_file "$package" >/dev/null || continue
         name="$(spec_name "$package")"
         [[ "$base" == "$name-"* ]] || continue
         sub="${base#"$name-"}"
@@ -450,7 +476,13 @@ show_status() {
     log_step "staged inputs"
     printf '  workspace:  %s\n' "$CHECKOUT_DIR"
     printf '  bootstrap:  %s\n' "$BOOTSTRAP"
-    printf '  specs:      %s (%s files)\n' "$STAGE_SPECS" "$(find "$STAGE_SPECS" -maxdepth 1 -name '*.spec' 2>/dev/null | wc -l | tr -d ' ')"
+    local specs_label="$STAGE_PACKAGES"
+    local spec_count="$(find "$STAGE_PACKAGES" -mindepth 2 -maxdepth 2 -name '*.spec' 2>/dev/null | wc -l | tr -d ' ')"
+    if [[ "$spec_count" -eq 0 && -d "$STAGE_SPECS" ]]; then
+        specs_label="$STAGE_SPECS"
+        spec_count="$(find "$STAGE_SPECS" -maxdepth 1 -name '*.spec' 2>/dev/null | wc -l | tr -d ' ')"
+    fi
+    printf '  specs:      %s (%s files)\n' "$specs_label" "$spec_count"
     printf '  sources:    %s\n' "$STAGE_SOURCES"
     log_step "disk usage"
     df -h -- "$WORK_DIR" 2>/dev/null || df -h -- "$SESSION_ROOT" 2>/dev/null || log_warn "cannot read disk usage"

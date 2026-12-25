@@ -75,6 +75,18 @@ MQL_KERNEL_SHA256, MQL_KERNEL_SUMS_FILE.
 EOF
 }
 
+project_spec_file() {
+    local name="$1"
+    local package_spec="$PROJECT_ROOT/packages/$name/$name.spec"
+    if [[ -f "$package_spec" ]]; then
+        printf '%s\n' "$package_spec"
+    elif [[ -f "$PROJECT_ROOT/SPECS/$name.spec" ]]; then
+        printf '%s\n' "$PROJECT_ROOT/SPECS/$name.spec"
+    else
+        return 1
+    fi
+}
+
 die() {
     printf '[ERROR] %s\n' "$*" >&2
     exit 1
@@ -807,7 +819,8 @@ report_sums_signature() {
 
 find_kernel_tarball() {
     local candidate
-    for candidate in "$CHECKOUT_DIR/SOURCES/$KERNEL_TARBALL" "$PROJECT_ROOT/SOURCES/$KERNEL_TARBALL"; do
+    for candidate in "$CHECKOUT_DIR/packages/linux/sources/$KERNEL_TARBALL" "$CHECKOUT_DIR/SOURCES/$KERNEL_TARBALL" \
+        "$PROJECT_ROOT/packages/linux/sources/$KERNEL_TARBALL" "$PROJECT_ROOT/SOURCES/$KERNEL_TARBALL"; do
         [[ -f "$candidate" ]] && { printf '%s\n' "$candidate"; return 0; }
     done
     return 1
@@ -842,8 +855,13 @@ sync_file() {
 }
 
 sync_headers_spec() {
-    sync_file "$PROJECT_ROOT/SPECS/linux-api-headers.spec" \
-        "$CHECKOUT_DIR/SPECS/linux-api-headers.spec" "linux-api-headers.spec"
+    local spec dest
+    spec="$(project_spec_file linux-api-headers)" || die "linux-api-headers.spec missing"
+    dest="$CHECKOUT_DIR/packages/linux-api-headers/linux-api-headers.spec"
+    if [[ ! -d "$CHECKOUT_DIR/packages/linux-api-headers" ]]; then
+        dest="$CHECKOUT_DIR/SPECS/linux-api-headers.spec"
+    fi
+    sync_file "$spec" "$dest" "linux-api-headers.spec"
 }
 
 kernel_source_apply() {
@@ -1194,14 +1212,16 @@ order_names() {
 }
 
 spec_pkg_name() {
-    sed -n 's/^Name:[[:space:]]*//p' "$PROJECT_ROOT/SPECS/$1.spec" | head -n 1 | tr -d ' '
+    local spec
+    spec="$(project_spec_file "$1")" || return 1
+    sed -n 's/^Name:[[:space:]]*//p' "$spec" | head -n 1 | tr -d ' '
 }
 
 is_installed() {
     local pkg spec version release
     pkg="$(spec_pkg_name "$1")"
     [[ -n "$pkg" ]] || return 1
-    spec="$PROJECT_ROOT/SPECS/$1.spec"
+    spec="$(project_spec_file "$1")" || return 1
     version="$(sed -n 's/^Version:[[:space:]]*//p' "$spec" | head -n 1 | tr -d ' ')"
     release="$(sed -n 's/^Release:[[:space:]]*//p' "$spec" | head -n 1 | tr -d ' ')"
     release="${release//%\{?dist\}/}"
@@ -1209,7 +1229,8 @@ is_installed() {
 }
 
 requires_satisfied() {
-    local spec="$PROJECT_ROOT/SPECS/$1.spec" dep
+    local spec dep
+    spec="$(project_spec_file "$1")" || return 1
     while IFS= read -r dep; do
         dep="${dep#"${dep%%[![:space:]]*}"}"
         dep="${dep%%[[:space:]]*}"
@@ -1234,7 +1255,7 @@ built_rpm() {
 
 built_rpms() {
     local name="$1" spec sub base
-    spec="$PROJECT_ROOT/SPECS/$name.spec"
+    spec="$(project_spec_file "$name")" || return 0
     [[ -f "$spec" ]] || return 0
     while IFS= read -r sub; do
         [[ -n "$sub" ]] || continue
@@ -1247,7 +1268,7 @@ built_rpms() {
 
 spec_package_names() {
     local name="$1" spec main sub
-    spec="$PROJECT_ROOT/SPECS/$name.spec"
+    spec="$(project_spec_file "$name")" || return 1
     main="$(sed -n 's/^Name:[[:space:]]*//p' "$spec" | head -n 1 | tr -d ' ')"
     [[ -n "$main" ]] && printf '%s\n' "$main"
     while IFS= read -r sub; do
@@ -1266,7 +1287,7 @@ spec_package_names() {
 
 internal_build_spec() {
     local name="$1" rpm main="" rpms=() f
-    [[ -f "$PROJECT_ROOT/SPECS/$name.spec" ]] || die "spec missing: $name"
+    project_spec_file "$name" >/dev/null || die "spec missing: $name"
     prune_snapshots
     guard_build_space || die "refusing to build $name: external free space is below the floor"
     prepare_build_chroot
@@ -1284,7 +1305,7 @@ internal_build_spec() {
 phase_bootstrap_chain() {
     local name
     while IFS= read -r name; do
-        if [[ ! -f "$PROJECT_ROOT/SPECS/$name.spec" ]]; then
+        if ! project_spec_file "$name" >/dev/null; then
             log_info "skip $name: no spec"
             continue
         fi
@@ -1320,7 +1341,7 @@ phase_status() {
     log_step "bootstrap progress"
     while IFS= read -r name; do
         total=$((total + 1))
-        if [[ ! -f "$PROJECT_ROOT/SPECS/$name.spec" ]]; then
+        if ! project_spec_file "$name" >/dev/null; then
             printf '  %-24s no-spec\n' "$name"
             continue
         fi

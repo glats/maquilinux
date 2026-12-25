@@ -24,7 +24,7 @@ build_default_arch() {
 # Show spec info (placeholder)
 show_spec_info() {
     local spec_name="$1"
-    local spec_file="$MQL_PROJECT_ROOT/SPECS/${spec_name}.spec"
+    local spec_file; spec_file="$(mql_spec_file "$spec_name" "$MQL_PROJECT_ROOT")" || spec_file=""
     
     if [[ ! -f "$spec_file" ]]; then
         log_error "Spec not found: $spec_name"
@@ -79,7 +79,7 @@ mql_build() {
     fi
     
     # Ensure spec exists
-    local spec_file="$MQL_PROJECT_ROOT/SPECS/${spec_name}.spec"
+    local spec_file; spec_file="$(mql_spec_file "$spec_name" "$MQL_PROJECT_ROOT")" || spec_file=""
     if [[ ! -f "$spec_file" ]]; then
         log_error "Spec not found: $spec_name"
         exit 1
@@ -148,7 +148,7 @@ mql_install() {
         exit 1
     fi
     
-    local spec_file="$MQL_PROJECT_ROOT/SPECS/${spec_name}.spec"
+    local spec_file; spec_file="$(mql_spec_file "$spec_name" "$MQL_PROJECT_ROOT")" || spec_file=""
     if [[ ! -f "$spec_file" ]]; then
         log_error "Spec not found: $spec_name"
         exit 1

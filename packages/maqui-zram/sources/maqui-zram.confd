@@ -1,0 +1,2 @@
+# Share of MemTotal, in percent, used as the size of the zram swap device.
+ZRAM_PERCENT=50

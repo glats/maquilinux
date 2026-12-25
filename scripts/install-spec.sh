@@ -106,7 +106,8 @@ install_rpm() {
 
 # Detect i686 support
 supports_i686() {
-  local spec="$TOPDIR/SPECS/${PKG_NAME}.spec"
+  local spec
+  spec="$(mql_spec_file "$PKG_NAME" "$TOPDIR")" || return 1
   [ -f "$spec" ] || return 1
   grep -Eq '^ExclusiveArch:[[:space:]]*x86_64' "$spec" && return 1
   grep -Eq 'i686-pc-linux-gnu|/usr/lib/i386-linux-gnu|_target_cpu.*i686|gcc[[:space:]]+-m32' "$spec"

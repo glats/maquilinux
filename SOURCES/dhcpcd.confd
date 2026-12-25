@@ -1,3 +1,1 @@
-# Options passed to dhcpcd by the OpenRC service. -b forks into the
-# background, which the service needs to track the daemon.
-DHCPCD_OPTS="-q -b"
+../packages/dhcpcd/sources/dhcpcd.confd

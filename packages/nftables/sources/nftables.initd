@@ -1,0 +1,18 @@
+#!/sbin/openrc-run
+# Copyright 2026 Maqui Linux <info@maquilinux.org>
+# Distributed under the terms of the GNU General Public License v2
+
+name="nftables"
+description="Netfilter nftables firewall"
+command="/usr/sbin/nft"
+command_args="-f /etc/nftables.conf"
+pidfile="/run/nftables.pid"
+
+depend() {
+    need net.lo
+    after firewall
+}
+
+start_pre() {
+    checkpath --file /etc/nftables.conf
+}

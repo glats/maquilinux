@@ -1,0 +1,23 @@
+#!/usr/sbin/openrc-run
+
+description="DHCP client daemon"
+
+command=/usr/sbin/dhcpcd
+command_args="${DHCPCD_OPTS:--q -b}"
+pidfile=/run/dhcpcd/pid
+
+depend() {
+	provide net
+	need localmount
+	after bootmisc
+	keyword -jail -prefix -vserver
+}
+
+start_pre() {
+	checkpath --directory --mode 0755 /run/dhcpcd
+	for iface in /sys/class/net/*; do
+		iface="${iface##*/}"
+		[ "$iface" = lo ] && continue
+		ip link set "$iface" up 2>/dev/null || true
+	done
+}

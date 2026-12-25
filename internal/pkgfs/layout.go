@@ -50,9 +50,16 @@ func Find(root, source string) (Package, error) {
 	}
 
 	switch {
-	case legacy && current:
-		return Package{}, fmt.Errorf("package %q exists in both layouts: %s and %s", source, legacySpec, packageSpec)
 	case current:
+		if legacy {
+			alias, err := sameFile(legacySpec, packageSpec)
+			if err != nil {
+				return Package{}, err
+			}
+			if !alias {
+				return Package{}, fmt.Errorf("package %q exists in both layouts: %s and %s", source, legacySpec, packageSpec)
+			}
+		}
 		return Package{
 			Source:    source,
 			SpecPath:  packageSpec,
@@ -87,6 +94,7 @@ func Discover(root string) ([]Package, error) {
 	}
 
 	legacyDir := filepath.Join(root, "SPECS")
+	packagesDir := filepath.Join(root, "packages")
 	legacyEntries, err := os.ReadDir(legacyDir)
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return nil, fmt.Errorf("read %s: %w", legacyDir, err)
@@ -100,9 +108,22 @@ func Discover(root string) ([]Package, error) {
 			if err := validateSource(source); err != nil {
 				return nil, err
 			}
+			legacySpec := filepath.Join(legacyDir, entry.Name())
+			packageSpec := filepath.Join(packagesDir, source, source+".spec")
+			if present, err := specExists(packageSpec); err != nil {
+				return nil, err
+			} else if present {
+				alias, err := sameFile(legacySpec, packageSpec)
+				if err != nil {
+					return nil, err
+				}
+				if alias {
+					continue
+				}
+			}
 			if err := add(Package{
 				Source:    source,
-				SpecPath:  filepath.Join(legacyDir, entry.Name()),
+				SpecPath:  legacySpec,
 				SourceDir: filepath.Join(root, "SOURCES"),
 				Layout:    LayoutLegacy,
 			}); err != nil {
@@ -111,7 +132,6 @@ func Discover(root string) ([]Package, error) {
 		}
 	}
 
-	packagesDir := filepath.Join(root, "packages")
 	packageEntries, err := os.ReadDir(packagesDir)
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return nil, fmt.Errorf("read %s: %w", packagesDir, err)
@@ -168,4 +188,16 @@ func specExists(path string) (bool, error) {
 		return false, nil
 	}
 	return false, fmt.Errorf("stat %s: %w", path, err)
+}
+
+func sameFile(a, b string) (bool, error) {
+	infoA, err := os.Stat(a)
+	if err != nil {
+		return false, fmt.Errorf("stat %s: %w", a, err)
+	}
+	infoB, err := os.Stat(b)
+	if err != nil {
+		return false, fmt.Errorf("stat %s: %w", b, err)
+	}
+	return os.SameFile(infoA, infoB), nil
 }

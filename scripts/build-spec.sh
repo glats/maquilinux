@@ -157,12 +157,15 @@ if [[ "$SPEC_INPUT" == *.spec ]]; then
 else
   SPEC_NAME="${SPEC_INPUT}.spec"
 fi
-SPEC_FILE="$TOPDIR/SPECS/$SPEC_NAME"
-
-if [[ ! -f "$SPEC_FILE" ]]; then
-  echo "ERROR: Spec not found: $SPEC_FILE" >&2
+SPEC_SOURCE="${SPEC_NAME##*/}"
+SPEC_SOURCE="${SPEC_SOURCE%.spec}"
+SPEC_FILE="$(mql_resolve_spec "$SPEC_INPUT" "$TOPDIR")" || SPEC_FILE=""
+if [[ -z "$SPEC_FILE" || ! -f "$SPEC_FILE" || "$SPEC_FILE" != "$TOPDIR/"* ]]; then
+  echo "ERROR: Spec not found: $SPEC_INPUT" >&2
   exit 1
 fi
+SPEC_REL="${SPEC_FILE#"$TOPDIR"/}"
+SPEC_NAME="${SPEC_FILE##*/}"
 
 # Detect noarch
 SPEC_IS_NOARCH=0
@@ -179,6 +182,8 @@ fi
 check_sources() {
   local spec="$1"
   local sources_dir="$TOPDIR/SOURCES"
+  local package_sources_dir="$TOPDIR/packages/$SPEC_SOURCE/sources"
+  local source_path=""
   
   # Extract Source0 from spec and expand macros
   local source_file name version release
@@ -200,9 +205,13 @@ check_sources() {
       source_file=$(basename "$source_file" | sed 's/?.*$//')
     fi
     
-    if [[ ! -f "$sources_dir/$source_file" ]]; then
+    if [[ -f "$package_sources_dir/$source_file" ]]; then
+      source_path="$package_sources_dir/$source_file"
+    elif [[ -f "$sources_dir/$source_file" ]]; then
+      source_path="$sources_dir/$source_file"
+    else
       echo "ERROR: Source not found: $sources_dir/$source_file" >&2
-      echo "Download it first: ./scripts/fetch-spec-sources.sh ${SPEC_INPUT%.spec}" >&2
+      echo "Download it first: ./scripts/fetch-spec-sources.sh ${SPEC_SOURCE}" >&2
       return 1
     fi
     echo "[build] Found source: $source_file"
@@ -227,7 +236,7 @@ run_rpmbuild_in_chroot() {
   # Build the rpmbuild command to run inside chroot
   # The workspace is mounted at /workspace inside chroot
   local rpmbuild_cmd=(
-    /usr/bin/rpmbuild -ba "/workspace/SPECS/$SPEC_NAME"
+    /usr/bin/rpmbuild -ba "/workspace/$SPEC_REL"
     --define "_topdir /workspace"
     --define "_builddir /workspace/BUILD"
     --define "_buildrootdir /workspace/BUILDROOT"

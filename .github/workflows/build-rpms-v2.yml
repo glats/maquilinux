@@ -43,9 +43,11 @@ on:
         type: string
         default: 'manual'
   pull_request:
-    paths:
-      - 'SPECS/*.spec'
-      - 'SOURCES/*'
+      paths:
+        - 'SPECS/*.spec'
+        - 'SOURCES/*'
+        - 'packages/*/*.spec'
+        - 'packages/*/sources/**'
 
 jobs:
   build:

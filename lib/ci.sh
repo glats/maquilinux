@@ -203,8 +203,8 @@ ci_usage_error() {
 # The specs changed by the last commit, as a comma separated list.
 ci_changed_specs() {
     local changed
-    changed="$(git -C "$MQL_PROJECT_ROOT" diff --name-only HEAD~1 HEAD -- 'SPECS/*.spec' 2>/dev/null \
-        | sed 's|SPECS/||; s|\.spec$||' | tr '\n' ',' | sed 's/,$//')" || changed=""
+    changed="$(git -C "$MQL_PROJECT_ROOT" diff --name-only HEAD~1 HEAD -- 'SPECS/*.spec' 'packages/*/*.spec' 2>/dev/null \
+        | sed -E 's|^SPECS/||; s|^packages/[^/]+/||; s|\.spec$||' | awk '!seen[$0]++' | tr '\n' ',' | sed 's/,$//')" || changed=""
     printf '%s\n' "$changed"
 }
 
@@ -429,12 +429,13 @@ ci_validate_specs() {
     local list=()
     IFS=',' read -ra list <<< "$specs"
 
-    local spec
+    local spec spec_file
     for spec in "${list[@]}"; do
         spec="$(echo "$spec" | xargs)"
         [[ -n "$spec" ]] || continue
         log_info "Validating $spec..."
-        if rpmspec --parse "SPECS/${spec}.spec" > /dev/null 2>&1; then
+        spec_file="$(mql_spec_file "$spec" "$MQL_PROJECT_ROOT")" || spec_file=""
+        if [[ -n "$spec_file" ]] && rpmspec --parse "$spec_file" > /dev/null 2>&1; then
             log_ok "OK: $spec"
         else
             log_error "FAIL: $spec has syntax errors"

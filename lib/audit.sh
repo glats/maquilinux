@@ -235,7 +235,7 @@ audit_init() {
 # audit_specs
 # Main function: audit all specs
 audit_specs() {
-    local specs_dir="$MQL_PROJECT_ROOT/SPECS"
+    local specs=()
     local local_rpms_dir="$MQL_PROJECT_ROOT/RPMS"
     local prod_rpms_dir
     # Production repo: /srv/glats/nginx/repo/linux/maquilinux/26.4/x86_64/stable/
@@ -259,13 +259,14 @@ audit_specs() {
         archs+=("noarch")
     fi
 
-    log_step "Auditing $specs_dir ..."
+    log_step "Auditing specs ..."
 
     # Cache installed packages list
     cache_installed_packages
 
     # Iterate all spec files
-    for spec_file in "$specs_dir"/*.spec; do
+    mapfile -t specs < <(mql_list_spec_files "$MQL_PROJECT_ROOT")
+    for spec_file in "${specs[@]}"; do
         [[ -f "$spec_file" ]] || continue
 
         local spec_name

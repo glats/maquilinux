@@ -55,6 +55,23 @@ func TestFind(t *testing.T) {
 			},
 		},
 		{
+			name: "legacy symlink alias of package layout",
+			setup: func(t *testing.T, root string) error {
+				writeFile(t, filepath.Join(root, "packages", "bash", "bash.spec"))
+				if err := os.MkdirAll(filepath.Join(root, "SPECS"), 0o755); err != nil {
+					return err
+				}
+				return os.Symlink("../packages/bash/bash.spec", filepath.Join(root, "SPECS", "bash.spec"))
+			},
+			source: "bash",
+			want: Package{
+				Source:    "bash",
+				SpecPath:  "packages/bash/bash.spec",
+				SourceDir: "packages/bash/sources",
+				Layout:    LayoutPackage,
+			},
+		},
+		{
 			name: "both layouts are rejected",
 			setup: func(t *testing.T, root string) error {
 				writeFile(t, filepath.Join(root, "SPECS", "bash.spec"))
@@ -123,6 +140,32 @@ func TestDiscoverMixedLayouts(t *testing.T) {
 		{Source: "a", SpecPath: "SPECS/a.spec", SourceDir: "SOURCES", Layout: LayoutLegacy},
 		{Source: "b", SpecPath: "SPECS/b.spec", SourceDir: "SOURCES", Layout: LayoutLegacy},
 		{Source: "c", SpecPath: "packages/c/c.spec", SourceDir: "packages/c/sources", Layout: LayoutPackage},
+	}
+	for i := range got {
+		got[i].SpecPath = relativeToRoot(t, root, got[i].SpecPath)
+		got[i].SourceDir = relativeToRoot(t, root, got[i].SourceDir)
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("Discover mismatch\ngot:  %#v\nwant: %#v", got, want)
+	}
+}
+
+func TestDiscoverSkipsLegacySymlinkAlias(t *testing.T) {
+	root := t.TempDir()
+	writeFile(t, filepath.Join(root, "packages", "demo", "demo.spec"))
+	if err := os.MkdirAll(filepath.Join(root, "SPECS"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("../packages/demo/demo.spec", filepath.Join(root, "SPECS", "demo.spec")); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := Discover(root)
+	if err != nil {
+		t.Fatalf("Discover: %v", err)
+	}
+	want := []Package{
+		{Source: "demo", SpecPath: "packages/demo/demo.spec", SourceDir: "packages/demo/sources", Layout: LayoutPackage},
 	}
 	for i := range got {
 		got[i].SpecPath = relativeToRoot(t, root, got[i].SpecPath)

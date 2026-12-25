@@ -368,3 +368,14 @@ EOF
 @test "the bootstrap script contains no ssh or scp usage" {
     ! grep -qE '(^|[^[:alnum:]_])(ssh|scp)([^[:alnum:]_]|$)' "$MQL_BOOTSTRAP"
 }
+
+@test "dry-run resolves specs from the package layout without SPECS" {
+    rm -f "$MQL_STAGE_SPECS/linux-api-headers.spec"
+    rmdir "$MQL_STAGE_SPECS"
+    mkdir -p "$W/stage/packages/linux-api-headers"
+    printf 'Name:           linux-api-headers\nVersion:        6.17.9\n' \
+        >"$W/stage/packages/linux-api-headers/linux-api-headers.spec"
+    run_script --dry-run
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"dry run complete"* ]]
+}

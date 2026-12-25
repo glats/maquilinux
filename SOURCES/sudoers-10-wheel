@@ -1,1 +1,1 @@
-%wheel ALL=(ALL:ALL) ALL
+../packages/sudo/sources/sudoers-10-wheel

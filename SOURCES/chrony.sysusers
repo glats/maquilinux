@@ -1,2 +1,1 @@
-# chrony NTP daemon user
-u chrony - "chrony" /var/lib/chrony /usr/sbin/nologin
+../packages/chrony/sources/chrony.sysusers

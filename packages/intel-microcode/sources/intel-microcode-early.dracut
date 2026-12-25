@@ -1,0 +1,3 @@
+# Intel microcode early loading via dracut
+# This file is installed as /etc/dracut.conf.d/99-intel-microcode.conf
+early_microcode=yes

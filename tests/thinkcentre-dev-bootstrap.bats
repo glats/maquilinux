@@ -831,3 +831,12 @@ EOF
     [[ "$output" != *"alpha-doc-2-1.noarch.rpm"* ]]
     [[ "$output" != *"beta-1-1.x86_64.rpm"* ]]
 }
+
+@test "status resolves specs from the package layout" {
+    mkdir -p "$W/packages/alpha"
+    mv "$W/SPECS/alpha.spec" "$W/packages/alpha/alpha.spec"
+    run_script --phase status
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"bootstrap progress"* ]]
+    [[ "$output" != *"no-spec"* ]]
+}

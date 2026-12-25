@@ -21,12 +21,19 @@ packages/<source>/sources/<file>
 ## Legacy compatibility window
 
 The current `SPECS/<source>.spec` and flat `SOURCES/` paths remain readable while
-packages migrate. `internal/pkgfs` resolves both layouts and rejects a source
-that exists in both, preventing drift between duplicate specs.
+packages migrate. The migration leaves them as compatibility symlinks to the
+canonical files in `packages/<source>/`, so existing `mql` commands and tests
+continue to work. `internal/pkgfs` accepts these aliases as the package layout
+and rejects a source that has two independent spec files, preventing drift.
+
+Shell consumers resolve `packages/<source>/<source>.spec` first and fall back to
+`SPECS/` through `lib/common.sh` helpers. Local source lookups check
+`packages/<source>/sources/` before `SOURCES/`; new downloads go to the package
+directory and add a compatibility symlink under `SOURCES/`.
 
 Migration moves a spec and its local sources together. The resulting RPM must
-keep the same files, metadata and dependencies; the flat paths are removed only
-after the inventory and graph checks pass on the package layout.
+keep the same files, metadata and dependencies; the compatibility symlinks are
+removed only after the inventory and graph checks pass on the package layout.
 
 ## Resolver commands
 

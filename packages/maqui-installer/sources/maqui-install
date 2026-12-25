@@ -1,0 +1,839 @@
+#!/bin/bash
+# maqui-install - install Maqui Linux from the live image onto a disk.
+#
+# Exit codes: 0 ok, 1 failure, 2 usage/config error, 3 safety refusal.
+set -euo pipefail
+
+SYSFS_ROOT=${MAQUI_SYSFS_ROOT:-/sys}
+LIVE_MOUNT=${MAQUI_LIVE_MOUNT:-/run/initramfs/live}
+TARGET=${MAQUI_TARGET:-/mnt/maqui-target}
+PROC_CMDLINE=${MAQUI_PROC_CMDLINE:-/proc/cmdline}
+SOURCE_ROOT=${MAQUI_SOURCE_ROOT:-/}
+
+MIN_DISK_BYTES=$((8 * 1024 * 1024 * 1024))
+MAPPER_NAME=maqui-root
+GUID_BIOS_BOOT=21686148-6449-6E6F-744E-656564454649
+GUID_ESP=C12A7328-F81F-11D2-BA4B-00A0C93EC93B
+GUID_ROOT=4F68BCE3-E8CD-4DB1-96E7-FBCAF984B709
+GUID_LINUX=0FC63DAF-8483-4772-8E79-3D69D8477DE4
+GUID_LUKS=CA7D7CCB-63ED-4C53-861C-1742536059CC
+BTRFS_OPTS=compress=zstd:1,noatime
+FLATHUB_URL=https://dl.flathub.org/repo/flathub.flatpakrepo
+
+DRY=0
+MODE=install
+CONFIG_FILE=
+OPT_DISK=
+OPT_EXEC=
+OPT_REINSTALL_BL=0
+OPT_ROOT=
+LSBLK=
+FW=
+ROOT_DEV=
+LUKS_OPEN=0
+MOUNTS=()
+TMPFILES=()
+
+declare -A CFG=(
+    [DISK]=""
+    [YES_WIPE]=""
+    [FIRMWARE]=auto
+    [FS]=ext4
+    [ENCRYPT]=no
+    [LUKS_PASSPHRASE_FILE]=""
+    [HOSTNAME]=maqui
+    [TIMEZONE]=UTC
+    [KEYMAP]=us
+    [LANG]=C.UTF-8
+    [ROOT_PASSWORD_HASH]=""
+    [USER_NAME]=""
+    [USER_PASSWORD_HASH]=""
+    [ZRAM]=yes
+    [SSHD]=no
+    [NTP]=yes
+    [FLATPAK]=no
+    [SERIAL_CONSOLE]=no
+    [PROBE_SCRIPT]=""
+    [POWEROFF]=no
+)
+
+usage() {
+    cat <<'EOF'
+Usage:
+  maqui-install [--dry-run]                         interactive install
+  maqui-install --config FILE [--dry-run]           unattended install
+  maqui-install --rescue --disk DISK [--config FILE] [--dry-run]
+                [--exec CMD | --reinstall-bootloader]
+  maqui-install --strip-live-files --root DIR [--dry-run]
+
+Exit codes: 0 ok, 1 failure, 2 usage or config error, 3 safety refusal.
+Test overrides: MAQUI_SYSFS_ROOT MAQUI_LIVE_MOUNT MAQUI_TARGET
+                MAQUI_PROC_CMDLINE MAQUI_SOURCE_ROOT
+EOF
+}
+
+die() {
+    printf 'maqui-install: %s\n' "$2" >&2
+    exit "$1"
+}
+
+say() {
+    printf '%s\n' "$*"
+}
+
+warn() {
+    printf 'maqui-install: warning: %s\n' "$*" >&2
+}
+
+run_rc() {
+    if ((DRY)); then
+        printf 'DRY: %s\n' "$*"
+        return 0
+    fi
+    printf '+ %s\n' "$*" >&2
+    "$@"
+}
+
+run() {
+    run_rc "$@" || die 1 "command failed: $*"
+}
+
+run_soft() {
+    run_rc "$@" || true
+}
+
+# run_in DATA CMD...: like run, with DATA on the command's stdin (never printed)
+run_in() {
+    local data=$1
+    shift
+    if ((DRY)); then
+        printf 'DRY: %s\n' "$*"
+        return 0
+    fi
+    printf '+ %s\n' "$*" >&2
+    "$@" <<<"$data" || die 1 "command failed: $*"
+}
+
+# put PATH [MODE]: write stdin to PATH
+put() {
+    local path=$1 mode=${2:-0644}
+    if ((DRY)); then
+        printf 'DRY: write %s\n' "$path"
+        cat >/dev/null
+        return 0
+    fi
+    mkdir -p "$(dirname "$path")" || die 1 "cannot create directory for $path"
+    cat >"$path" || die 1 "cannot write $path"
+    chmod "$mode" "$path" || die 1 "cannot chmod $path"
+}
+
+unmount_all() {
+    local r=run i
+    [[ ${1:-} == soft ]] && r=run_soft
+    for ((i = ${#MOUNTS[@]} - 1; i >= 0; i--)); do
+        "$r" umount -R "${MOUNTS[i]}"
+    done
+    MOUNTS=()
+    if ((LUKS_OPEN)); then
+        "$r" cryptsetup close "$MAPPER_NAME"
+        LUKS_OPEN=0
+    fi
+}
+
+on_exit() {
+    local rc=$?
+    trap - EXIT
+    set +e
+    if ((${#MOUNTS[@]} > 0 || LUKS_OPEN)); then
+        warn "cleaning up mounts"
+        unmount_all soft
+    fi
+    ((${#TMPFILES[@]} > 0)) && rm -f "${TMPFILES[@]}"
+    ((rc > 3)) && rc=1
+    exit "$rc"
+}
+trap on_exit EXIT
+
+is_yes_no() {
+    [[ $1 == yes || $1 == no ]]
+}
+
+load_config() {
+    local file=$1 line key val
+    local -a lines
+    [[ -r $file ]] || die 2 "cannot read config file: $file"
+    mapfile -t lines <"$file"
+    for line in "${lines[@]}"; do
+        line=${line#"${line%%[![:space:]]*}"}
+        line=${line%"${line##*[![:space:]]}"}
+        [[ -z $line || $line == '#'* ]] && continue
+        [[ $line =~ ^([A-Z_]+)=(.*)$ ]] || die 2 "malformed config line: $line"
+        key=${BASH_REMATCH[1]}
+        val=${BASH_REMATCH[2]}
+        [[ -v CFG[$key] ]] || die 2 "unknown config key: $key"
+        if [[ ${#val} -ge 2 && $val == \"*\" ]]; then
+            val=${val:1:${#val}-2}
+        fi
+        CFG[$key]=$val
+    done
+}
+
+validate_config() {
+    local k
+    [[ -z ${CFG[DISK]} || ${CFG[DISK]} =~ ^/dev/[A-Za-z0-9._/-]+$ ]] || die 2 "invalid DISK: ${CFG[DISK]}"
+    case ${CFG[FIRMWARE]} in auto | bios | uefi) ;; *) die 2 "FIRMWARE must be auto, bios or uefi" ;; esac
+    case ${CFG[FS]} in ext4 | btrfs) ;; *) die 2 "FS must be ext4 or btrfs" ;; esac
+    for k in ENCRYPT ZRAM SSHD NTP FLATPAK SERIAL_CONSOLE POWEROFF; do
+        is_yes_no "${CFG[$k]}" || die 2 "$k must be yes or no"
+    done
+    [[ ${CFG[HOSTNAME]} =~ ^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$ ]] || die 2 "invalid HOSTNAME"
+    [[ ${CFG[TIMEZONE]} =~ ^[A-Za-z0-9_+/-]+$ && ${CFG[TIMEZONE]} != *..* ]] || die 2 "invalid TIMEZONE"
+    [[ ${CFG[KEYMAP]} =~ ^[A-Za-z0-9_.-]+$ ]] || die 2 "invalid KEYMAP"
+    [[ ${CFG[LANG]} =~ ^[A-Za-z0-9_.@-]+$ ]] || die 2 "invalid LANG"
+    [[ -z ${CFG[USER_NAME]} || ${CFG[USER_NAME]} =~ ^[a-z_][a-z0-9_-]{0,31}$ ]] || die 2 "invalid USER_NAME"
+    for k in ROOT_PASSWORD_HASH USER_PASSWORD_HASH; do
+        [[ -z ${CFG[$k]} || ${CFG[$k]} =~ ^[^[:space:]:]+$ ]] || die 2 "invalid $k"
+    done
+}
+
+validate_install() {
+    [[ -n ${CFG[DISK]} ]] || die 2 "DISK is required"
+    if [[ ${CFG[ENCRYPT]} == yes ]]; then
+        [[ -n ${CFG[LUKS_PASSPHRASE_FILE]} && -r ${CFG[LUKS_PASSPHRASE_FILE]} ]] ||
+            die 2 "ENCRYPT=yes needs a readable LUKS_PASSPHRASE_FILE"
+    fi
+    if [[ -n ${CFG[PROBE_SCRIPT]} && ! -f ${CFG[PROBE_SCRIPT]} ]]; then
+        die 2 "PROBE_SCRIPT not found: ${CFG[PROBE_SCRIPT]}"
+    fi
+    if [[ ${CFG[FLATPAK]} == yes && ! -x ${SOURCE_ROOT%/}/usr/bin/flatpak ]]; then
+        die 2 "FLATPAK=yes but flatpak is not present in the image to install"
+    fi
+    if [[ ! -f $LIVE_MOUNT/LiveOS/squashfs.img ]]; then
+        die 1 "live image not found: $LIVE_MOUNT/LiveOS/squashfs.img"
+    fi
+}
+
+resolve_firmware() {
+    case ${CFG[FIRMWARE]} in
+        auto)
+            if [[ -e $SYSFS_ROOT/firmware/efi ]]; then FW=uefi; else FW=bios; fi
+            ;;
+        *) FW=${CFG[FIRMWARE]} ;;
+    esac
+}
+
+load_lsblk() {
+    LSBLK=$(lsblk -nrbpo PATH,TYPE,SIZE,RO,PKNAME,MOUNTPOINT) || die 1 "lsblk failed"
+}
+
+disk_exists() {
+    awk -F'[ ]' -v d="$1" '$1 == d { f = 1 } END { exit !f }' <<<"$LSBLK"
+}
+
+# prints the reason a disk must not be wiped; prints nothing when it is eligible
+refusal_reason() {
+    local d=$1 type='' size='' ro='' src mounted
+    read -r type size ro < <(awk -F'[ ]' -v d="$d" '$1 == d { print $2, $3, $4; exit }' <<<"$LSBLK") || true
+    if [[ $type != disk ]]; then
+        echo "$d is not a disk (type: ${type:-unknown})"
+        return 0
+    fi
+    if [[ $ro == 1 ]]; then
+        echo "$d is read-only"
+        return 0
+    fi
+    if ((size < MIN_DISK_BYTES)); then
+        echo "$d is smaller than 8 GiB"
+        return 0
+    fi
+    src=$(findmnt -no SOURCE "$LIVE_MOUNT" 2>/dev/null || true)
+    src=${src%%\[*}
+    [[ $src == /dev/disk/* ]] && src=$(readlink -f "$src")
+    if [[ -n $src ]] && awk -F'[ ]' -v s="$src" -v d="$d" '
+        { pk[$1] = $5 }
+        END {
+            n = s
+            for (i = 0; n != "" && i < 16; i++) {
+                if (n == d) { f = 1; break }
+                n = pk[n]
+            }
+            exit !f
+        }' <<<"$LSBLK"; then
+        echo "$d holds the live medium ($src)"
+        return 0
+    fi
+    mounted=$(awk -F'[ ]' -v d="$d" '
+        { path[NR] = $1; pk[NR] = $5; mp[NR] = $6 }
+        END {
+            set[d] = 1
+            do {
+                ch = 0
+                for (i = 1; i <= NR; i++)
+                    if ((pk[i] in set) && !(path[i] in set)) { set[path[i]] = 1; ch = 1 }
+            } while (ch)
+            for (i = 1; i <= NR; i++)
+                if ((path[i] in set) && mp[i] != "") { print mp[i]; exit }
+        }' <<<"$LSBLK")
+    if [[ -n $mounted ]]; then
+        echo "$d or one of its partitions is mounted at $mounted"
+        return 0
+    fi
+}
+
+check_disk() {
+    local reason
+    disk_exists "$1" || die 2 "no such block device: $1"
+    reason=$(refusal_reason "$1")
+    [[ -z $reason ]] || die 3 "refusing to install: $reason"
+}
+
+part_path() {
+    if [[ ${CFG[DISK]} =~ [0-9]$ ]]; then
+        printf '%sp%s\n' "${CFG[DISK]}" "$1"
+    else
+        printf '%s%s\n' "${CFG[DISK]}" "$1"
+    fi
+}
+
+uuid_of() {
+    local u
+    if ((DRY)); then
+        printf '<uuid:%s>\n' "$1"
+        return 0
+    fi
+    u=$(blkid -s UUID -o value "$1") || die 1 "cannot read UUID of $1"
+    [[ -n $u ]] || die 1 "empty UUID for $1"
+    printf '%s\n' "$u"
+}
+
+ask() {
+    local ans
+    printf '%s [%s]: ' "$1" "$2" >&2
+    IFS= read -r ans || die 2 "input closed"
+    ANSWER=${ans:-$2}
+}
+
+ask_secret() {
+    local ans
+    printf '%s: ' "$1" >&2
+    IFS= read -rs ans || die 2 "input closed"
+    printf '\n' >&2
+    ANSWER=$ans
+}
+
+ask_new_secret() {
+    local a b
+    ask_secret "$1"
+    a=$ANSWER
+    ask_secret "$1 (again)"
+    b=$ANSWER
+    [[ $a == "$b" ]] || die 2 "passwords do not match"
+    ANSWER=$a
+}
+
+hash_password() {
+    local h
+    h=$(printf '%s' "$1" | openssl passwd -6 -stdin) || die 1 "openssl passwd failed"
+    printf '%s\n' "$h"
+}
+
+interactive_collect() {
+    local -a cands=()
+    local path size i choice pw f serial_default=no
+    local -i n
+
+    if [[ -z ${CFG[DISK]} ]]; then
+        mapfile -t cands < <(awk -F'[ ]' '$2 == "disk" { print $1, $3 }' <<<"$LSBLK")
+        local -a eligible=() sizes=()
+        for i in "${cands[@]}"; do
+            path=${i% *}
+            size=${i#* }
+            [[ -z $(refusal_reason "$path") ]] || continue
+            eligible+=("$path")
+            sizes+=("$size")
+        done
+        ((${#eligible[@]} > 0)) || die 3 "no eligible disk found"
+
+        printf 'Available disks:\n' >&2
+        for ((n = 0; n < ${#eligible[@]}; n++)); do
+            printf '  %d) %s  %d GiB\n' "$((n + 1))" "${eligible[n]}" "$((sizes[n] / 1073741824))" >&2
+        done
+        ask "Install to disk number" 1
+        choice=$ANSWER
+        if [[ ! $choice =~ ^[0-9]+$ ]] || ((choice < 1 || choice > ${#eligible[@]})); then
+            die 2 "invalid disk number: $choice"
+        fi
+        CFG[DISK]=${eligible[choice - 1]}
+    fi
+
+    ask "Root filesystem (ext4/btrfs)" "${CFG[FS]}"
+    CFG[FS]=$ANSWER
+    ask "Encrypt the root with LUKS2 (yes/no)" "${CFG[ENCRYPT]}"
+    CFG[ENCRYPT]=$ANSWER
+    if [[ ${CFG[ENCRYPT]} == yes ]]; then
+        ask_new_secret "LUKS passphrase"
+        f=$(
+            umask 077
+            mktemp "${TMPDIR:-/tmp}/maqui-luks.XXXXXX"
+        )
+        TMPFILES+=("$f")
+        printf '%s' "$ANSWER" >"$f"
+        CFG[LUKS_PASSPHRASE_FILE]=$f
+    fi
+    ask "Hostname" "${CFG[HOSTNAME]}"
+    CFG[HOSTNAME]=$ANSWER
+    ask "Timezone" "${CFG[TIMEZONE]}"
+    CFG[TIMEZONE]=$ANSWER
+    ask "Keymap" "${CFG[KEYMAP]}"
+    CFG[KEYMAP]=$ANSWER
+    ask "Locale (LANG)" "${CFG[LANG]}"
+    CFG[LANG]=$ANSWER
+    if [[ -r $PROC_CMDLINE ]] && grep -q 'console=ttyS' "$PROC_CMDLINE"; then
+        serial_default=yes
+    fi
+    ask "Serial console (yes/no)" "$serial_default"
+    CFG[SERIAL_CONSOLE]=$ANSWER
+
+    ask_new_secret "Root password"
+    [[ -n $ANSWER ]] || die 2 "the root password must not be empty"
+    CFG[ROOT_PASSWORD_HASH]=$(hash_password "$ANSWER")
+    ask "Create a user (name, empty for none)" ""
+    CFG[USER_NAME]=$ANSWER
+    if [[ -n ${CFG[USER_NAME]} ]]; then
+        ask_new_secret "Password for ${CFG[USER_NAME]}"
+        pw=$ANSWER
+        [[ -n $pw ]] || die 2 "the user password must not be empty"
+        CFG[USER_PASSWORD_HASH]=$(hash_password "$pw")
+    fi
+}
+
+confirm_wipe() {
+    local ans
+    printf 'ALL DATA ON %s WILL BE ERASED.\nType the full disk path to confirm: ' "${CFG[DISK]}" >&2
+    IFS= read -r ans || die 3 "no confirmation"
+    [[ $ans == "${CFG[DISK]}" ]] || die 3 "confirmation does not match; nothing was changed"
+}
+
+print_plan() {
+    local services=()
+    [[ ${CFG[ZRAM]} == yes ]] && services+=(maqui-zram)
+    [[ ${CFG[SSHD]} == yes ]] && services+=(sshd)
+    [[ ${CFG[NTP]} == yes ]] && services+=(chronyd)
+    say "PLAN: install Maqui Linux to ${CFG[DISK]} (all data on it will be erased)"
+    say "PLAN: firmware=$FW fs=${CFG[FS]} encrypt=${CFG[ENCRYPT]} serial_console=${CFG[SERIAL_CONSOLE]}"
+    say "PLAN: hostname=${CFG[HOSTNAME]} timezone=${CFG[TIMEZONE]} keymap=${CFG[KEYMAP]} lang=${CFG[LANG]}"
+    say "PLAN: user=${CFG[USER_NAME]:-none} services=${services[*]:-none} flatpak=${CFG[FLATPAK]}"
+}
+
+partition_disk() {
+    local script l
+    script="label: gpt
+size=1MiB, type=$GUID_BIOS_BOOT
+size=512MiB, type=$GUID_ESP"
+    if [[ ${CFG[ENCRYPT]} == yes ]]; then
+        script+="
+size=1GiB, type=$GUID_LINUX
+type=$GUID_LUKS"
+    else
+        script+="
+type=$GUID_ROOT"
+    fi
+    if ((DRY)); then
+        while IFS= read -r l; do
+            printf 'DRY-IN: %s\n' "$l"
+        done <<<"$script"
+    fi
+    run_in "$script" sfdisk --wipe always --wipe-partitions always "${CFG[DISK]}"
+    run partx -u "${CFG[DISK]}"
+    run udevadm settle
+}
+
+make_filesystems() {
+    run mkfs.vfat -F 32 -n MAQUI_ESP "$(part_path 2)"
+    if [[ ${CFG[ENCRYPT]} == yes ]]; then
+        run mkfs.ext4 -F -L MAQUI_BOOT "$(part_path 3)"
+        run cryptsetup luksFormat --type luks2 --batch-mode --key-file "${CFG[LUKS_PASSPHRASE_FILE]}" "$(part_path 4)"
+        run cryptsetup open --type luks2 --key-file "${CFG[LUKS_PASSPHRASE_FILE]}" "$(part_path 4)" "$MAPPER_NAME"
+        LUKS_OPEN=1
+        run udevadm settle
+        ROOT_DEV=/dev/mapper/$MAPPER_NAME
+    else
+        ROOT_DEV=$(part_path 3)
+    fi
+    if [[ ${CFG[FS]} == btrfs ]]; then
+        run mkfs.btrfs -f -L MAQUI_ROOT "$ROOT_DEV"
+    else
+        run mkfs.ext4 -F -L MAQUI_ROOT "$ROOT_DEV"
+    fi
+}
+
+mount_target() {
+    local sv
+    if ((!DRY)) && mountpoint -q "$TARGET"; then
+        die 1 "$TARGET is already a mount point"
+    fi
+    run mkdir -p "$TARGET"
+    if [[ ${CFG[FS]} == btrfs ]]; then
+        run mount "$ROOT_DEV" "$TARGET"
+        MOUNTS+=("$TARGET")
+        for sv in @ @home @var_log @snapshots; do
+            run btrfs subvolume create "$TARGET/$sv"
+        done
+        run umount "$TARGET"
+        MOUNTS=()
+        run mount -o "$BTRFS_OPTS,subvol=@" "$ROOT_DEV" "$TARGET"
+        MOUNTS+=("$TARGET")
+        run mkdir -p "$TARGET/home" "$TARGET/var/log" "$TARGET/.snapshots"
+        run mount -o "$BTRFS_OPTS,subvol=@home" "$ROOT_DEV" "$TARGET/home"
+        MOUNTS+=("$TARGET/home")
+        run mount -o "$BTRFS_OPTS,subvol=@var_log" "$ROOT_DEV" "$TARGET/var/log"
+        MOUNTS+=("$TARGET/var/log")
+        run mount -o "$BTRFS_OPTS,subvol=@snapshots" "$ROOT_DEV" "$TARGET/.snapshots"
+        MOUNTS+=("$TARGET/.snapshots")
+    else
+        run mount "$ROOT_DEV" "$TARGET"
+        MOUNTS+=("$TARGET")
+    fi
+    if [[ ${CFG[ENCRYPT]} == yes ]]; then
+        run mkdir -p "$TARGET/boot"
+        run mount "$(part_path 3)" "$TARGET/boot"
+        MOUNTS+=("$TARGET/boot")
+    fi
+    run mkdir -p "$TARGET/boot/efi"
+    run mount "$(part_path 2)" "$TARGET/boot/efi"
+    MOUNTS+=("$TARGET/boot/efi")
+}
+
+strip_live_files() {
+    local root=$1 list line verb path
+    local -a lines
+    list=$root/etc/maqui-live.files
+    [[ -f $list ]] || die 1 "live file list not found: $list"
+    mapfile -t lines <"$list"
+    for line in "${lines[@]}"; do
+        line=${line#"${line%%[![:space:]]*}"}
+        line=${line%"${line##*[![:space:]]}"}
+        [[ -z $line || $line == '#'* ]] && continue
+        verb=${line%% *}
+        path=${line#* }
+        [[ $path == /?* && /$path/ != */../* ]] || die 1 "invalid path in $list: $line"
+        case $verb in
+            rm) run rm -rf "$root$path" ;;
+            restore)
+                [[ -e $root$path.maqui-live-orig || -L $root$path.maqui-live-orig ]] ||
+                    die 1 "nothing to restore for $path"
+                run mv -f "$root$path.maqui-live-orig" "$root$path"
+                ;;
+            *) die 1 "unknown record in $list: $line" ;;
+        esac
+    done
+}
+
+unpack_image() {
+    run unsquashfs -f -d "$TARGET" "$LIVE_MOUNT/LiveOS/squashfs.img"
+    if ((DRY)); then
+        say "DRY: maqui-install --strip-live-files --root $TARGET"
+    else
+        strip_live_files "$TARGET"
+    fi
+}
+
+bind_mounts() {
+    local d
+    for d in dev proc sys run; do
+        run mount --rbind "/$d" "$TARGET/$d"
+        MOUNTS+=("$TARGET/$d")
+        run mount --make-rslave "$TARGET/$d"
+    done
+    if [[ $FW == uefi ]] && ! mountpoint -q "$TARGET/sys/firmware/efi/efivars" 2>/dev/null; then
+        run mount -t efivarfs efivarfs "$TARGET/sys/firmware/efi/efivars"
+        MOUNTS+=("$TARGET/sys/firmware/efi/efivars")
+    fi
+}
+
+write_system_files() {
+    local root_uuid esp_uuid boot_uuid luks_uuid opts
+    root_uuid=$(uuid_of "$ROOT_DEV")
+    esp_uuid=$(uuid_of "$(part_path 2)")
+    {
+        if [[ ${CFG[FS]} == btrfs ]]; then
+            printf 'UUID=%s / btrfs %s,subvol=@ 0 0\n' "$root_uuid" "$BTRFS_OPTS"
+            printf 'UUID=%s /home btrfs %s,subvol=@home 0 0\n' "$root_uuid" "$BTRFS_OPTS"
+            printf 'UUID=%s /var/log btrfs %s,subvol=@var_log 0 0\n' "$root_uuid" "$BTRFS_OPTS"
+            printf 'UUID=%s /.snapshots btrfs %s,subvol=@snapshots 0 0\n' "$root_uuid" "$BTRFS_OPTS"
+        else
+            printf 'UUID=%s / ext4 defaults,noatime 0 1\n' "$root_uuid"
+        fi
+        if [[ ${CFG[ENCRYPT]} == yes ]]; then
+            boot_uuid=$(uuid_of "$(part_path 3)")
+            printf 'UUID=%s /boot ext4 defaults 0 2\n' "$boot_uuid"
+        fi
+        printf 'UUID=%s /boot/efi vfat umask=0077 0 2\n' "$esp_uuid"
+    } | put "$TARGET/etc/fstab"
+
+    opts=
+    if [[ ${CFG[ENCRYPT]} == yes ]]; then
+        luks_uuid=$(uuid_of "$(part_path 4)")
+        printf '%s UUID=%s none luks\n' "$MAPPER_NAME" "$luks_uuid" | put "$TARGET/etc/crypttab"
+        opts="rd.luks.uuid=$luks_uuid"
+    fi
+    if [[ ${CFG[SERIAL_CONSOLE]} == yes ]]; then
+        opts+="${opts:+ }console=tty0 console=ttyS0,115200"
+    fi
+
+    printf '%s\n' "${CFG[HOSTNAME]}" | put "$TARGET/etc/hostname"
+    printf 'hostname="%s"\n' "${CFG[HOSTNAME]}" | put "$TARGET/etc/conf.d/hostname"
+    run ln -sf "/usr/share/zoneinfo/${CFG[TIMEZONE]}" "$TARGET/etc/localtime"
+    printf 'keymap="%s"\n' "${CFG[KEYMAP]}" | put "$TARGET/etc/conf.d/keymaps"
+    printf 'LANG=%s\n' "${CFG[LANG]}" | put "$TARGET/etc/locale.conf"
+    printf 'export LANG=%s\n' "${CFG[LANG]}" | put "$TARGET/etc/profile.d/maqui-locale.sh" 0755
+
+    {
+        printf 'GRUB_TIMEOUT=5\n'
+        printf 'GRUB_DISTRIBUTOR="Maqui Linux"\n'
+        printf 'GRUB_DISABLE_OS_PROBER=true\n'
+        printf 'GRUB_CMDLINE_LINUX="%s"\n' "$opts"
+        if [[ ${CFG[SERIAL_CONSOLE]} == yes ]]; then
+            printf 'GRUB_TERMINAL="console serial"\n'
+            printf 'GRUB_SERIAL_COMMAND="serial --unit=0 --speed=115200"\n'
+        fi
+    } | put "$TARGET/etc/default/grub"
+}
+
+setup_accounts() {
+    local g groups=wheel
+    if [[ -n ${CFG[ROOT_PASSWORD_HASH]} ]]; then
+        run_in "root:${CFG[ROOT_PASSWORD_HASH]}" chroot "$TARGET" chpasswd -e
+    else
+        warn "ROOT_PASSWORD_HASH is empty; the root password is left as shipped in the image"
+    fi
+    [[ -n ${CFG[USER_NAME]} ]] || return 0
+    for g in audio video input; do
+        if getent group "$g" >/dev/null; then groups+=,$g; fi
+    done
+    run chroot "$TARGET" useradd -m -s /bin/bash -G "$groups" "${CFG[USER_NAME]}"
+    if [[ -n ${CFG[USER_PASSWORD_HASH]} ]]; then
+        run_in "${CFG[USER_NAME]}:${CFG[USER_PASSWORD_HASH]}" chroot "$TARGET" chpasswd -e
+    else
+        warn "USER_PASSWORD_HASH is empty; ${CFG[USER_NAME]} has no password"
+    fi
+}
+
+enable_services() {
+    [[ ${CFG[ZRAM]} == yes ]] && run chroot "$TARGET" rc-update add maqui-zram boot
+    [[ ${CFG[SSHD]} == yes ]] && run chroot "$TARGET" rc-update add sshd default
+    [[ ${CFG[NTP]} == yes ]] && run chroot "$TARGET" rc-update add chronyd default
+    if [[ ${CFG[FLATPAK]} == yes ]]; then
+        run chroot "$TARGET" flatpak remote-add --system --if-not-exists flathub "$FLATHUB_URL"
+    fi
+    if [[ -n ${CFG[PROBE_SCRIPT]} ]]; then
+        run mkdir -p "$TARGET/etc/local.d"
+        run install -m 0755 "${CFG[PROBE_SCRIPT]}" "$TARGET/etc/local.d/90-maqui-probe.start"
+        run chroot "$TARGET" rc-update add local default
+    fi
+    local ver=''
+    if ((!DRY)); then
+        ver=$(sed -n 's/^VERSION_ID=//p' "$TARGET/etc/os-release" 2>/dev/null | tr -d '"' || true)
+    fi
+    {
+        printf 'version=%s\n' "${ver:-unknown}"
+        printf 'date=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+    } | put "$TARGET/etc/maqui-installed"
+}
+
+kernel_release() {
+    local k
+    if ((DRY)); then
+        printf '<kernel-release>\n'
+        return 0
+    fi
+    k=$(find "$TARGET/usr/lib/modules" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' 2>/dev/null | sort -V | tail -n1 || true)
+    [[ -n $k ]] || die 1 "no kernel found under $TARGET/usr/lib/modules"
+    printf '%s\n' "$k"
+}
+
+build_initramfs() {
+    local krel
+    local -a args=(--force --hostonly)
+    krel=$(kernel_release)
+    [[ ${CFG[ENCRYPT]} == yes ]] && args+=(--add crypt)
+    [[ ${CFG[FS]} == btrfs ]] && args+=(--add btrfs)
+    run chroot "$TARGET" dracut "${args[@]}" --kver "$krel" "/boot/initramfs-$krel.img"
+}
+
+install_bootloader() {
+    if [[ $FW == uefi ]]; then
+        run chroot "$TARGET" grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=maqui
+        run chroot "$TARGET" grub-install --target=x86_64-efi --efi-directory=/boot/efi --removable
+    else
+        run chroot "$TARGET" grub-install --target=i386-pc "${CFG[DISK]}"
+    fi
+    run chroot "$TARGET" grub-mkconfig -o /boot/grub/grub.cfg
+}
+
+need_cmds() {
+    local c
+    for c in "$@"; do
+        command -v "$c" >/dev/null || die 1 "required command not found: $c"
+    done
+}
+
+do_install() {
+    local -a need=(lsblk findmnt sfdisk partx udevadm mkfs.vfat mkfs.ext4 blkid mount umount
+        mountpoint unsquashfs chroot sync)
+    [[ ${CFG[FS]} == btrfs ]] && need+=(mkfs.btrfs btrfs)
+    [[ ${CFG[ENCRYPT]} == yes ]] && need+=(cryptsetup)
+    if ((!DRY)); then
+        [[ $(id -u) == 0 ]] || die 1 "must run as root"
+        need_cmds "${need[@]}"
+    fi
+
+    partition_disk
+    make_filesystems
+    mount_target
+    unpack_image
+    bind_mounts
+    write_system_files
+    setup_accounts
+    enable_services
+    build_initramfs
+    install_bootloader
+    unmount_all
+    run sync
+    [[ ${CFG[POWEROFF]} == yes ]] && run poweroff
+    return 0
+}
+
+do_rescue() {
+    local fstype='' encrypted=0 rc=0 d
+    local ropts=()
+    disk_exists "${CFG[DISK]}" || die 2 "no such block device: ${CFG[DISK]}"
+    [[ $(awk -F'[ ]' -v d="${CFG[DISK]}" '$1 == d { print $2 }' <<<"$LSBLK") == disk ]] ||
+        die 2 "${CFG[DISK]} is not a disk"
+    if ((!DRY)); then
+        [[ $(id -u) == 0 ]] || die 1 "must run as root"
+        need_cmds chroot mount umount blkid
+    fi
+
+    if [[ $(blkid -s TYPE -o value "$(part_path 4)" 2>/dev/null || true) == crypto_LUKS ]]; then
+        encrypted=1
+        if [[ -n ${CFG[LUKS_PASSPHRASE_FILE]} ]]; then
+            run cryptsetup open --type luks2 --key-file "${CFG[LUKS_PASSPHRASE_FILE]}" "$(part_path 4)" "$MAPPER_NAME"
+        else
+            run cryptsetup open --type luks2 "$(part_path 4)" "$MAPPER_NAME"
+        fi
+        LUKS_OPEN=1
+        run udevadm settle
+    fi
+
+    fstype=$(blkid -s TYPE -o value -L MAQUI_ROOT 2>/dev/null || true)
+    [[ $fstype == btrfs ]] && ropts=(-o "$BTRFS_OPTS,subvol=@")
+    run mkdir -p "$TARGET"
+    run mount "${ropts[@]}" LABEL=MAQUI_ROOT "$TARGET"
+    MOUNTS+=("$TARGET")
+    if ((encrypted)); then
+        run mount LABEL=MAQUI_BOOT "$TARGET/boot"
+        MOUNTS+=("$TARGET/boot")
+    fi
+    run mkdir -p "$TARGET/boot/efi"
+    run mount LABEL=MAQUI_ESP "$TARGET/boot/efi"
+    MOUNTS+=("$TARGET/boot/efi")
+    bind_mounts
+
+    if [[ -n $OPT_EXEC ]]; then
+        run_rc chroot "$TARGET" /bin/bash -c "$OPT_EXEC" || rc=$?
+    elif ((OPT_REINSTALL_BL)); then
+        install_bootloader
+    else
+        run_soft chroot "$TARGET" /bin/bash -l
+    fi
+
+    unmount_all
+    run sync
+    d=$rc
+    ((d == 0)) || die 1 "command in the rescue chroot exited with status $d"
+}
+
+parse_args() {
+    while (($# > 0)); do
+        case $1 in
+            --dry-run) DRY=1 ;;
+            --config | --disk | --exec | --root)
+                (($# >= 2)) || die 2 "$1 needs an argument"
+                case $1 in
+                    --config) CONFIG_FILE=$2 ;;
+                    --disk) OPT_DISK=$2 ;;
+                    --exec) OPT_EXEC=$2 ;;
+                    --root) OPT_ROOT=$2 ;;
+                esac
+                shift
+                ;;
+            --rescue) MODE=rescue ;;
+            --reinstall-bootloader) OPT_REINSTALL_BL=1 ;;
+            --strip-live-files) MODE='strip' ;;
+            -h | --help)
+                usage
+                exit 0
+                ;;
+            *)
+                usage >&2
+                die 2 "unknown option: $1"
+                ;;
+        esac
+        shift
+    done
+
+    if [[ $MODE != rescue && ($OPT_REINSTALL_BL == 1 || -n $OPT_EXEC) ]]; then
+        die 2 "--exec and --reinstall-bootloader need --rescue"
+    fi
+    if [[ $MODE != strip && -n $OPT_ROOT ]]; then
+        die 2 "--root needs --strip-live-files"
+    fi
+    if [[ -n $OPT_EXEC && $OPT_REINSTALL_BL == 1 ]]; then
+        die 2 "--exec and --reinstall-bootloader are mutually exclusive"
+    fi
+    if [[ $MODE == strip && (-n $CONFIG_FILE || -n $OPT_DISK) ]]; then
+        die 2 "--strip-live-files takes only --root"
+    fi
+}
+
+main() {
+    parse_args "$@"
+
+    if [[ $MODE == strip ]]; then
+        [[ -n $OPT_ROOT ]] || die 2 "--strip-live-files needs --root DIR"
+        strip_live_files "$OPT_ROOT"
+        return 0
+    fi
+
+    [[ -z $CONFIG_FILE ]] || load_config "$CONFIG_FILE"
+    [[ -z $OPT_DISK ]] || CFG[DISK]=$OPT_DISK
+    validate_config
+
+    if [[ $MODE == rescue ]]; then
+        [[ -n ${CFG[DISK]} ]] || die 2 "--rescue needs --disk DISK"
+        load_lsblk
+        resolve_firmware
+        do_rescue
+        return 0
+    fi
+
+    load_lsblk
+    if [[ -n $CONFIG_FILE ]]; then
+        validate_install
+        check_disk "${CFG[DISK]}"
+        [[ ${CFG[YES_WIPE]} == "${CFG[DISK]}" ]] ||
+            die 3 "unattended install needs YES_WIPE=${CFG[DISK]}"
+    else
+        interactive_collect
+        validate_config
+        validate_install
+        check_disk "${CFG[DISK]}"
+    fi
+    resolve_firmware
+    print_plan
+    [[ -n $CONFIG_FILE ]] || confirm_wipe
+    do_install
+}
+
+main "$@"

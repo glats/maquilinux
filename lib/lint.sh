@@ -332,14 +332,12 @@ spec_arch_warnings() {
 }
 
 # lint_spec [--report] [spec...]
-# Defaults to SPECS/*.spec. Exit 1 on any violation unless --report.
+# Defaults to specs under packages/ and SPECS/. Exit 1 on any violation unless --report.
 lint_spec() {
     lint_parse_args "$@" || return 2
     local specs=("${LINT_FILES[@]}")
     if [[ ${#specs[@]} -eq 0 ]]; then
-        shopt -s nullglob
-        specs=("$MQL_PROJECT_ROOT"/SPECS/*.spec)
-        shopt -u nullglob
+        mapfile -t specs < <(mql_list_spec_files "$MQL_PROJECT_ROOT")
     fi
 
     # 26.4 -> m264; 26.10 -> m2610
@@ -371,11 +369,11 @@ lint_spec() {
 # ============================================================================
 # lint docs: repository paths cited in agent docs must exist
 #   DOC-PATH  a backticked repo path (agent_docs/, docs/, lib/, scripts/,
-#             SPECS/, SOURCES/, tests/, odd/, .github/) that does not exist.
-#             Globs and <placeholders> are skipped.
+#             packages/, SPECS/, SOURCES/, tests/, odd/, .github/) that does
+#             not exist. Globs and <placeholders> are skipped.
 # ============================================================================
 
-readonly LINT_DOC_ROOTS='(agent_docs|docs|lib|scripts|SPECS|SOURCES|tests|odd|\.github)/'
+readonly LINT_DOC_ROOTS='(agent_docs|docs|lib|scripts|packages|SPECS|SOURCES|tests|odd|\.github)/'
 
 # doc_violations <file>
 doc_violations() {
