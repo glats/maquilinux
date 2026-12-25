@@ -66,6 +66,7 @@ For the full CLI reference, see `agent_docs/mql-cli-reference.md`.
 
 Additional context:
 | `docs/DISTRO-IDENTITY.md` | Canonical distro definition (human reference) |
+| `docs/DISTRO-ARCHITECTURE.md` | Accepted and open distribution platform decisions |
 | `scripts/setup-runner.sh` | Self-hosted GitHub Actions runner setup |
 | `agent_docs/backup-flow.md` | Rootfs backup strategy |
 | `docs/agents/standalone-developer.md` | Download rootfs, local development |
