@@ -12,7 +12,7 @@
 #   - Workspace bind-mounted at $MQL_ROOTFS/merged/mnt/workspace
 #
 # Examples:
-#   ./run-in-chroot.sh rpmbuild -ba SPECS/bash.spec
+#   ./run-in-chroot.sh rpmbuild -ba packages/bash/bash.spec
 #   ./run-in-chroot.sh mql backup create pre-rust
 #   ./run-in-chroot.sh --preserve-env bash -c 'echo $HOME'
 

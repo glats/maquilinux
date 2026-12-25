@@ -134,7 +134,7 @@ COMMANDS:
   lint                  Policy checks
     fhs [rpm...]        Debian filesystem rules on built RPMs (default: RPMS/)
     spec [--report] [spec...]
-                        Maqui spec conventions (default: SPECS/*.spec)
+                        Maqui spec conventions (default: packages/<source>/<source>.spec)
     docs [--report] [file...]
                         Repository paths cited in docs must exist
     endpoints [--report] [file...]
@@ -225,7 +225,7 @@ show_status() {
 
     # Check specs
     local spec_count
-    spec_count=$(ls "$MQL_PROJECT_ROOT/SPECS/"*.spec 2>/dev/null | wc -l)
+    spec_count=$(mql_list_spec_files "$MQL_PROJECT_ROOT" | wc -l | tr -d ' ')
     log_info "Specs available: $spec_count"
 }
 

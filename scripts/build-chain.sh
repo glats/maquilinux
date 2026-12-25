@@ -6,7 +6,7 @@
 #   ./build-chain.sh --all [options]
 #
 # Options:
-#   --all           - Build all specs found in SPECS/ directory
+#   --all           - Build all specs found in packages/ (legacy SPECS/ fallback)
 #   --resume        - Resume from last failed spec (requires state file)
 #   --state-file    - Specify custom state file (default: .build-chain-state)
 #   --skip-failed   - Skip previously failed specs and continue
@@ -31,7 +31,6 @@ set -euo pipefail
 # Configuration
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(dirname "$SCRIPT_DIR")"
-SPECS_DIR="$PROJECT_ROOT/SPECS"
 DEFAULT_STATE_FILE="$PROJECT_ROOT/.build-chain-state"
 LOG_DIR="$PROJECT_ROOT/logs"
 
@@ -144,7 +143,7 @@ Usage:
   ./build-chain.sh --all [options]
 
 Options:
-  --all           Build all specs found in SPECS/ directory
+  --all           Build all specs found in packages/ (legacy SPECS/ fallback)
   --resume        Resume from last failed spec (requires state file)
   --skip-failed   Skip previously failed specs and continue
   --continue      Skip specs with existing RPMs (alias: --skip-built)
@@ -203,15 +202,16 @@ JSON Output Format:
 EOF
 }
 
-# Collect all spec names from SPECS/ directory
+# Collect all spec names from packages/ with legacy SPECS/ fallback
 collect_all_specs() {
     local specs=()
-    for spec_file in "$SPECS_DIR"/*.spec; do
-        [[ -f "$spec_file" ]] || continue
+    local spec_file
+    while IFS= read -r spec_file; do
+        [[ -n "$spec_file" ]] || continue
         specs+=("$(basename "$spec_file" .spec)")
-    done
+    done < <(mql_list_spec_files "$PROJECT_ROOT")
     if [[ ${#specs[@]} -eq 0 ]]; then
-        log_error "No spec files found in $SPECS_DIR"
+        log_error "No spec files found in packages/ or SPECS/"
         exit 1
     fi
     # Join with commas
@@ -231,9 +231,9 @@ parse_specs() {
 # Verify spec files exist
 verify_specs() {
     local missing=()
+    local spec spec_file
     for spec in "${SPECS_ARRAY[@]}"; do
-        local spec_file="$SPECS_DIR/${spec}.spec"
-        if [[ ! -f "$spec_file" ]]; then
+        if ! spec_file="$(mql_spec_file "$spec" "$PROJECT_ROOT")"; then
             missing+=("$spec")
         fi
     done
@@ -241,7 +241,7 @@ verify_specs() {
     if [[ ${#missing[@]} -gt 0 ]]; then
         log_error "Missing spec files:"
         for spec in "${missing[@]}"; do
-            echo "  - $SPECS_DIR/${spec}.spec" >&2
+            echo "  - packages/${spec}/${spec}.spec (or SPECS/${spec}.spec)" >&2
         done
         exit 1
     fi
@@ -358,7 +358,12 @@ fetch_sources() {
 }
 
 install_build_requires() {
-    local spec_path="/mnt/workspace/SPECS/$1.spec" command
+    local host_spec spec_path command
+    host_spec="$(mql_spec_file "$1" "$PROJECT_ROOT")" || {
+        log_error "Missing spec file for $1"
+        return 1
+    }
+    spec_path="/mnt/workspace/${host_spec#"$PROJECT_ROOT"/}"
     command="$(cat <<'EOF'
 set -eu
 export LC_ALL=C
@@ -419,8 +424,12 @@ $command"
 heal_spec() {
     local spec="$1"
     local log_file="$2"
-    local spec_file="$SPECS_DIR/${spec}.spec"
+    local spec_file
     local healed=false
+    spec_file="$(mql_spec_file "$spec" "$PROJECT_ROOT")" || {
+        log_error "Missing spec file for $spec"
+        return 1
+    }
 
     log_info "Analyzing failure for $spec..."
 
@@ -720,15 +729,15 @@ print_summary() {
 
     if [[ $failed -gt 0 ]]; then
         log_error "Some builds failed! To resume:"
-        log_error "  ./build-chain.sh SPECS --resume"
+        log_error "  ./build-chain.sh spec1,spec2 --resume"
         log_error "To skip failed and continue:"
-        log_error "  ./build-chain.sh SPECS --skip-failed"
+        log_error "  ./build-chain.sh spec1,spec2 --skip-failed"
         return 1
     fi
 
     if [[ $pending -gt 0 ]]; then
         log_warn "Some specs still pending. To resume:"
-        log_warn "  ./build-chain.sh SPECS --resume"
+        log_warn "  ./build-chain.sh spec1,spec2 --resume"
         return 1
     fi
 

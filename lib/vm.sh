@@ -141,12 +141,16 @@ mql_test_verify() {
 
     local failed=0
 
-    # Check no LFS references in spec files
-    log_info "Check: no linuxfromscratch.org references in SPECS/"
-    local lfs_refs
-    lfs_refs="$(grep -rl "linuxfromscratch.org" "$MQL_PROJECT_ROOT/SPECS/" 2>/dev/null | wc -l)"
+    # Check no LFS references in package spec files
+    log_info "Check: no linuxfromscratch.org references in specs"
+    local lfs_refs=0 spec_file
+    while IFS= read -r spec_file; do
+        if grep -q "linuxfromscratch.org" "$spec_file" 2>/dev/null; then
+            lfs_refs=$((lfs_refs + 1))
+        fi
+    done < <(mql_list_spec_files "$MQL_PROJECT_ROOT")
     if [[ "$lfs_refs" -eq 0 ]]; then
-        log_ok "No LFS references in SPECS/"
+        log_ok "No LFS references in specs"
     else
         log_warn "Found $lfs_refs spec(s) referencing linuxfromscratch.org"
     fi
@@ -169,14 +173,14 @@ mql_test_verify() {
         fi
     done
 
-    # Check SPECS/ directory
-    log_info "Check: SPECS/ directory"
+    # Check package spec files
+    log_info "Check: package spec files"
     local spec_count
-    spec_count="$(find "$MQL_PROJECT_ROOT/SPECS" -name "*.spec" 2>/dev/null | wc -l)"
+    spec_count="$(mql_list_spec_files "$MQL_PROJECT_ROOT" | wc -l | tr -d ' ')"
     if [[ "$spec_count" -gt 0 ]]; then
         log_ok "Specs found: $spec_count"
     else
-        log_error "No spec files found in SPECS/"
+        log_error "No spec files found in packages/ or SPECS/"
         ((failed++))
     fi
 

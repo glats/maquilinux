@@ -84,9 +84,15 @@ _stop_http() {
 trap '_stop_http' EXIT
 
 _ensure_fixture_inputs() {
-    local version src="$MQL_PROJECT_ROOT/SOURCES/$PROBE_NAME" tmp
-    if [[ ! -f "$MQL_PROJECT_ROOT/SPECS/$PROBE_NAME.spec" ]]; then
-        _run_cmd cp "$MQL_PROJECT_ROOT/tests/fixtures/specs/$PROBE_NAME.spec" "$MQL_PROJECT_ROOT/SPECS/$PROBE_NAME.spec"
+    local version src="$MQL_PROJECT_ROOT/SOURCES/$PROBE_NAME" tmp spec_file=""
+    if declare -F mql_spec_file >/dev/null 2>&1; then
+        spec_file="$(mql_spec_file "$PROBE_NAME" "$MQL_PROJECT_ROOT")" || spec_file=""
+    fi
+    if [[ -z "$spec_file" ]]; then
+        spec_file="$MQL_PROJECT_ROOT/packages/$PROBE_NAME/$PROBE_NAME.spec"
+        _run_cmd mkdir -p "$MQL_PROJECT_ROOT/packages/$PROBE_NAME" "$MQL_PROJECT_ROOT/SPECS"
+        _run_cmd cp "$MQL_PROJECT_ROOT/tests/fixtures/specs/$PROBE_NAME.spec" "$spec_file"
+        _run_cmd ln -sfn "../packages/$PROBE_NAME/$PROBE_NAME.spec" "$MQL_PROJECT_ROOT/SPECS/$PROBE_NAME.spec"
     fi
     for version in 1 2; do
         [[ ! -f "$src-$version.tar.gz" ]] || continue
@@ -106,7 +112,11 @@ _ensure_fixture_inputs() {
 _build_snapshot() {
     local name="$1" version="$2"
     local dir="$REPO_ROOT/upgrade-snapshots/$name/noarch/testing"
-    if compgen -G "$dir/$PROBE_NAME-$version-*.rpm" > /dev/null; then
+    local -a rpms=()
+    shopt -s nullglob
+    rpms=("$dir/$PROBE_NAME-$version-"*.rpm)
+    shopt -u nullglob
+    if [[ ${#rpms[@]} -gt 0 ]]; then
         echo "Reusing $PROBE_NAME $version already present in snapshot $name"
         return 0
     fi
@@ -115,9 +125,11 @@ _build_snapshot() {
     if ((DRY_RUN)); then
         echo "+ cp $MQL_PROJECT_ROOT/RPMS/noarch/$PROBE_NAME-$version-*.noarch.rpm $dir/"
     else
-        compgen -G "$MQL_PROJECT_ROOT/RPMS/noarch/$PROBE_NAME-$version-*.noarch.rpm" > /dev/null \
-            || _die "mql build left no $PROBE_NAME $version in RPMS/noarch"
-        cp "$MQL_PROJECT_ROOT/RPMS/noarch/$PROBE_NAME-$version-"*.noarch.rpm "$dir/"
+        shopt -s nullglob
+        rpms=("$MQL_PROJECT_ROOT/RPMS/noarch/$PROBE_NAME-$version-"*.noarch.rpm)
+        shopt -u nullglob
+        [[ ${#rpms[@]} -gt 0 ]] || _die "mql build left no $PROBE_NAME $version in RPMS/noarch"
+        cp "${rpms[@]}" "$dir/"
     fi
 }
 

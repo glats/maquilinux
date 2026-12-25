@@ -2,11 +2,11 @@
 # Tests for docs/go-builder.md: the Go builder proposal document.
 #
 # These are documentation checks, not Go code. The document proposes a Go
-# rewrite of the growing bash builder; this file only verifies that the
-# document exists, names its ten required sections in order, cites only real
-# repository paths (except the proposed cmd/ and internal/ trees, which must
-# be marked as proposed), lists at least six numbered decisions for the human,
-# and that the repository still contains no Go code.
+# rewrite of the growing bash builder and now describes the initial Go
+# implementation. This file verifies that the document exists, names its ten
+# required sections in order, cites real repository paths, marks remaining
+# proposed cmd/ and internal/ paths as proposed, lists at least six numbered
+# decisions for the human, and describes the Go code that now exists.
 
 setup() {
     ROOT="$(cd "$BATS_TEST_DIRNAME/.." && pwd)"
@@ -78,14 +78,21 @@ is_repo_path() {
 }
 
 @test "proposed cmd/ and internal/ paths are marked as proposed" {
-    local line bad=0
+    local line token bad=0
     while IFS= read -r line; do
-        if printf '%s\n' "$line" | grep -qE '`(cmd|internal)/'; then
-            if ! printf '%s\n' "$line" | grep -qi 'propos'; then
-                echo "proposed path not marked: $line" >&2
-                bad=1
-            fi
-        fi
+        printf '%s\n' "$line" | grep -qE '`(cmd|internal)/' || continue
+        printf '%s\n' "$line" | grep -qi 'propos' && continue
+        while IFS= read -r token; do
+            case "$token" in
+                cmd/*|internal/*)
+                    if [ ! -e "$ROOT/$token" ]; then
+                        echo "proposed path not marked: $line" >&2
+                        bad=1
+                        break
+                    fi
+                    ;;
+            esac
+        done < <(printf '%s\n' "$line" | grep -oE '`[^`]+`' | sed -e 's/^`//' -e 's/`$//')
     done < "$DOC"
     [ "$bad" -eq 0 ]
 }
@@ -97,8 +104,11 @@ is_repo_path() {
     [ "$n" -ge 6 ]
 }
 
-@test "the repository contains no go.mod and no .go files" {
-    local found
-    found="$(cd "$ROOT" && find . -path './.git' -prune -o \( -name go.mod -o -name '*.go' \) -print)"
-    [ -z "$found" ]
+@test "the repository contains Go code and the document describes it" {
+    [ -f "$ROOT/go.mod" ]
+    [ -f "$ROOT/cmd/maqui-build/main.go" ]
+    grep -qF '`internal/specinventory`' "$DOC"
+    grep -qF '`internal/specgraph`' "$DOC"
+    grep -qF '`internal/pkgfs`' "$DOC"
+    grep -qF '`cmd/maqui-build`' "$DOC"
 }

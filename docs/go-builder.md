@@ -36,13 +36,15 @@ are still proposed.
   `runner-model-doc`).
 - Not delivery of the binary to hosts (packaging and rollout are separate).
 - Not a new package manager, build system, or replacement for `rpmbuild`.
-- Not, in this document, any actual Go implementation.
+- Not the remaining Go port described here; only the initial static inventory, graph and package path resolver exist.
 
 ## Module layout
 
-The proposal splits the binary into one entry point plus five internal
-packages, each owning one seam of the current bash code. Each internal package
-is small and testable in isolation.
+The proposal splits the binary into one entry point plus five remaining
+internal packages, each owning one seam of the current bash code. The current
+implementation already covers `internal/specinventory`, `internal/specgraph`,
+`internal/pkgfs` and `cmd/maqui-build`; the packages below are still proposed
+and each is small and testable in isolation.
 
 | Proposed package | Owns | Replaces today |
 |------------------|------|----------------|
@@ -208,7 +210,8 @@ until the human chooses.
 6. **Go toolchain availability on the station and gate.** Options: a Go
    toolchain is already present on both, must be installed, or must be added to
    the chroot/runners. Recommendation: confirm and pin a toolchain on both the
-   worker station and the gate host before the first Go commit. **Undecided.**
+   worker station and the gate host now that the initial Go packages exist.
+   **Undecided.**
 
 ## Out of scope
 
@@ -216,5 +219,7 @@ until the human chooses.
   document does not change who runs what or with which privileges.
 - **Delivery of the binary to hosts** — packaging the binary into an RPM and
   distributing it to the builder host and runners is a separate effort.
-- **Any implementation** — this document proposes; it writes no `go.mod`, no
-  `.go` files, and no `cmd/` or `internal/` (proposed) source.
+- **The remaining Go implementation** — this document proposes the rest of the
+  port; the repository already contains `go.mod`, `cmd/maqui-build` and the
+  initial `internal/specinventory`, `internal/specgraph` and `internal/pkgfs`
+  packages.

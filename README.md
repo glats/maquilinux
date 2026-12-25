@@ -6,6 +6,8 @@ in an RPM spec file, giving us repeatable builds, a consistent filesystem
 ownership model, and a place to encode distribution-specific policy. The result
 is a 64-bit x86_64 system with i686 multilib support, managed entirely by
 RPM + DNF5, and initialized by OpenRC.
+Package definitions live in `packages/` with local sources beside each spec;
+`SPECS/` and `SOURCES/` remain compatibility symlinks during the migration.
 
 Rebuilding Maqui Linux from its own repository, and producing a bootable live
 ISO without relying on any external distribution, is a goal and not a proven
@@ -139,6 +141,7 @@ See `SPECS/SPEC_TEMPLATE.md` for the full Gen3 spec template.
 | `AGENTS.md` | Agent entry point and index of `agent_docs/` |
 | `DESIGN.md` | Maqui Uva palette, typography, website, and desktop branding |
 | `docs/DISTRO-ARCHITECTURE.md` | Accepted distro platform decisions, package layout, build queue and desktop order |
+| `docs/PACKAGE-LAYOUT.md` | Per-package spec and source layout, compatibility symlinks |
 | `web/README.md` | Hugo website and Sveltia CMS |
 | `agent_docs/build-workflow.md` | Spec to RPM pipeline |
 | `agent_docs/spec-conventions.md` | Spec format, release tag, multiarch, lint |
