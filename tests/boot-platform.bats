@@ -4,9 +4,9 @@
 
 setup() {
     ROOT="$(cd "$BATS_TEST_DIRNAME/.." && pwd)"
-    GRUB="$ROOT/SPECS/grub.spec"
-    LINUX="$ROOT/SPECS/linux.spec"
-    RELEASE="$ROOT/SPECS/maquilinux-release.spec"
+    GRUB="$ROOT/packages/grub/grub.spec"
+    LINUX="$ROOT/packages/linux/linux.spec"
+    RELEASE="$ROOT/packages/maquilinux-release/maquilinux-release.spec"
 }
 
 KERNEL_SYMBOLS=(

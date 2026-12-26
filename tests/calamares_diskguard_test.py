@@ -9,7 +9,7 @@ import unittest
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 FIX = ROOT / "tests" / "fixtures" / "calamares-diskguard"
 SPEC = importlib.util.spec_from_file_location(
-    "diskguard", ROOT / "SOURCES" / "calamares-maqui-diskguard.py"
+    "diskguard", ROOT / "packages" / "calamares" / "sources" / "calamares-maqui-diskguard.py"
 )
 guard = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(guard)

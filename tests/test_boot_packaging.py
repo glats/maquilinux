@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 class BootPackagingTests(unittest.TestCase):
     def test_udev_service_payload_and_lifecycle(self):
-        spec = (ROOT / "SPECS/udev.spec").read_text()
+        spec = (ROOT / "packages/udev/udev.spec").read_text()
         service = re.search(
             r"cat > %\{buildroot\}/etc/init\.d/udev << 'EOF'\n(.*?)\nEOF",
             spec,
@@ -92,8 +92,8 @@ class BootPackagingTests(unittest.TestCase):
                 self.assertEqual(trace.read_text().splitlines(), ["udevadm:control --exit"])
 
     def test_ca_package_owns_default_link_and_preserves_existing_paths(self):
-        ca = (ROOT / "SPECS/ca-certificates.spec").read_text()
-        release = (ROOT / "SPECS/maquilinux-release.spec").read_text()
+        ca = (ROOT / "packages/ca-certificates/ca-certificates.spec").read_text()
+        release = (ROOT / "packages/maquilinux-release/maquilinux-release.spec").read_text()
         self.assertIn(
             "ln -sv certs/ca-certificates.crt %{buildroot}/etc/ssl/cert.pem", ca
         )

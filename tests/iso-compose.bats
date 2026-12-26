@@ -15,7 +15,7 @@ setup() {
     mkdir -p "$PROJ/images/profiles"
     ln -s "$ROOT/lib" "$PROJ/lib"
     ln -s "$ROOT/scripts" "$PROJ/scripts"
-    ln -s "$ROOT/SOURCES" "$PROJ/SOURCES"
+    ln -s "$ROOT/packages" "$PROJ/packages"
     ln -s "$ROOT/images/live" "$PROJ/images/live"
     ln -s "$ROOT/images/live-mate" "$PROJ/images/live-mate"
     ln -s "$ROOT/images/services" "$PROJ/images/services"
@@ -615,7 +615,7 @@ ROOTFS_OUT() { echo "${MQL_OUT_DIR:-$PROJ/out}/maquilinux-26.4-rootfs-x86_64.tar
 }
 
 @test "the maqui-autorun init script is a valid shell script with the probe contract" {
-    f="$ROOT/SOURCES/maqui-autorun.initd"
+    f="$ROOT/packages/maqui-installer/sources/maqui-autorun.initd"
     sh -n "$f"
     head -1 "$f" | grep -q 'openrc-run'
     grep -q 'need localmount' "$f"

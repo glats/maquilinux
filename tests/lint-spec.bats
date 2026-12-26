@@ -118,7 +118,7 @@ spec_with_sections() {
 }
 
 @test "the repository specs pass the default scan" {
-    # No file arguments: `lint spec` scans SPECS/ of the project root.
+    # No file arguments: `lint spec` scans packages/ of the project root.
     run "$ROOT/mql" lint spec
     [ "$status" -eq 0 ]
     [[ "$output" == *"spec(s), 0 violation(s)"* ]]

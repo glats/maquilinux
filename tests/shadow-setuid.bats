@@ -1,7 +1,7 @@
 #!/usr/bin/env bats
 
 @test "Shadow's RPM manifest retains staged setuid bits without elevating account tools" {
-    local spec="$BATS_TEST_DIRNAME/../SPECS/shadow.spec"
+    local spec="$BATS_TEST_DIRNAME/../packages/shadow/shadow.spec"
     local top="$BATS_TEST_TMPDIR"
     mkdir "$top/bin" "$top/build"
     cat >"$top/bin/make" <<'EOF'

@@ -5,16 +5,15 @@
 
 setup() {
     ROOT="$(cd "$BATS_TEST_DIRNAME/.." && pwd)"
-    SPECS_DIR="$ROOT/SPECS"
-    SRC_DIR="$ROOT/SOURCES"
+    PACKAGES="$ROOT/packages"
     SPEC_NAMES="argon2 cryptsetup lzo btrfs-progs dosfstools efivar efibootmgr sudo openssh chrony maqui-zram maqui-installer"
 }
 
-spec_of() { echo "$SPECS_DIR/$1.spec"; }
+spec_of() { echo "$PACKAGES/$1/$1.spec"; }
 
 @test "every installer package spec exists" {
     for n in $SPEC_NAMES; do
-        [ -f "$(spec_of "$n")" ] || { echo "missing SPECS/$n.spec"; return 1; }
+        [ -f "$(spec_of "$n")" ] || { echo "missing packages/$n/$n.spec"; return 1; }
     done
 }
 
@@ -55,10 +54,10 @@ spec_of() { echo "$SPECS_DIR/$1.spec"; }
     done
 }
 
-@test "every local Source of an installer package spec exists in SOURCES" {
+@test "every local Source of an installer package spec exists in package sources" {
     for n in $SPEC_NAMES; do
         for f in $(sed -nE 's/^Source[0-9]*:[[:space:]]+([^:/[:space:]]+)$/\1/p' "$(spec_of "$n")"); do
-            [ -f "$SRC_DIR/$f" ] || { echo "$n: SOURCES/$f missing"; return 1; }
+            [ -f "$PACKAGES/$n/sources/$f" ] || { echo "$n: packages/$n/sources/$f missing"; return 1; }
         done
     done
 }
@@ -80,7 +79,7 @@ spec_of() { echo "$SPECS_DIR/$1.spec"; }
     done
 }
 
-@test "maqui-installer installs maqui-install and maqui-autorun from SOURCES" {
+@test "maqui-installer installs maqui-install and maqui-autorun from package sources" {
     s=$(spec_of maqui-installer)
     grep -qE '^Source[0-9]*:[[:space:]]+maqui-install$' "$s"
     grep -qE '^Source[0-9]*:[[:space:]]+maqui-autorun\.initd$' "$s"
@@ -97,14 +96,14 @@ spec_of() { echo "$SPECS_DIR/$1.spec"; }
     grep -qE '^Source[0-9]*:[[:space:]]+sudoers-10-wheel$' "$s"
     grep -qE '^%config\(noreplace\)[[:space:]]+%attr\(0440,[[:space:]]*root,[[:space:]]*root\)[[:space:]]+/etc/sudoers\.d/10-wheel$' "$s"
     grep -qE -- '--with-pam' "$s"
-    [ "$(cat "$SRC_DIR/sudoers-10-wheel")" = '%wheel ALL=(ALL:ALL) ALL' ]
+    [ "$(cat "$PACKAGES/sudo/sources/sudoers-10-wheel")" = '%wheel ALL=(ALL:ALL) ALL' ]
 }
 
 @test "openssh builds with PAM and generates host keys in start_pre" {
     s=$(spec_of openssh)
     grep -qE -- '--with-pam' "$s"
     grep -qE '^Source[0-9]*:[[:space:]]+sshd\.initd$' "$s"
-    awk '/^start_pre\(\)/,/^}/' "$SRC_DIR/sshd.initd" | grep -q 'ssh-keygen -A'
+    awk '/^start_pre\(\)/,/^}/' "$PACKAGES/openssh/sources/sshd.initd" | grep -q 'ssh-keygen -A'
 }
 
 @test "cryptsetup disables asciidoc and the ssh token" {
@@ -129,7 +128,7 @@ spec_of() { echo "$SPECS_DIR/$1.spec"; }
     s=$(spec_of chrony)
     grep -qE '^Source[0-9]*:[[:space:]]+chrony\.sysusers$' "$s"
     grep -q '^%{_sysusersdir}/chrony\.conf$' "$s"
-    grep -qE '^u[[:space:]]+chrony[[:space:]]' "$SRC_DIR/chrony.sysusers"
+    grep -qE '^u[[:space:]]+chrony[[:space:]]' "$PACKAGES/chrony/sources/chrony.sysusers"
 }
 
 @test "maqui-zram is noarch and ships its init script and config" {
@@ -146,7 +145,7 @@ spec_of() { echo "$SPECS_DIR/$1.spec"; }
 }
 
 @test "the zram init script creates, formats and activates a zstd device, and tears it down" {
-    f="$SRC_DIR/maqui-zram.initd"
+    f="$PACKAGES/maqui-zram/sources/maqui-zram.initd"
     grep -q 'modprobe zram' "$f"
     grep -q 'zramctl --find --size "\$size" --algorithm zstd' "$f"
     grep -q 'mkswap' "$f"
@@ -158,23 +157,23 @@ spec_of() { echo "$SPECS_DIR/$1.spec"; }
 }
 
 @test "the zram conf.d sets ZRAM_PERCENT=50" {
-    grep -qx 'ZRAM_PERCENT=50' "$SRC_DIR/maqui-zram.confd"
+    grep -qx 'ZRAM_PERCENT=50' "$PACKAGES/maqui-zram/sources/maqui-zram.confd"
 }
 
 @test "the zram size is MemTotal times ZRAM_PERCENT" {
-    f="$SRC_DIR/maqui-zram.initd"
+    f="$PACKAGES/maqui-zram/sources/maqui-zram.initd"
     grep -qE 'MemTotal' "$f"
     run grep -E 'size=.*ZRAM_PERCENT' "$f"
     [ "$status" -eq 0 ]
 }
 
 @test "every new OpenRC script is openrc-run and declares depend()" {
-    for f in sshd.initd chronyd.initd maqui-zram.initd; do
-        head -1 "$SRC_DIR/$f" | grep -qx '#!/usr/sbin/openrc-run' || { echo "$f: shebang"; return 1; }
-        grep -qE '^depend\(\)' "$SRC_DIR/$f" || { echo "$f: no depend()"; return 1; }
+    for f in openssh/sources/sshd.initd chrony/sources/chronyd.initd maqui-zram/sources/maqui-zram.initd; do
+        head -1 "$PACKAGES/$f" | grep -qx '#!/usr/sbin/openrc-run' || { echo "$f: shebang"; return 1; }
+        grep -qE '^depend\(\)' "$PACKAGES/$f" || { echo "$f: no depend()"; return 1; }
     done
 }
 
 @test "the chronyd init script runs chronyd as its command" {
-    grep -q 'command=.*chronyd' "$SRC_DIR/chronyd.initd"
+    grep -q 'command=.*chronyd' "$PACKAGES/chrony/sources/chronyd.initd"
 }

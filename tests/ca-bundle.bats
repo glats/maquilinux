@@ -52,7 +52,7 @@ assert_listed() {
 }
 
 @test "ca-certificates installs the CA bundle and the relative default link" {
-    spec="$ROOT/SPECS/ca-certificates.spec"
+    spec="$ROOT/packages/ca-certificates/ca-certificates.spec"
     run grep -qE 'install -vm 644 cacert\.pem %\{buildroot\}/etc/ssl/certs/ca-certificates\.crt' "$spec"
     [ "$status" -eq 0 ]
     # The default link must be relative so it stays valid under the /etc tree.
@@ -63,7 +63,7 @@ assert_listed() {
 }
 
 @test "ca-certificates creates both pki compatibility links" {
-    spec="$ROOT/SPECS/ca-certificates.spec"
+    spec="$ROOT/packages/ca-certificates/ca-certificates.spec"
     run grep -qE 'ln -sv /etc/ssl/certs/ca-certificates\.crt %\{buildroot\}/etc/pki/tls/certs/ca-bundle\.crt' "$spec"
     [ "$status" -eq 0 ]
     run grep -qE 'ln -sv /etc/ssl/certs/ca-certificates\.crt %\{buildroot\}/etc/pki/tls/certs/ca-bundle\.trust\.crt' "$spec"
@@ -71,7 +71,7 @@ assert_listed() {
 }
 
 @test "ca-certificates lists the bundle, the default link and both compat links in %files" {
-    mapfile -t paths < <(spec_files_paths "$ROOT/SPECS/ca-certificates.spec")
+    mapfile -t paths < <(spec_files_paths "$ROOT/packages/ca-certificates/ca-certificates.spec")
     [ "${#paths[@]}" -gt 0 ]
     for path in \
         /etc/ssl/certs/ca-certificates.crt \
@@ -83,23 +83,23 @@ assert_listed() {
     done
 }
 
-@test "the ca-certificates source is present in SOURCES" {
-    spec="$ROOT/SPECS/ca-certificates.spec"
+@test "the ca-certificates source is present in package sources" {
+    spec="$ROOT/packages/ca-certificates/ca-certificates.spec"
     source_url="$(sed -nE 's/^Source0:[[:space:]]*//p' "$spec" | head -1)"
     [ -n "$source_url" ]
     basename="${source_url##*/}"
     [ -n "$basename" ]
-    [ -f "$ROOT/SOURCES/$basename" ]
+    [ -f "$ROOT/packages/ca-certificates/sources/$basename" ]
 }
 
 @test "openssl builds with /etc/ssl as its openssldir" {
-    spec="$ROOT/SPECS/openssl.spec"
+    spec="$ROOT/packages/openssl/openssl.spec"
     run grep -qE -- '--openssldir=/etc/ssl([[:space:]]|$)' "$spec"
     [ "$status" -eq 0 ]
 }
 
 @test "curl is built with an explicit CA bundle and requires ca-certificates" {
-    spec="$ROOT/SPECS/curl.spec"
+    spec="$ROOT/packages/curl/curl.spec"
     run grep -qE -- '--with-ca-bundle=/etc/ssl/certs/ca-certificates\.crt' "$spec"
     [ "$status" -eq 0 ]
     run grep -qE '^Requires:[[:space:]]+ca-certificates[[:space:]]*$' "$spec"
@@ -107,13 +107,13 @@ assert_listed() {
 }
 
 @test "the release package requires ca-certificates" {
-    spec="$ROOT/SPECS/maquilinux-release.spec"
+    spec="$ROOT/packages/maquilinux-release/maquilinux-release.spec"
     run grep -qE '^Requires:[[:space:]]+ca-certificates[[:space:]]*$' "$spec"
     [ "$status" -eq 0 ]
 }
 
 @test "the CA bundle file list passes the FHS lint" {
-    mapfile -t paths < <(spec_files_paths "$ROOT/SPECS/ca-certificates.spec")
+    mapfile -t paths < <(spec_files_paths "$ROOT/packages/ca-certificates/ca-certificates.spec")
     [ "${#paths[@]}" -eq 9 ]
     for path in \
         /etc/ssl \
@@ -139,7 +139,7 @@ assert_listed() {
 }
 
 @test "curl.spec passes the spec lint" {
-    run "$ROOT/mql" lint spec "$ROOT/SPECS/curl.spec"
+    run "$ROOT/mql" lint spec "$ROOT/packages/curl/curl.spec"
     [ "$status" -eq 0 ]
     [[ "$output" == *"1 spec(s), 0 violation(s)"* ]]
 }

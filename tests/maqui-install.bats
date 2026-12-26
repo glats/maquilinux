@@ -1,11 +1,11 @@
 #!/usr/bin/env bats
-# Tests for SOURCES/maqui-install. Every external command is a PATH stub that
+# Tests for packages/maqui-installer/sources/maqui-install. Every external command is a PATH stub that
 # logs its argv (tests/fixtures/installer/stub); no real device, mount or key
 # material is ever touched.
 
 setup() {
     ROOT="$(cd "$BATS_TEST_DIRNAME/.." && pwd)"
-    INSTALL="$ROOT/SOURCES/maqui-install"
+    INSTALL="$ROOT/packages/maqui-installer/sources/maqui-install"
     FIX="$BATS_TEST_DIRNAME/fixtures/installer"
     T="$BATS_TEST_TMPDIR"
 

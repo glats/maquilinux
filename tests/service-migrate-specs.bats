@@ -14,7 +14,7 @@
 
 setup() {
     ROOT="$(cd "$BATS_TEST_DIRNAME/.." && pwd)"
-    SPECS_DIR="$ROOT/SPECS"
+    PACKAGES="$ROOT/packages"
     export MQL_RELEASEVER=26.4
 }
 
@@ -59,7 +59,7 @@ uses_service_macro() {
 
 @test "no spec calls rc-update or rc-service directly" {
     local spec name found offenders=""
-    for spec in "$SPECS_DIR"/*.spec; do
+    for spec in "$PACKAGES"/*/*.spec; do
         name="$(basename "$spec")"
         # The macros package documents the tools it replaces; it is the
         # single place allowed to name them.
@@ -80,7 +80,7 @@ uses_service_macro() {
 
 @test "maquilinux-release enables dhcpcd through the service macro" {
     local body
-    body="$(section_body "$SPECS_DIR/maquilinux-release.spec" post)"
+    body="$(section_body "$PACKAGES/maquilinux-release/maquilinux-release.spec" post)"
     [[ "$body" == *"%maqui_service_enable dhcpcd"* ]] || {
         echo "maquilinux-release.spec %post does not enable dhcpcd through the macro"
         return 1
@@ -89,8 +89,8 @@ uses_service_macro() {
 
 @test "dhcpcd disables its service on erase and restarts it on upgrade" {
     local preun postun
-    preun="$(section_body "$SPECS_DIR/dhcpcd.spec" preun)"
-    postun="$(section_body "$SPECS_DIR/dhcpcd.spec" postun)"
+    preun="$(section_body "$PACKAGES/dhcpcd/dhcpcd.spec" preun)"
+    postun="$(section_body "$PACKAGES/dhcpcd/dhcpcd.spec" postun)"
     [[ "$preun" == *"%maqui_service_disable dhcpcd"* ]] || {
         echo "dhcpcd.spec %preun does not disable dhcpcd through the macro"
         return 1
@@ -103,7 +103,7 @@ uses_service_macro() {
 
 @test "udev restarts its service on upgrade" {
     local postun
-    postun="$(section_body "$SPECS_DIR/udev.spec" postun)"
+    postun="$(section_body "$PACKAGES/udev/udev.spec" postun)"
     [[ "$postun" == *"%maqui_service_restart udev"* ]] || {
         echo "udev.spec %postun does not restart udev through the macro"
         return 1
@@ -112,7 +112,7 @@ uses_service_macro() {
 
 @test "every spec using a service macro requires the macros package" {
     local spec name missing=""
-    for spec in "$SPECS_DIR"/*.spec; do
+    for spec in "$PACKAGES"/*/*.spec; do
         name="$(basename "$spec")"
         uses_service_macro "$spec" || continue
         grep -qE '^BuildRequires:[[:space:]]*maquilinux-macros([[:space:]]|$)' "$spec" \

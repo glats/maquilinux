@@ -3,8 +3,8 @@
 
 setup() {
     ROOT="$(cd "$BATS_TEST_DIRNAME/.." && pwd)"
-    SPECS="$ROOT/SPECS"
-    SOURCES="$ROOT/SOURCES"
+    PACKAGES="$ROOT/packages"
+    CALAMARES_SOURCES="$PACKAGES/calamares/sources"
     IMAGES="$ROOT/images"
 }
 
@@ -84,7 +84,7 @@ NEW_SPECS=(
 
 @test "every new spec exists" {
     for spec in "${NEW_SPECS[@]}"; do
-        [ -f "$SPECS/$spec.spec" ] || {
+        [ -f "$PACKAGES/$spec/$spec.spec" ] || {
             echo "Missing: $spec.spec"
             return 1
         }
@@ -93,7 +93,7 @@ NEW_SPECS=(
 
 @test "every new spec parses with rpmspec -P" {
     for spec in "${NEW_SPECS[@]}"; do
-        run rpmspec -P "$SPECS/$spec.spec"
+        run rpmspec -P "$PACKAGES/$spec/$spec.spec"
         [ "$status" -eq 0 ] || {
             echo "$spec.spec: rpmspec -P failed"
             echo "$output"
@@ -104,7 +104,7 @@ NEW_SPECS=(
 
 @test "every new spec has an m264 release" {
     for spec in "${NEW_SPECS[@]}"; do
-        release=$(grep -E '^Release:' "$SPECS/$spec.spec" | head -1 | sed 's/Release:[[:space:]]*//')
+        release=$(grep -E '^Release:' "$PACKAGES/$spec/$spec.spec" | head -1 | sed 's/Release:[[:space:]]*//')
         [[ "$release" =~ ^[0-9]+\.m264(\%\{\?dist\})?$ ]] || {
             echo "$spec.spec: Release='$release' (expected N.m264 or N.m264%{?dist})"
             return 1
@@ -115,7 +115,7 @@ NEW_SPECS=(
 @test "no raw rc-update in any new spec" {
     for spec in "${NEW_SPECS[@]}"; do
         # Check scriptlet sections only (post, preun, postun, pre, posttrans)
-        if grep -E '^%post|^%preun|^%postun|^%pre|^%posttrans' "$SPECS/$spec.spec" | head -20 | while IFS= read -r line; do
+        if grep -E '^%post|^%preun|^%postun|^%pre|^%posttrans' "$PACKAGES/$spec/$spec.spec" | head -20 | while IFS= read -r line; do
             # Get the section name
             section="${line#%}"
         done; then :; fi
@@ -125,7 +125,7 @@ NEW_SPECS=(
             /^%post|^%preun|^%postun|^%pre|^%posttrans/ { in_scriptlet=1; next }
             /^%[a-zA-Z]/ && !/^%post|^%preun|^%postun|^%pre|^%posttrans/ { in_scriptlet=0 }
             in_scriptlet && /rc-update/ && !/^#/ { print FILENAME ": raw rc-update in scriptlet"; exit 1 }
-        ' "$SPECS/$spec.spec" || return 1
+        ' "$PACKAGES/$spec/$spec.spec" || return 1
     done
 }
 
@@ -220,7 +220,7 @@ NEW_SPECS=(
 # ============================================================================
 
 @test "calamares unpacks the live SquashFS into the target root" {
-    local config="$SOURCES/calamares-unpackfs.conf"
+    local config="$CALAMARES_SOURCES/calamares-unpackfs.conf"
     [ -f "$config" ]
     grep -qx 'unpack:' "$config"
     grep -qxE '[[:space:]]+- source: /run/initramfs/live/LiveOS/squashfs\.img' "$config"
@@ -229,7 +229,7 @@ NEW_SPECS=(
 }
 
 @test "calamares strips the live overlay inside the target chroot" {
-    local config="$SOURCES/calamares-shellprocess-strip-live.conf"
+    local config="$CALAMARES_SOURCES/calamares-shellprocess-strip-live.conf"
     [ -f "$config" ]
     grep -qx 'dontChroot: false' "$config"
     grep -qx 'script:' "$config"
@@ -260,8 +260,8 @@ _installer_services() {
 }
 
 @test "the calamares polkit action allows a GUI and matches the live rule action id" {
-    local policy="$SOURCES/calamares-polkit.policy"
-    local spec="$SPECS/calamares.spec"
+    local policy="$CALAMARES_SOURCES/calamares-polkit.policy"
+    local spec="$PACKAGES/calamares/calamares.spec"
     local rule="$IMAGES/live-mate/rootfs/etc/polkit-1/rules.d/49-maqui-install.rules"
     [ -f "$policy" ] || { echo "missing $policy"; return 1; }
     [ -f "$rule" ] || { echo "missing $rule"; return 1; }
@@ -283,13 +283,13 @@ _installer_services() {
 }
 
 @test "calamares selects LightDM as the display manager" {
-    local display="$SOURCES/calamares-displaymanager.conf"
+    local display="$CALAMARES_SOURCES/calamares-displaymanager.conf"
     [ -f "$display" ]
     [ "$(awk '/^[[:space:]]*- / {print $2}' "$display")" = lightdm ]
 }
 
 @test "calamares re-enables every service and runlevel the live-mate overlay enables" {
-    local services="$SOURCES/calamares-services-openrc.conf"
+    local services="$CALAMARES_SOURCES/calamares-services-openrc.conf"
     [ -f "$services" ] || { echo "missing $services"; return 1; }
     grep -qx 'initdDir: /etc/init.d' "$services"
     grep -qx 'runlevelsDir: /etc/runlevels' "$services"
@@ -328,20 +328,25 @@ _installer_services() {
 }
 
 @test "every service the desktop init scripts need is enabled by the installer" {
-    local services="$SOURCES/calamares-services-openrc.conf"
+    local services="$CALAMARES_SOURCES/calamares-services-openrc.conf"
     local openrc_base name dep deps
     openrc_base="$(
-        tar -xzf "$SOURCES/openrc-"*.tar.gz -O --wildcards 'openrc-*/runlevels/meson.build' 2>/dev/null |
+        local archive
+        for archive in "$PACKAGES/openrc/sources/openrc-"*.tar.gz "$ROOT/SOURCES/openrc-"*.tar.gz; do
+            [ -f "$archive" ] || continue
+            tar -xzf "$archive" -O --wildcards 'openrc-*/runlevels/meson.build' 2>/dev/null
+            break
+        done |
             grep -oE "'[a-z][a-z0-9-]*'" | tr -d "'" | LC_ALL=C sort -u
     )"
     [ -n "$openrc_base" ] || { echo "could not read the openrc runlevel list"; return 1; }
 
     deps="$(
         for name in lightdm elogind NetworkManager; do
-            awk '/^depend\(\)/,/^}/' "$ROOT/SOURCES/$name.initd" 2>/dev/null |
+            awk '/^depend\(\)/,/^}/' "$PACKAGES/$name/sources/$name.initd" 2>/dev/null |
                 awk '/^[[:space:]]*need /{ for (i = 2; i <= NF; i++) print $i }'
         done | LC_ALL=C sort -u |
-            comm -23 - <(printf '%s\n' "$openrc_base")
+            LC_ALL=C comm -23 - <(printf '%s\n' "$openrc_base")
     )"
     [ -n "$deps" ] || { echo "no need-dependencies found in the desktop init scripts"; return 1; }
 
@@ -360,7 +365,7 @@ _installer_services() {
 }
 
 @test "calamares offline settings runs the disk guard before partition writes" {
-    local settings="$SOURCES/calamares-settings-offline.conf"
+    local settings="$CALAMARES_SOURCES/calamares-settings-offline.conf"
     [ -f "$settings" ]
     grep -qx 'prompt-install: true' "$settings"
     grep -qx 'dont-chroot: false' "$settings"
@@ -374,14 +379,14 @@ _installer_services() {
 }
 
 @test "calamares settings reference an existing module config for every exec entry" {
-    local settings="$SOURCES/calamares-settings-offline.conf"
+    local settings="$CALAMARES_SOURCES/calamares-settings-offline.conf"
     while IFS= read -r entry; do
         case "$entry" in
             *@*)
                 instance="${entry#*@}"
                 module="${entry%%@*}"
                 if [ "$module" = shellprocess ]; then
-                    [ -f "$SOURCES/calamares-shellprocess-$instance.conf" ] || {
+                    [ -f "$CALAMARES_SOURCES/calamares-shellprocess-$instance.conf" ] || {
                         echo "missing config for $entry"
                         return 1
                     }
@@ -392,17 +397,17 @@ _installer_services() {
         esac
         case "$entry" in
             maqui-diskguard)
-                [ -f "$SOURCES/calamares-maqui-diskguard.desc" ]
-                [ -f "$SOURCES/calamares-maqui-diskguard.py" ]
+                [ -f "$CALAMARES_SOURCES/calamares-maqui-diskguard.desc" ]
+                [ -f "$CALAMARES_SOURCES/calamares-maqui-diskguard.py" ]
                 ;;
             unpackfs|shellprocess|services-openrc|displaymanager)
-                [ -f "$SOURCES/calamares-$entry.conf" ] || {
+                [ -f "$CALAMARES_SOURCES/calamares-$entry.conf" ] || {
                     echo "missing config for $entry"
                     return 1
                 }
                 ;;
             welcome|locale|partition|users|finished|dracut)
-                [ -f "$SOURCES/calamares-$entry-offline.conf" ] || {
+                [ -f "$CALAMARES_SOURCES/calamares-$entry-offline.conf" ] || {
                     echo "missing offline config for $entry"
                     return 1
                 }
@@ -412,15 +417,15 @@ _installer_services() {
 }
 
 @test "calamares spec ships the offline settings, configs and disk guard" {
-    local spec="$SPECS/calamares.spec"
+    local spec="$PACKAGES/calamares/calamares.spec"
     for f in settings-offline welcome-offline locale-offline partition-offline \
              users-offline finished-offline dracut-offline \
              maqui-diskguard.py maqui-diskguard.desc unpackfs \
              shellprocess-strip-live services-openrc displaymanager; do
-        local source="$SOURCES/calamares-$f"
+        local source="$CALAMARES_SOURCES/calamares-$f"
         [ -f "$source" ] || source="$source.conf"
         [ -f "$source" ] || {
-            echo "missing SOURCES/calamares-$f"
+            echo "missing packages/calamares/sources/calamares-$f"
             return 1
         }
         grep -q "calamares-$f" "$spec" || {
@@ -432,8 +437,8 @@ _installer_services() {
 }
 
 @test "calamares spec installs a config for every module in the settings sequence" {
-    local spec="$SPECS/calamares.spec"
-    local settings="$SOURCES/calamares-settings-offline.conf"
+    local spec="$PACKAGES/calamares/calamares.spec"
+    local settings="$CALAMARES_SOURCES/calamares-settings-offline.conf"
     local module conf missing=()
     while IFS= read -r module; do
         case "$module" in
@@ -458,13 +463,13 @@ _installer_services() {
 }
 
 @test "calamares spec installs bootloader.conf with an EFI GRUB target" {
-    local spec="$SPECS/calamares.spec"
-    local conf="$SOURCES/calamares-bootloader.conf"
+    local spec="$PACKAGES/calamares/calamares.spec"
+    local conf="$CALAMARES_SOURCES/calamares-bootloader.conf"
     grep -qE 'calamares/modules/bootloader.conf$' "$spec" || {
         echo "spec does not install bootloader.conf"
         return 1
     }
-    [ -f "$conf" ] || { echo "missing SOURCES/calamares-bootloader.conf"; return 1; }
+    [ -f "$conf" ] || { echo "missing packages/calamares/sources/calamares-bootloader.conf"; return 1; }
     grep -qx 'efiBootLoader: "grub"' "$conf"
     grep -qx 'grubInstall: "/usr/sbin/grub-install"' "$conf"
     grep -qx 'grubMkconfig: "/usr/sbin/grub-mkconfig"' "$conf"
@@ -475,7 +480,7 @@ _installer_services() {
 }
 
 @test "the maquilinux base spec ships /etc/shells and /etc/profile" {
-    local spec="$SPECS/maquilinux.spec"
+    local spec="$PACKAGES/maquilinux/maquilinux.spec"
     grep -qE '^cat > %\{buildroot\}/etc/shells' "$spec" || {
         echo "maquilinux.spec does not create /etc/shells"
         return 1
@@ -495,7 +500,7 @@ _installer_services() {
 }
 
 @test "mate-polkit ships the MATE polkit agent and its XDG autostart entry" {
-    local spec="$SPECS/mate-polkit.spec"
+    local spec="$PACKAGES/mate-polkit/mate-polkit.spec"
     grep -qE 'polkit-mate-authentication-agent-1$' "$spec"
     grep -qE 'xdg/autostart/polkit-mate-authentication-agent-1\.desktop$' "$spec"
 }
@@ -508,17 +513,17 @@ _installer_services() {
 }
 
 @test "calamares machineid uses dbus tooling only, never systemd" {
-    local conf="$SOURCES/calamares-machineid.conf"
-    [ -f "$conf" ] || { echo "missing SOURCES/calamares-machineid.conf"; return 1; }
+    local conf="$CALAMARES_SOURCES/calamares-machineid.conf"
+    [ -f "$conf" ] || { echo "missing packages/calamares/sources/calamares-machineid.conf"; return 1; }
     grep -qx 'systemd: false' "$conf"
     grep -qx 'dbus: true' "$conf"
     grep -qx 'dbus-symlink: true' "$conf"
 }
 
 @test "calamares creates /etc/machine-id before the machineid job links dbus to it" {
-    local settings="$SOURCES/calamares-settings-offline.conf"
-    local conf="$SOURCES/calamares-shellprocess-machine-id.conf"
-    [ -f "$conf" ] || { echo "missing SOURCES/calamares-shellprocess-machine-id.conf"; return 1; }
+    local settings="$CALAMARES_SOURCES/calamares-settings-offline.conf"
+    local conf="$CALAMARES_SOURCES/calamares-shellprocess-machine-id.conf"
+    [ -f "$conf" ] || { echo "missing packages/calamares/sources/calamares-shellprocess-machine-id.conf"; return 1; }
     grep -qx 'dontChroot: false' "$conf"
     grep -q 'dbus-uuidgen --ensure=/etc/machine-id' "$conf"
     grep -qE '^  config: shellprocess-machine-id\.conf$' "$settings"
@@ -531,23 +536,23 @@ _installer_services() {
 }
 
 @test "calamares disables dhcpcd so NetworkManager is the only network manager" {
-    local conf="$SOURCES/calamares-services-openrc.conf"
+    local conf="$CALAMARES_SOURCES/calamares-services-openrc.conf"
     awk '/^disable:/{d=1;next} /^[a-z]/{d=0} d && /name: dhcpcd/' "$conf" | grep -q 'dhcpcd'
     grep -qE 'name: NetworkManager' "$conf"
 }
 
 @test "calamares spec installs the Maqui branding and settings selects it" {
-    local spec="$SPECS/calamares.spec"
-    local settings="$SOURCES/calamares-settings-offline.conf"
-    local desc="$SOURCES/calamares-branding-maqui.desc"
-    [ -f "$desc" ] || { echo "missing SOURCES/calamares-branding-maqui.desc"; return 1; }
+    local spec="$PACKAGES/calamares/calamares.spec"
+    local settings="$CALAMARES_SOURCES/calamares-settings-offline.conf"
+    local desc="$CALAMARES_SOURCES/calamares-branding-maqui.desc"
+    [ -f "$desc" ] || { echo "missing packages/calamares/sources/calamares-branding-maqui.desc"; return 1; }
     grep -qx 'componentName:  maqui' "$desc"
     grep -qE 'productName: +"Maqui Linux"' "$desc"
     grep -qE 'version: +26\.4' "$desc"
     grep -q 'maquilinux.org' "$desc"
     grep -qx 'branding: maqui' "$settings"
     grep -qE 'calamares/branding/maqui/branding.desc$' "$spec"
-    [ -f "$SOURCES/calamares-maqui-logo.png" ]
+    [ -f "$CALAMARES_SOURCES/calamares-maqui-logo.png" ]
 }
 
 # ============================================================================

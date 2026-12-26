@@ -4,8 +4,8 @@
 
 setup() {
     ROOT="$(cd "$BATS_TEST_DIRNAME/.." && pwd)"
-    SPEC="$ROOT/SPECS/maquilinux-release.spec"
-    REPO="$ROOT/SOURCES/maquilinux.repo"
+    SPEC="$ROOT/packages/maquilinux-release/maquilinux-release.spec"
+    REPO="$ROOT/packages/maquilinux-release/sources/maquilinux.repo"
     KEYDIR=/etc/pki/rpm-gpg
     KEYS=(
         RPM-GPG-KEY-maquilinux
@@ -63,18 +63,18 @@ spec_key_sources() {
     [ "$(section files | grep -c "^$KEYDIR/RPM-GPG-KEY-")" -eq "${#KEYS[@]}" ]
 }
 
-@test "every key Source file exists in SOURCES and is a PGP public key block" {
+@test "every key Source file exists in package sources and is a PGP public key block" {
     local num name missing=()
     while read -r num name; do
-        [ -f "$ROOT/SOURCES/$name" ] || missing+=("$name")
+        [ -f "$ROOT/packages/maquilinux-release/sources/$name" ] || missing+=("$name")
     done < <(spec_key_sources)
     if [ "${#missing[@]}" -gt 0 ]; then
         echo "missing public key files: ${missing[*]}" >&2
         return 1
     fi
     while read -r num name; do
-        [ "$(head -n 1 "$ROOT/SOURCES/$name")" = "-----BEGIN PGP PUBLIC KEY BLOCK-----" ]
-        ! grep -q 'PRIVATE KEY' "$ROOT/SOURCES/$name"
+        [ "$(head -n 1 "$ROOT/packages/maquilinux-release/sources/$name")" = "-----BEGIN PGP PUBLIC KEY BLOCK-----" ]
+        ! grep -q 'PRIVATE KEY' "$ROOT/packages/maquilinux-release/sources/$name"
     done < <(spec_key_sources)
 }
 
@@ -82,7 +82,7 @@ spec_key_sources() {
     command -v gpg >/dev/null || skip "gpg not available"
     export GNUPGHOME="$BATS_TEST_TMPDIR/gnupg"
     mkdir -m 700 "$GNUPGHOME"
-    key_info() { gpg --batch --show-keys --with-colons --with-subkey-fingerprint "$ROOT/SOURCES/$1"; }
+    key_info() { gpg --batch --show-keys --with-colons --with-subkey-fingerprint "$ROOT/packages/maquilinux-release/sources/$1"; }
     primary() { awk -F: '$1=="pub" {primary=1} $1=="fpr" && primary {print $10; primary=0} $1 ~ /^(sec|ssb)$/ {exit 1}'; }
     local release june security
     release=$(key_info "${KEYS[0]}")

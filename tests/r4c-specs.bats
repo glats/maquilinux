@@ -2,9 +2,8 @@
 # R4c Flatpak, Snapshots, fwupd, Secure Boot, Desktop groups spec tests
 
 setup() {
-    ROOT="/home/glats/Project/maquilinux"
-    SPECS="$ROOT/SPECS"
-    SOURCES="$ROOT/SOURCES"
+    ROOT="$(cd "$BATS_TEST_DIRNAME/.." && pwd)"
+    PACKAGES="$ROOT/packages"
     IMAGES="$ROOT/images"
 }
 
@@ -26,36 +25,36 @@ FLATPAK_SPECS=(
 
 @test "every Flatpak spec exists" {
     for spec in "${FLATPAK_SPECS[@]}"; do
-        [ -f "$SPECS/$spec" ] || { echo "Missing $spec"; exit 1; }
+        [ -f "$PACKAGES/${spec%.spec}/$spec" ] || { echo "Missing $spec"; exit 1; }
     done
 }
 
 @test "every Flatpak spec parses with rpmspec -P" {
     for spec in "${FLATPAK_SPECS[@]}"; do
-        rpmspec -P "$SPECS/$spec" >/dev/null 2>&1 || { echo "Failed to parse $spec"; exit 1; }
+        rpmspec -P "$PACKAGES/${spec%.spec}/$spec" >/dev/null 2>&1 || { echo "Failed to parse $spec"; exit 1; }
     done
 }
 
 @test "every Flatpak spec has Release 1.m264" {
     for spec in "${FLATPAK_SPECS[@]}"; do
-        rel=$(rpmspec -q --qf '%{RELEASE}\n' "$SPECS/$spec" | head -1)
+        rel=$(rpmspec -q --qf '%{RELEASE}\n' "$PACKAGES/${spec%.spec}/$spec" | head -1)
         [[ "$rel" == "1.m264" ]] || { echo "$spec Release is $rel, expected 1.m264"; exit 1; }
     done
 }
 
 @test "no raw rc-update in any Flatpak spec" {
     for spec in "${FLATPAK_SPECS[@]}"; do
-        ! grep -q 'rc-update' "$SPECS/$spec" || { echo "rc-update found in $spec"; exit 1; }
+        ! grep -q 'rc-update' "$PACKAGES/${spec%.spec}/$spec" || { echo "rc-update found in $spec"; exit 1; }
     done
 }
 
 @test "maqui-flathub spec is noarch" {
-    arch=$(rpmspec -q --qf '%{ARCH}\n' "$SPECS/maqui-flathub.spec" | head -1)
+    arch=$(rpmspec -q --qf '%{ARCH}\n' "$PACKAGES/maqui-flathub/maqui-flathub.spec" | head -1)
     [[ "$arch" == "noarch" ]] || { echo "maqui-flathub arch is $arch, expected noarch"; exit 1; }
 }
 
 @test "maqui-flathub %post has flatpak remote-add with || :" {
-    grep -q 'flatpak remote-add --system --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo || :' "$SPECS/maqui-flathub.spec" || { echo "maqui-flathub %post missing required remote-add line"; exit 1; }
+    grep -q 'flatpak remote-add --system --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo || :' "$PACKAGES/maqui-flathub/maqui-flathub.spec" || { echo "maqui-flathub %post missing required remote-add line"; exit 1; }
 }
 
 # ============================================================================
@@ -71,46 +70,46 @@ SNAPSHOT_SPECS=(
 
 @test "every Snapshot spec exists" {
     for spec in "${SNAPSHOT_SPECS[@]}"; do
-        [ -f "$SPECS/$spec" ] || { echo "Missing $spec"; exit 1; }
+        [ -f "$PACKAGES/${spec%.spec}/$spec" ] || { echo "Missing $spec"; exit 1; }
     done
 }
 
 @test "every Snapshot spec parses with rpmspec -P" {
     for spec in "${SNAPSHOT_SPECS[@]}"; do
-        rpmspec -P "$SPECS/$spec" >/dev/null 2>&1 || { echo "Failed to parse $spec"; exit 1; }
+        rpmspec -P "$PACKAGES/${spec%.spec}/$spec" >/dev/null 2>&1 || { echo "Failed to parse $spec"; exit 1; }
     done
 }
 
 @test "every Snapshot spec has Release 1.m264" {
     for spec in "${SNAPSHOT_SPECS[@]}"; do
-        rel=$(rpmspec -q --qf '%{RELEASE}\n' "$SPECS/$spec" | head -1)
+        rel=$(rpmspec -q --qf '%{RELEASE}\n' "$PACKAGES/${spec%.spec}/$spec" | head -1)
         [[ "$rel" == "1.m264" ]] || { echo "$spec Release is $rel, expected 1.m264"; exit 1; }
     done
 }
 
 @test "no raw rc-update in any Snapshot spec" {
     for spec in "${SNAPSHOT_SPECS[@]}"; do
-        ! grep -q 'rc-update' "$SPECS/$spec" || { echo "rc-update found in $spec"; exit 1; }
+        ! grep -q 'rc-update' "$PACKAGES/${spec%.spec}/$spec" || { echo "rc-update found in $spec"; exit 1; }
     done
 }
 
 @test "maqui-snapshots spec is noarch" {
-    arch=$(rpmspec -q --qf '%{ARCH}\n' "$SPECS/maqui-snapshots.spec" | head -1)
+    arch=$(rpmspec -q --qf '%{ARCH}\n' "$PACKAGES/maqui-snapshots/maqui-snapshots.spec" | head -1)
     [[ "$arch" == "noarch" ]] || { echo "maqui-snapshots arch is $arch, expected noarch"; exit 1; }
 }
 
 @test "maqui-snapshots ships /etc/dnf/libdnf5-plugins/actions.d/snapper.actions" {
     # Check %files section
-    grep -q '/etc/dnf/libdnf5-plugins/actions.d/snapper.actions' "$SPECS/maqui-snapshots.spec" || { echo "maqui-snapshots missing snapper.actions in %files"; exit 1; }
+    grep -q '/etc/dnf/libdnf5-plugins/actions.d/snapper.actions' "$PACKAGES/maqui-snapshots/maqui-snapshots.spec" || { echo "maqui-snapshots missing snapper.actions in %files"; exit 1; }
 }
 
 @test "maqui-snapshots %post checks findmnt FSTYPE btrfs" {
-    grep -q 'findmnt -no FSTYPE /' "$SPECS/maqui-snapshots.spec" || { echo "maqui-snapshots %post missing findmnt check"; exit 1; }
-    grep -q 'btrfs' "$SPECS/maqui-snapshots.spec" || { echo "maqui-snapshots %post missing btrfs check"; exit 1; }
+    grep -q 'findmnt -no FSTYPE /' "$PACKAGES/maqui-snapshots/maqui-snapshots.spec" || { echo "maqui-snapshots %post missing findmnt check"; exit 1; }
+    grep -q 'btrfs' "$PACKAGES/maqui-snapshots/maqui-snapshots.spec" || { echo "maqui-snapshots %post missing btrfs check"; exit 1; }
 }
 
-@test "snapper.actions source exists in SOURCES" {
-    [ -f "$SOURCES/snapper.actions" ] || { echo "SOURCES/snapper.actions missing"; exit 1; }
+@test "snapper.actions source exists in package sources" {
+    [ -f "$PACKAGES/maqui-snapshots/sources/snapper.actions" ] || { echo "packages/maqui-snapshots/sources/snapper.actions missing"; exit 1; }
 }
 
 # ============================================================================
@@ -127,35 +126,35 @@ FWUPD_SPECS=(
 
 @test "every fwupd spec exists" {
     for spec in "${FWUPD_SPECS[@]}"; do
-        [ -f "$SPECS/$spec" ] || { echo "Missing $spec"; exit 1; }
+        [ -f "$PACKAGES/${spec%.spec}/$spec" ] || { echo "Missing $spec"; exit 1; }
     done
 }
 
 @test "every fwupd spec parses with rpmspec -P" {
     for spec in "${FWUPD_SPECS[@]}"; do
-        rpmspec -P "$SPECS/$spec" >/dev/null 2>&1 || { echo "Failed to parse $spec"; exit 1; }
+        rpmspec -P "$PACKAGES/${spec%.spec}/$spec" >/dev/null 2>&1 || { echo "Failed to parse $spec"; exit 1; }
     done
 }
 
 @test "every fwupd spec has Release 1.m264" {
     for spec in "${FWUPD_SPECS[@]}"; do
-        rel=$(rpmspec -q --qf '%{RELEASE}\n' "$SPECS/$spec" | head -1)
+        rel=$(rpmspec -q --qf '%{RELEASE}\n' "$PACKAGES/${spec%.spec}/$spec" | head -1)
         [[ "$rel" == "1.m264" ]] || { echo "$spec Release is $rel, expected 1.m264"; exit 1; }
     done
 }
 
 @test "no raw rc-update in any fwupd spec" {
     for spec in "${FWUPD_SPECS[@]}"; do
-        ! grep -q 'rc-update' "$SPECS/$spec" || { echo "rc-update found in $spec"; exit 1; }
+        ! grep -q 'rc-update' "$PACKAGES/${spec%.spec}/$spec" || { echo "rc-update found in $spec"; exit 1; }
     done
 }
 
 @test "fwupd spec enables LVFS remote" {
-    grep -q 'LVFS' "$SPECS/fwupd.spec" || { echo "fwupd.spec missing LVFS remote enable"; exit 1; }
+    grep -q 'LVFS' "$PACKAGES/fwupd/fwupd.spec" || { echo "fwupd.spec missing LVFS remote enable"; exit 1; }
 }
 
 @test "fwupd spec is dbus-activated" {
-    grep -q 'dbus' "$SPECS/fwupd.spec" || { echo "fwupd.spec missing dbus activation"; exit 1; }
+    grep -q 'dbus' "$PACKAGES/fwupd/fwupd.spec" || { echo "fwupd.spec missing dbus activation"; exit 1; }
 }
 
 # ============================================================================
@@ -163,21 +162,21 @@ FWUPD_SPECS=(
 # ============================================================================
 
 @test "shim spec exists" {
-    [ -f "$SPECS/shim.spec" ] || { echo "Missing shim.spec"; exit 1; }
+    [ -f "$PACKAGES/shim/shim.spec" ] || { echo "Missing shim.spec"; exit 1; }
 }
 
 @test "shim spec parses with rpmspec -P" {
-    rpmspec -P "$SPECS/shim.spec" >/dev/null 2>&1 || { echo "Failed to parse shim.spec"; exit 1; }
+    rpmspec -P "$PACKAGES/shim/shim.spec" >/dev/null 2>&1 || { echo "Failed to parse shim.spec"; exit 1; }
 }
 
 @test "shim spec has Release 1.m264" {
-    rel=$(rpmspec -q --qf '%{RELEASE}\n' "$SPECS/shim.spec" | head -1)
+    rel=$(rpmspec -q --qf '%{RELEASE}\n' "$PACKAGES/shim/shim.spec" | head -1)
     [[ "$rel" == "1.m264" ]] || { echo "shim.spec Release is $rel, expected 1.m264"; exit 1; }
 }
 
 @test "shim spec has no signing step" {
-    ! grep -q 'sbsign' "$SPECS/shim.spec" || { echo "shim.spec contains sbsign (should be unsigned)"; exit 1; }
-    ! grep -q 'pesign' "$SPECS/shim.spec" || { echo "shim.spec contains pesign (should be unsigned)"; exit 1; }
+    ! grep -q 'sbsign' "$PACKAGES/shim/shim.spec" || { echo "shim.spec contains sbsign (should be unsigned)"; exit 1; }
+    ! grep -q 'pesign' "$PACKAGES/shim/shim.spec" || { echo "shim.spec contains pesign (should be unsigned)"; exit 1; }
 }
 
 # ============================================================================
@@ -217,7 +216,7 @@ FWUPD_SPECS=(
     grep -q '<id>maqui-fwupd</id>' "$IMAGES/comps/comps.xml" || { echo "maqui-fwupd group missing"; exit 1; }
 }
 
-@test "every package listed by a Maqui group resolves to a spec in SPECS" {
+@test "every package listed by a Maqui group resolves to a spec in packages/" {
     local group missing=()
     for group in $(grep -oE '<id>[^<]+</id>' "$IMAGES/comps/comps.xml" | sed 's|</\?id>||g'); do
         case "$group" in
@@ -226,7 +225,7 @@ FWUPD_SPECS=(
         esac
         while read -r pkg; do
             [ -z "$pkg" ] && continue
-            [ -f "$SPECS/$pkg.spec" ] || missing+=("$group:$pkg")
+            [ -f "$PACKAGES/$pkg/$pkg.spec" ] || missing+=("$group:$pkg")
         done < <(awk -v g="$group" '
             $0 ~ "<id>" g "</id>" { ing=1; next }
             ing && /<\/group>/ { ing=0 }
@@ -246,7 +245,7 @@ FWUPD_SPECS=(
         case "$pkg" in
             *-devel|*-devel.*) echo "maqui-desktop-mate must not request $pkg"; return 1 ;;
         esac
-        [ -f "$SPECS/$pkg.spec" ] || { echo "no spec for $pkg"; return 1; }
+        [ -f "$PACKAGES/$pkg/$pkg.spec" ] || { echo "no spec for $pkg"; return 1; }
     done < <(awk '
         /<id>maqui-desktop-mate<\/id>/ { ing=1; next }
         ing && /<\/group>/ { ing=0 }

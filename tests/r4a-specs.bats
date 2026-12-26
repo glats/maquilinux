@@ -4,11 +4,10 @@
 # plus an rpmspec parse where rpmspec exists. Nothing is built.
 
 setup() {
-    SPECS_DIR="${BATS_TEST_DIRNAME}/../SPECS"
-    SRC_DIR="${BATS_TEST_DIRNAME}/../SOURCES"
+    PACKAGES="${BATS_TEST_DIRNAME}/../packages"
 }
 
-spec_of() { echo "$SPECS_DIR/$1.spec"; }
+spec_of() { echo "$PACKAGES/$1/$1.spec"; }
 
 R4A_SPECS=(
     linux-pam
@@ -48,7 +47,7 @@ PAM_REBUILD_SPECS=(
 
 @test "every R4a spec exists" {
     for n in "${R4A_SPECS[@]}"; do
-        [ -f "$(spec_of "$n")" ] || { echo "missing SPECS/$n.spec"; return 1; }
+        [ -f "$(spec_of "$n")" ] || { echo "missing packages/$n/$n.spec"; return 1; }
     done
 }
 
@@ -118,7 +117,7 @@ PAM_REBUILD_SPECS=(
     grep -qE '^BuildArch:[[:space:]]+noarch' "$s"
     grep -qE '^Source[0-9]*:[[:space:]]+pipewire-launcher\.desktop$' "$s"
     grep -qE '/etc/xdg/autostart/pipewire-launcher\.desktop' "$s"
-    [ -f "$SRC_DIR/pipewire-launcher.desktop" ]
+    [ -f "$PACKAGES/maqui-session/sources/pipewire-launcher.desktop" ]
 }
 
 @test "glibc-locales is a standalone spec building locale-archive from glibc source" {
@@ -180,21 +179,21 @@ PAM_REBUILD_SPECS=(
 }
 
 @test "elogind.initd exists and uses openrc-run with depend()" {
-    f="$SRC_DIR/elogind.initd"
+    f="$PACKAGES/elogind/sources/elogind.initd"
     [ -f "$f" ]
     grep -q '#!/sbin/openrc-run' "$f"
     grep -q 'depend()' "$f"
 }
 
 @test "NetworkManager.initd exists and uses openrc-run with depend()" {
-    f="$SRC_DIR/NetworkManager.initd"
+    f="$PACKAGES/NetworkManager/sources/NetworkManager.initd"
     [ -f "$f" ]
     grep -q '#!/sbin/openrc-run' "$f"
     grep -q 'depend()' "$f"
 }
 
 @test "NetworkManager init script pidfile does not collide with NetworkManager's own default" {
-    f="$SRC_DIR/NetworkManager.initd"
+    f="$PACKAGES/NetworkManager/sources/NetworkManager.initd"
     local pidfile
     pidfile=$(sed -n 's/^pidfile="\(.*\)"$/\1/p' "$f")
     [ -n "$pidfile" ]
@@ -202,7 +201,7 @@ PAM_REBUILD_SPECS=(
 }
 
 @test "pipewire-launcher.desktop exists and is a valid XDG autostart file" {
-    f="$SRC_DIR/pipewire-launcher.desktop"
+    f="$PACKAGES/maqui-session/sources/pipewire-launcher.desktop"
     [ -f "$f" ]
     grep -q '^\[Desktop Entry\]' "$f"
     grep -q '^Type=Application' "$f"
@@ -211,17 +210,17 @@ PAM_REBUILD_SPECS=(
     grep -q 'wireplumber' "$f"
 }
 
-@test "intel-microcode dracut drop-in exists in SOURCES" {
-    ls "$SRC_DIR"/*intel-microcode*dracut* 2>/dev/null | grep -q . || { echo "missing intel-microcode dracut drop-in"; return 1; }
+@test "intel-microcode dracut drop-in exists in package sources" {
+    ls "$PACKAGES/intel-microcode/sources"/*intel-microcode*dracut* 2>/dev/null | grep -q . || { echo "missing intel-microcode dracut drop-in"; return 1; }
 }
 
-@test "every local Source of R4a spec exists in SOURCES" {
+@test "every local Source of R4a spec exists in package sources" {
     for n in "${R4A_SPECS[@]}"; do
         s=$(spec_of "$n")
         grep -E '^Source[0-9]*:[[:space:]]+[^h]' "$s" | while IFS= read -r line; do
             src=$(echo "$line" | sed -E 's/^Source[0-9]*:[[:space:]]+//')
             [[ "$src" =~ ^https?:// ]] && continue
-            [ -f "$SRC_DIR/$src" ] || { echo "$n: missing local source $src"; return 1; }
+            [ -f "$PACKAGES/$n/sources/$src" ] || { echo "$n: missing local source $src"; return 1; }
         done
     done
 }

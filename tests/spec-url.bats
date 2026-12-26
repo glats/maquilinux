@@ -6,7 +6,7 @@
 
 setup() {
     ROOT="$(cd "$BATS_TEST_DIRNAME/.." && pwd)"
-    SPECS="$ROOT/SPECS"
+    PACKAGES="$ROOT/packages"
 }
 
 # spec_url_host <spec>: print the host of the spec's URL header.
@@ -15,7 +15,7 @@ spec_url_host() {
 }
 
 @test "the base spec publishes the canonical project URL" {
-    host=$(spec_url_host "$SPECS/maquilinux.spec")
+    host=$(spec_url_host "$PACKAGES/maquilinux/maquilinux.spec")
     [ -n "$host" ] || { echo "maquilinux.spec: no URL header"; return 1; }
     [ "$host" = "maquilinux.org" ] || {
         echo "maquilinux.spec: URL host '$host' is not maquilinux.org"
@@ -24,7 +24,7 @@ spec_url_host() {
 }
 
 @test "no spec publishes a project-named domain the project does not own" {
-    for spec in "$SPECS"/*.spec; do
+    for spec in "$PACKAGES"/*/*.spec; do
         host=$(spec_url_host "$spec")
         # Only project-named hosts are in scope; upstream packages keep their
         # own URLs.

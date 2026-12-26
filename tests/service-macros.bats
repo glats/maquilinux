@@ -4,8 +4,8 @@
 
 setup() {
     ROOT="$(cd "$BATS_TEST_DIRNAME/.." && pwd)"
-    MACRO="$ROOT/SOURCES/macros.maquilinux-service"
-    SPEC="$ROOT/SPECS/maquilinux-macros.spec"
+    MACRO="$ROOT/packages/maquilinux-macros/sources/macros.maquilinux-service"
+    SPEC="$ROOT/packages/maquilinux-macros/maquilinux-macros.spec"
     export MQL_RELEASEVER=26.4
 }
 

@@ -8,21 +8,21 @@ setup() {
 }
 
 ENDPOINT_FILES=(
-    SOURCES/maquilinux.repo mql.conf lib/common.sh mql lib/ci.sh
+    packages/maquilinux-release/sources/maquilinux.repo mql.conf lib/common.sh mql lib/ci.sh
     scripts/publish-rootfs.sh scripts/server-update-index.sh
     .github/workflows/build-rpms-v2.yml .github/workflows/iso.yml
     .github/workflows/publish-iso.yml .github/workflows/publish-rootfs.yml
     README.md CONTRIBUTING.md agent_docs/backup-flow.md
     agent_docs/mql-cli-reference.md agent_docs/release-engineering.md
     docs/agents/standalone-developer.md docs/builder-delivery.md
-    SPECS/maquilinux-release.spec
+    packages/maquilinux-release/maquilinux-release.spec
 )
 
 @test "shipped repository uses the canonical baseurl and keeps signature checks" {
     local baseurl
-    baseurl="$(sed -n 's/^baseurl=//p' "$ROOT/SOURCES/maquilinux.repo")"
+    baseurl="$(sed -n 's/^baseurl=//p' "$ROOT/packages/maquilinux-release/sources/maquilinux.repo")"
     [ "$baseurl" = "$URL/\$releasever/\$basearch/stable" ]
-    grep -qxF 'gpgcheck=1' "$ROOT/SOURCES/maquilinux.repo"
+    grep -qxF 'gpgcheck=1' "$ROOT/packages/maquilinux-release/sources/maquilinux.repo"
 }
 
 @test "project config and common library default use the canonical repository" {
@@ -62,7 +62,7 @@ ENDPOINT_FILES=(
 }
 
 @test "release package is past 4.m264 and keeps the canonical endpoint changelog entry" {
-    local spec="$ROOT/SPECS/maquilinux-release.spec" entry release
+    local spec="$ROOT/packages/maquilinux-release/maquilinux-release.spec" entry release
     release="$(sed -n 's/^Release:[[:space:]]*\([0-9]\+\)\.m264%{?dist}$/\1/p' "$spec")"
     [ "$release" -ge 4 ]
     entry="$(awk '/^%changelog$/ { inside=1; next }
