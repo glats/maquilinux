@@ -200,12 +200,22 @@ ci_usage_error() {
 # ============================================================================
 
 # ci_changed_specs
-# The specs changed by the last commit, as a comma separated list.
+# Select each affected package once, including source-only changes.
 ci_changed_specs() {
-    local changed
-    changed="$(git -C "$MQL_PROJECT_ROOT" diff --name-only HEAD~1 HEAD -- 'SPECS/*.spec' 'packages/*/*.spec' 2>/dev/null \
-        | sed -E 's|^SPECS/||; s|^packages/[^/]+/||; s|\.spec$||' | awk '!seen[$0]++' | tr '\n' ',' | sed 's/,$//')" || changed=""
-    printf '%s\n' "$changed"
+    local path source
+    local -A seen=()
+    local -a changed=()
+    while IFS= read -r -d '' path; do
+        source="${path#packages/}"
+        source="${source%%/*}"
+        [[ -f "$MQL_PROJECT_ROOT/packages/$source/$source.spec" ]] || continue
+        [[ -z "${seen[$source]:-}" ]] || continue
+        changed+=("$source")
+        seen[$source]=1
+    done < <(git -C "$MQL_PROJECT_ROOT" diff --no-renames --name-only -z HEAD~1 HEAD -- \
+        ':(glob)packages/*/*.spec' ':(glob)packages/*/sources/**')
+    local IFS=,
+    printf '%s\n' "${changed[*]}"
 }
 
 # ci_verify_runner
@@ -234,7 +244,6 @@ ci_clean_workspace() {
     sudo rm -rf "$root/BUILDROOT" || true
     sudo rm -rf "$root/RPMS" || true
     sudo rm -rf "$root/SRPMS" || true
-    rm -rf "$root/SOURCES"/*.tar.* || true
     rm -rf "$root/.git/config.lock" || true
 
     # The state of the previous run of the job.

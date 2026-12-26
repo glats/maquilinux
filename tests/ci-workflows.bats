@@ -66,16 +66,16 @@ header_of() {
     [ -f "$WF/$CURRENT" ]
 }
 
-@test "exactly one workflow triggers on SPECS/*.spec, and it is build-rpms-v2.yml" {
+@test "only build-rpms-v2.yml triggers on package specs" {
     local f
     local hits=()
     while IFS= read -r f; do
-        if trigger_paths "$f" | grep -qxF 'push|SPECS/*.spec' \
-           || trigger_paths "$f" | grep -qxF 'pull_request|SPECS/*.spec'; then
+        if trigger_paths "$f" | grep -qxF 'push|packages/*/*.spec' \
+           || trigger_paths "$f" | grep -qxF 'pull_request|packages/*/*.spec'; then
             hits+=("$(basename "$f")")
         fi
     done < <(workflow_files)
-    echo "workflows with a SPECS/*.spec trigger: ${#hits[@]} [${hits[*]}]"
+    echo "workflows with a package spec trigger: ${#hits[@]} [${hits[*]}]"
     [ "${#hits[@]}" -eq 1 ]
     [ "${hits[0]}" = "$CURRENT" ]
 }
@@ -91,9 +91,29 @@ header_of() {
 }
 
 @test "source-only pull requests run spec validation" {
-    for path in 'SPECS/*.spec' 'SOURCES/*'; do
+    for path in 'packages/*/*.spec' 'packages/*/sources/**'; do
         trigger_paths "$WF/$CURRENT" | grep -qxF "pull_request|$path"
     done
+}
+
+@test "CI selects package owners of source changes once and omits removed specs" {
+    cd "$BATS_TEST_TMPDIR"
+    git init -q
+    git config user.email test@example.org
+    git config user.name Test
+    git config commit.gpgsign false
+    mkdir -p packages/{alpha,beta,old}/sources
+    touch packages/{alpha/alpha,beta/beta,old/old}.spec
+    git add packages
+    git commit -qm baseline
+    rm packages/old/old.spec
+    touch packages/{alpha,beta}/sources/fix.patch
+    echo 'Name: beta' > packages/beta/beta.spec
+    git add packages
+    git commit -qm update
+    run bash -c 'MQL_PROJECT_ROOT=$1; source "$1/lib/ci.sh"; MQL_PROJECT_ROOT=$PWD; ci_changed_specs' _ "$ROOT"
+    [ "$status" -eq 0 ]
+    [ "$output" = alpha,beta ]
 }
 
 @test "every workflow that calls another workflow names an existing file" {

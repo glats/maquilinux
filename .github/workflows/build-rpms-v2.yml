@@ -44,8 +44,6 @@ on:
         default: 'manual'
   pull_request:
     paths:
-      - 'SPECS/*.spec'
-      - 'SOURCES/*'
       - 'packages/*/*.spec'
       - 'packages/*/sources/**'
 
