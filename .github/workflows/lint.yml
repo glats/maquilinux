@@ -23,9 +23,14 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Install bats and shellcheck
         run: sudo apt-get update -qq && sudo apt-get install -y -qq bats shellcheck
+
+      - name: Fetch sources read by unit tests
+        run: ./scripts/fetch-spec-sources.sh packages/openrc/openrc.spec
 
       - name: Unit tests
         run: bats tests/
