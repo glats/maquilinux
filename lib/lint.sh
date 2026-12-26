@@ -122,8 +122,15 @@ readonly LINT_ENDPOINTS_EXCLUDE='^(openspec|sdd|\.sdd|specs|odd)/|^tests/lint-en
 # endpoint_violations <file>
 endpoint_violations() {
     local file="$1" d p re
-    grep -noIE '\b[A-Za-z0-9-]+\.local\b' "$file" 2>/dev/null \
-        | grep -vE ':mql\.local$' | cut -d: -f1 | sort -un \
+    local host_re='\b[A-Za-z0-9-]+\.local\b'
+    local polkit_guard='[[:space:]]*subject\.local[[:space:]]*==[[:space:]]*true[[:space:]]*&&[[:space:]]*'
+    # Match the entire bare guard in rules files so grep emits it instead of
+    # the property name. Lines with URLs, comments, or other code still get scanned.
+    if [[ "$file" == *.rules ]]; then
+        host_re="^${polkit_guard}$|$host_re"
+    fi
+    grep -noIE "$host_re" "$file" 2>/dev/null \
+        | grep -vE ":(mql\.local|${polkit_guard})$" | cut -d: -f1 | sort -un \
         | sed "s|^|$file:|; s|$|: EP-HOST|" || true
 
     # Lines that configure this lint (MQL_LINT_*) name the legacy domains on purpose.

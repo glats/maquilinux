@@ -24,6 +24,22 @@ setup() {
     [[ "$output" != *"builder7"* ]]
 }
 
+@test "Polkit local-session guard is not an mDNS endpoint" {
+    printf '    subject.local == true &&\n' > "$W/example.rules"
+    run "$ROOT/mql" lint endpoints "$W/example.rules"
+    [ "$status" -eq 0 ]
+}
+
+@test "mDNS endpoints in rules files are flagged outside the bare guard" {
+    printf '    subject.local == true &&\n    subject.local == true && // builder7.local\n    var url = "https://subject.local/";\n' > "$W/example.rules"
+    run "$ROOT/mql" lint endpoints "$W/example.rules"
+    [ "$status" -eq 1 ]
+    [[ "$output" != *"example.rules:1:"* ]]
+    [[ "$output" == *"example.rules:2: EP-HOST"* ]]
+    [[ "$output" == *"example.rules:3: EP-HOST"* ]]
+    [[ "$output" != *"builder7"* && "$output" != *"subject.local"* ]]
+}
+
 @test "mql.local config file name is not a machine name" {
     printf 'Copy mql.local.example to mql.local\n' > "$W/doc.md"
     run "$ROOT/mql" lint endpoints "$W/doc.md"
