@@ -132,36 +132,13 @@ func Discover(root string) ([]Package, error) {
 		}
 	}
 
-	packageEntries, err := os.ReadDir(packagesDir)
+	canonical, err := DiscoverPackages(packagesDir)
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
-		return nil, fmt.Errorf("read %s: %w", packagesDir, err)
+		return nil, err
 	}
-	if err == nil {
-		for _, entry := range packageEntries {
-			if !entry.IsDir() {
-				continue
-			}
-			source := entry.Name()
-			if err := validateSource(source); err != nil {
-				return nil, err
-			}
-			packageDir := filepath.Join(packagesDir, source)
-			specPath := filepath.Join(packageDir, source+".spec")
-			present, err := specExists(specPath)
-			if err != nil {
-				return nil, err
-			}
-			if !present {
-				return nil, fmt.Errorf("package directory %s is missing %s.spec", packageDir, source)
-			}
-			if err := add(Package{
-				Source:    source,
-				SpecPath:  specPath,
-				SourceDir: filepath.Join(packageDir, "sources"),
-				Layout:    LayoutPackage,
-			}); err != nil {
-				return nil, err
-			}
+	for _, pkg := range canonical {
+		if err := add(pkg); err != nil {
+			return nil, err
 		}
 	}
 
@@ -169,6 +146,39 @@ func Discover(root string) ([]Package, error) {
 	return packages, nil
 }
 
+// DiscoverPackages reads only the per-package tree in source name order.
+func DiscoverPackages(packagesDir string) ([]Package, error) {
+	entries, err := os.ReadDir(packagesDir)
+	if err != nil {
+		return nil, fmt.Errorf("read %s: %w", packagesDir, err)
+	}
+	packages := make([]Package, 0, len(entries))
+	for _, entry := range entries {
+		if !entry.IsDir() {
+			continue
+		}
+		source := entry.Name()
+		if err := validateSource(source); err != nil {
+			return nil, err
+		}
+		packageDir := filepath.Join(packagesDir, source)
+		specPath := filepath.Join(packageDir, source+".spec")
+		present, err := specExists(specPath)
+		if err != nil {
+			return nil, err
+		}
+		if !present {
+			return nil, fmt.Errorf("package directory %s is missing %s.spec", packageDir, source)
+		}
+		packages = append(packages, Package{
+			Source:    source,
+			SpecPath:  specPath,
+			SourceDir: filepath.Join(packageDir, "sources"),
+			Layout:    LayoutPackage,
+		})
+	}
+	return packages, nil
+}
 func validateSource(source string) error {
 	if source == "" || source == "." || source == ".." || filepath.Base(source) != source || strings.ContainsAny(source, "/\\\x00") || strings.TrimSpace(source) != source {
 		return fmt.Errorf("invalid source package name %q", source)

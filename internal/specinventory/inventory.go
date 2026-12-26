@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+
+	"maquilinux.org/maqui-build/internal/pkgfs"
 )
 
 // Spec is the static metadata extracted from one spec file.
@@ -219,8 +221,19 @@ func Audit(specs []Spec) []Issue {
 	return issues
 }
 
-// ScanDir parses every .spec file in dir in lexical order.
+// ScanDir scans a packages tree or an explicit flat spec directory.
 func ScanDir(dir string) ([]Spec, error) {
+	if filepath.Base(filepath.Clean(dir)) == "packages" {
+		packages, err := pkgfs.DiscoverPackages(dir)
+		if err != nil {
+			return nil, err
+		}
+		paths := make([]string, 0, len(packages))
+		for _, pkg := range packages {
+			paths = append(paths, pkg.SpecPath)
+		}
+		return parsePaths(paths)
+	}
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return nil, fmt.Errorf("read spec directory %s: %w", dir, err)
@@ -232,7 +245,10 @@ func ScanDir(dir string) ([]Spec, error) {
 		}
 		paths = append(paths, filepath.Join(dir, entry.Name()))
 	}
-	sort.Strings(paths)
+	return parsePaths(paths)
+}
+
+func parsePaths(paths []string) ([]Spec, error) {
 	specs := make([]Spec, 0, len(paths))
 	for _, path := range paths {
 		spec, err := ParseFile(path)

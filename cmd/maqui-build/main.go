@@ -25,12 +25,12 @@ func run(args []string, out, errOut io.Writer) int {
 	case "help":
 		usage(out)
 		return 0
-	case "inventory":
+	case "inventory", "graph":
 		if len(args) > 2 {
 			usage(errOut)
 			return 2
 		}
-		dir := "SPECS"
+		dir := "packages"
 		if len(args) == 2 {
 			dir = args[1]
 		}
@@ -38,6 +38,13 @@ func run(args []string, out, errOut io.Writer) int {
 		if err != nil {
 			fmt.Fprintln(errOut, err)
 			return 1
+		}
+		if args[0] == "graph" {
+			if err := writeJSON(out, specgraph.Analyze(specs)); err != nil {
+				fmt.Fprintln(errOut, err)
+				return 1
+			}
+			return 0
 		}
 		result := struct {
 			Directory string                `json:"directory"`
@@ -46,25 +53,6 @@ func run(args []string, out, errOut io.Writer) int {
 			Issues    []specinventory.Issue `json:"issues"`
 		}{dir, len(specs), specs, specinventory.Audit(specs)}
 		if err := writeJSON(out, result); err != nil {
-			fmt.Fprintln(errOut, err)
-			return 1
-		}
-		return 0
-	case "graph":
-		if len(args) > 2 {
-			usage(errOut)
-			return 2
-		}
-		dir := "SPECS"
-		if len(args) == 2 {
-			dir = args[1]
-		}
-		specs, err := specinventory.ScanDir(dir)
-		if err != nil {
-			fmt.Fprintln(errOut, err)
-			return 1
-		}
-		if err := writeJSON(out, specgraph.Analyze(specs)); err != nil {
 			fmt.Fprintln(errOut, err)
 			return 1
 		}
@@ -125,5 +113,5 @@ func writeJSON(w io.Writer, value any) error {
 }
 
 func usage(w io.Writer) {
-	fmt.Fprintf(w, "usage: %s <command>\n\ncommands:\n  inventory [specs-dir]    extract static spec metadata (default: SPECS)\n  graph [specs-dir]        resolve internal BuildRequires graph (default: SPECS)\n  locate <source> [root]   resolve one package spec and source directory\n  packages [root]          list packages across legacy and package layouts\n  help                     print this usage\n", name)
+	fmt.Fprintf(w, "usage: %s <command>\n\ncommands:\n  inventory [specs-dir]    extract static spec metadata (default: packages)\n  graph [specs-dir]        resolve internal BuildRequires graph (default: packages)\n  locate <source> [root]   resolve one package spec and source directory\n  packages [root]          list packages across legacy and package layouts\n  help                     print this usage\n", name)
 }
