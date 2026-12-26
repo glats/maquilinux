@@ -112,7 +112,7 @@ MQL_ROOTFS="${pre_rootfs:-$(get_rootfs_path)}"
 CHROOT_TARGET="$MQL_ROOTFS/merged"
 
 # Ensure RPM tree exists on host (for output)
-mkdir -p "$TOPDIR"/{BUILD,BUILDROOT,RPMS/{noarch,x86_64,i686},SOURCES,SRPMS}
+mkdir -p "$TOPDIR"/{BUILD,BUILDROOT,RPMS/{noarch,x86_64,i686},SRPMS}
 
 # ============================================================================
 # Find sudo (NixOS-compatible, via lib/common.sh)
@@ -152,20 +152,16 @@ verify_chroot() {
 # Resolve spec file
 # ============================================================================
 
-if [[ "$SPEC_INPUT" == *.spec ]]; then
-  SPEC_NAME="$SPEC_INPUT"
-else
-  SPEC_NAME="${SPEC_INPUT}.spec"
-fi
-SPEC_SOURCE="${SPEC_NAME##*/}"
-SPEC_SOURCE="${SPEC_SOURCE%.spec}"
 SPEC_FILE="$(mql_resolve_spec "$SPEC_INPUT" "$TOPDIR")" || SPEC_FILE=""
-if [[ -z "$SPEC_FILE" || ! -f "$SPEC_FILE" || "$SPEC_FILE" != "$TOPDIR/"* ]]; then
+SPEC_FILE="$(realpath -e -- "$SPEC_FILE" 2>/dev/null)" || SPEC_FILE=""
+if [[ ! -f "$SPEC_FILE" || "$SPEC_FILE" != "$TOPDIR/packages/"*/*.spec ]]; then
   echo "ERROR: Spec not found: $SPEC_INPUT" >&2
   exit 1
 fi
 SPEC_REL="${SPEC_FILE#"$TOPDIR"/}"
 SPEC_NAME="${SPEC_FILE##*/}"
+SPEC_DIR_REL="${SPEC_REL%/*}"
+mkdir -p "$TOPDIR/$SPEC_DIR_REL/sources"
 
 # Detect noarch
 SPEC_IS_NOARCH=0
@@ -181,9 +177,7 @@ fi
 
 check_sources() {
   local spec="$1"
-  local sources_dir="$TOPDIR/SOURCES"
-  local package_sources_dir="$TOPDIR/packages/$SPEC_SOURCE/sources"
-  local source_path=""
+  local sources_dir="$TOPDIR/$SPEC_DIR_REL/sources"
   
   # Extract Source0 from spec and expand macros
   local source_file name version release
@@ -205,13 +199,11 @@ check_sources() {
       source_file=$(basename "$source_file" | sed 's/?.*$//')
     fi
     
-    if [[ -f "$package_sources_dir/$source_file" ]]; then
-      source_path="$package_sources_dir/$source_file"
-    elif [[ -f "$sources_dir/$source_file" ]]; then
-      source_path="$sources_dir/$source_file"
-    else
+    # Leave macros supplied via --define (e.g. probe_version) to rpmbuild.
+    [[ "$source_file" != *'%{'* ]] || return 0
+    if [[ ! -f "$sources_dir/$source_file" ]]; then
       echo "ERROR: Source not found: $sources_dir/$source_file" >&2
-      echo "Download it first: ./scripts/fetch-spec-sources.sh ${SPEC_SOURCE}" >&2
+      echo "Download it first: ./scripts/fetch-spec-sources.sh ${SPEC_NAME%.spec}" >&2
       return 1
     fi
     echo "[build] Found source: $source_file"
@@ -240,8 +232,8 @@ run_rpmbuild_in_chroot() {
     --define "_topdir /workspace"
     --define "_builddir /workspace/BUILD"
     --define "_buildrootdir /workspace/BUILDROOT"
-    --define "_specdir /workspace/SPECS"
-    --define "_sourcedir /workspace/SOURCES"
+    --define "_specdir /workspace/$SPEC_DIR_REL"
+    --define "_sourcedir /workspace/$SPEC_DIR_REL/sources"
     --define "_rpmdir /workspace/RPMS"
     --define "_srcrpmdir /workspace/SRPMS"
     "${target_args[@]}"

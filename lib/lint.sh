@@ -198,7 +198,7 @@ spec_violations() {
 
     # A raw rc-update/rc-service call in a scriptlet locks the spec to one
     # init system. Specs must call the %maqui_service_* macros instead
-    # (SOURCES/macros.maquilinux-service). Text outside a scriptlet
+    # (packages/maquilinux-macros/sources/macros.maquilinux-service). Text outside a scriptlet
     # (%description, %changelog, %install) only describes the package and is
     # left alone.
     awk -v sections="$LINT_SPEC_SECTIONS" -v scriptlets="$LINT_SPEC_SCRIPTLETS" '

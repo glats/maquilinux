@@ -22,7 +22,10 @@ SOURCES/*.tar.bz2
 SOURCES/*.tgz
 SOURCES/*.patch
 SOURCES/*.diff
-!SOURCES/grub-2.12-optional-label.patch
+packages/*/sources/*.tar.*
+packages/*/sources/*.tgz
+packages/*/sources/*.zip
+packages/maqui-upgrade-probe/
 
 # Keep SOURCES directory
 !SOURCES/.gitkeep

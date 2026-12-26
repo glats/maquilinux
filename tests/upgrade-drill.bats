@@ -4,7 +4,7 @@
 setup() {
     W="$BATS_TEST_TMPDIR"
     export MQL_PROJECT_ROOT="$W/project" CALLS="$W/calls" PATH="$W/bin:$PATH"
-    mkdir -p "$W/bin" "$MQL_PROJECT_ROOT"/{scripts,lib,SPECS,SOURCES,RPMS/noarch,tests/fixtures/specs,tests/fixtures/answers/bios-ext4-plain}
+    mkdir -p "$W/bin" "$MQL_PROJECT_ROOT"/{scripts,lib,RPMS/noarch,tests/fixtures/specs,tests/fixtures/answers/bios-ext4-plain}
     : >"$CALLS"
     cp "$BATS_TEST_DIRNAME/../scripts/vm-upgrade-drill.sh" "$MQL_PROJECT_ROOT/scripts/"
     cp "$BATS_TEST_DIRNAME/fixtures/specs/maqui-upgrade-probe.spec" "$MQL_PROJECT_ROOT/tests/fixtures/specs/"
@@ -57,8 +57,7 @@ drill() {
     [[ "$order" == *"+ $MQL_PROJECT_ROOT/mql build maqui-upgrade-probe --define probe_version 1"*"probe_version 2"*"verify-repo-signatures.sh"*"createrepo_c --update"*"http.server"*"vm-install.sh run"* ]]
     [[ "$output" == *"--net user"*"--boots 1"*"--odd-task master-plan/R2.7"* ]]
     [ ! -s "$CALLS" ]
-    [ ! -e "$MQL_PROJECT_ROOT/SPECS/maqui-upgrade-probe.spec" ]
-    [ -z "$(ls "$MQL_PROJECT_ROOT/SOURCES")" ]
+    [ ! -e "$MQL_PROJECT_ROOT/packages" ]
     [ ! -e "$W/evidence" ]
 }
 
@@ -66,8 +65,11 @@ drill() {
     export MQL_SIGN_FINGERPRINT=0123456789ABCDEF0123456789ABCDEF01234567
     drill
     [ "$status" -eq 0 ]
-    [ -f "$MQL_PROJECT_ROOT/SPECS/maqui-upgrade-probe.spec" ]
-    tar -tzf "$MQL_PROJECT_ROOT/SOURCES/maqui-upgrade-probe-2.tar.gz" | grep -qx 'maqui-upgrade-probe-2/probe.sh'
+    local package="$MQL_PROJECT_ROOT/packages/maqui-upgrade-probe"
+    [ -f "$package/maqui-upgrade-probe.spec" ]
+    tar -tzf "$package/sources/maqui-upgrade-probe-2.tar.gz" | grep -qx 'maqui-upgrade-probe-2/probe.sh'
+    [ ! -e "$MQL_PROJECT_ROOT/SPECS" ]
+    [ ! -e "$MQL_PROJECT_ROOT/SOURCES" ]
     local snap="$MQL_PROJECT_ROOT/RPMS/upgrade-snapshots"
     [ -f "$snap/A/noarch/testing/maqui-upgrade-probe-1-1.m264.noarch.rpm" ]
     [ -f "$snap/B/noarch/testing/maqui-upgrade-probe-2-1.m264.noarch.rpm" ]

@@ -6,7 +6,7 @@
 #          ./fetch-spec-sources.sh bash
 #
 # This script reads Source* lines from the spec and downloads
-# any missing tarballs to SOURCES/
+# any missing tarballs to the package's sources/ directory.
 
 set -euo pipefail
 
@@ -23,28 +23,27 @@ if [ -z "$SPEC_INPUT" ]; then
 fi
 
 SPEC_FILE="$(mql_resolve_spec "$SPEC_INPUT" "$WORKSPACE")" || SPEC_FILE=""
-if [ -z "$SPEC_FILE" ] || [ ! -f "$SPEC_FILE" ]; then
+SPEC_FILE="$(realpath -e -- "$SPEC_FILE" 2>/dev/null)" || SPEC_FILE=""
+if [[ ! -f "$SPEC_FILE" || "$SPEC_FILE" != "$WORKSPACE/packages/"*/*.spec ]]; then
     log_error "Spec not found: $SPEC_INPUT"
     exit 1
 fi
 SPEC_NAME="$(basename "$SPEC_FILE" .spec)"
 
-# Local sources belong to the package directory; keep legacy SOURCES as alias.
-SPEC_SOURCE=""
-SOURCES_DIR="$WORKSPACE/SOURCES"
-if [[ "$SPEC_FILE" == "$WORKSPACE/packages/"*/*.spec ]]; then
-    SPEC_SOURCE="$(basename "$(dirname "$SPEC_FILE")")"
-    SOURCES_DIR="$WORKSPACE/packages/$SPEC_SOURCE/sources"
-fi
+SOURCES_DIR="${SPEC_FILE%/*}/sources"
+mkdir -p "$SOURCES_DIR"
 
-# Ensure source directories exist
-mkdir -p "$SOURCES_DIR" "$WORKSPACE/SOURCES"
-
-ensure_source_alias() {
-    local name="$1"
-    [[ -n "$SPEC_SOURCE" ]] || return 0
-    [[ -e "$WORKSPACE/SOURCES/$name" || -L "$WORKSPACE/SOURCES/$name" ]] && return 0
-    ln -s "../packages/$SPEC_SOURCE/sources/$name" "$WORKSPACE/SOURCES/$name"
+# Reuse regular files from the old download cache without following aliases.
+reuse_cached_source() {
+    local name="$1" cache="$WORKSPACE/SOURCES/$1" target="$SOURCES_DIR/$1"
+    if [[ -z "$name" || "$name" == */* || "$name" == . || "$name" == .. ]]; then
+        log_error "Invalid source filename: $name"
+        exit 1
+    fi
+    if [[ ! -e "$target" && ! -L "$target" && -f "$cache" && ! -L "$cache" ]]; then
+        cp -- "$cache" "$target.tmp"
+        mv -- "$target.tmp" "$target"
+    fi
 }
 
 log_info "Checking sources for: $SPEC_NAME"
@@ -103,8 +102,8 @@ expanded_spec=$(expand_spec_macros "$SPEC_FILE")
 #   1. SourceN: URL (or URL -> local-name) - URL is the source
 #   2. # Download URL: URL followed by SourceN: filename - comment has URL
 
-# Get line numbers of Source definitions from expanded content
-source_lines=$(echo "$expanded_spec" | grep -n -E '^Source[0-9]*:' | cut -d: -f1 || true)
+# rpmbuild looks up both sources and patches in the same _sourcedir.
+source_lines=$(echo "$expanded_spec" | grep -n -E '^(Source|Patch)[0-9]*:' | cut -d: -f1 || true)
 
 if [ -z "$source_lines" ]; then
     log_info "No external sources defined in spec"
@@ -117,8 +116,7 @@ log_info "Found $(echo "$source_lines" | wc -l) source(s) to process"
 while IFS= read -r line_num; do
     [ -z "$line_num" ] && continue
     
-    # Get the Source line content from expanded spec
-    source_line=$(echo "$expanded_spec" | sed -n "${line_num}p" | sed -E 's/^Source[0-9]*:[[:space:]]+//')
+    source_line=$(echo "$expanded_spec" | sed -n "${line_num}p" | sed -E 's/^(Source|Patch)[0-9]*:[[:space:]]+//')
     
     log_info "Processing: $source_line"
     
@@ -143,8 +141,8 @@ while IFS= read -r line_num; do
         # Look for "# Download URL:" comment on previous line(s) in original spec
         url=$(sed -n "$((line_num - 1))p" "$SPEC_FILE" | grep -E '^#[[:space:]]*Download URL:' | sed -E 's/^#[[:space:]]*Download URL:[[:space:]]+//' | xargs || true)
         if [ -z "$url" ]; then
+            reuse_cached_source "$local_name"
             if [ -f "$SOURCES_DIR/$local_name" ]; then
-                ensure_source_alias "$local_name"
                 log_info "Local source present: $local_name"
                 continue
             fi
@@ -160,6 +158,7 @@ while IFS= read -r line_num; do
         continue
     fi
     
+    reuse_cached_source "$local_name"
     target_file="$SOURCES_DIR/$local_name"
     
     # Check if already exists
@@ -174,7 +173,6 @@ while IFS= read -r line_num; do
     
     if curl -L --fail --progress-bar -o "$target_file.tmp" "$url"; then
         mv "$target_file.tmp" "$target_file"
-        ensure_source_alias "$local_name"
         log_info "  Saved: $local_name"
     else
         log_error "  Failed to download: $url"

@@ -4,7 +4,7 @@ setup() {
     local root
     root="$(cd "$BATS_TEST_DIRNAME/.." && pwd)"
     WORK="$BATS_TEST_TMPDIR"
-    mkdir -p "$WORK"/{bin,scripts,SPECS,RPMS/x86_64,rootfs/base,rootfs/layers/upper,rootfs/layers/work,snapshots}
+    mkdir -p "$WORK"/{bin,scripts,packages/{fixture,other},RPMS/x86_64,rootfs/base,rootfs/layers/upper,rootfs/layers/work,snapshots}
     ln -s "$root/mql" "$WORK/mql-real"
     cat > "$WORK/mql" <<'EOF'
 #!/usr/bin/env bash
@@ -25,7 +25,7 @@ EOF
     export CALLS="$WORK/calls" REAL_CP="$(type -P cp)"
     : > "$CALLS"
     printf 'payload\n' > "$MQL_ROOTFS/layers/upper/file"
-    touch "$WORK/SPECS/"{fixture,other}.spec
+    touch "$WORK/packages/fixture/fixture.spec" "$WORK/packages/other/other.spec"
     cat > "$WORK/bin/cp" <<'EOF'
 #!/usr/bin/env bash
 [[ "$1" == -a && "$2" == --reflink=always && "$3" == -- ]] || exec "$REAL_CP" "$@"
@@ -123,6 +123,23 @@ ci_build() {
     run "$WORK/scripts/real-build-spec.sh" fixture
     [ "$status" -eq 1 ]
     [[ "$output" == *"Overlay not mounted at $MQL_ROOTFS/merged"* ]]
+}
+
+@test "the build script passes the package spec and source directories to the chroot" {
+    cp "$BATS_TEST_DIRNAME/../scripts/build-spec.sh" "$WORK/scripts/real-build-spec.sh"
+    mkdir -p "$WORK/packages/fixture/sources" "$MQL_ROOTFS/merged/usr/bin"
+    printf 'Name: fixture\nVersion: 1\nRelease: 1\nSource0: fixture.conf\n' > "$WORK/packages/fixture/fixture.spec"
+    touch "$WORK/packages/fixture/sources/fixture.conf"
+    printf '#!/usr/bin/env bash\nexit 99\n' > "$MQL_ROOTFS/merged/usr/bin/rpmbuild"
+    printf '#!/usr/bin/env bash\necho "$@"\n' > "$WORK/bin/chroot"
+    printf '#!/usr/bin/env bash\nexec "$@"\n' > "$WORK/bin/sudo"
+    chmod +x "$MQL_ROOTFS/merged/usr/bin/rpmbuild" "$WORK/bin/chroot"
+    cd "$WORK"
+    run env BASH_ENV="$WORK/snapshot-test-env" scripts/real-build-spec.sh packages/fixture/fixture.spec
+    [ "$status" -eq 0 ]
+    [[ "$output" == *'-ba /workspace/packages/fixture/fixture.spec '* ]]
+    [[ "$output" == *'_specdir /workspace/packages/fixture '* ]]
+    [[ "$output" == *'_sourcedir /workspace/packages/fixture/sources '* ]]
 }
 
 @test "manual build takes a post snapshot after a failed build without masking the build failure" {

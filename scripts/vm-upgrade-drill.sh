@@ -84,15 +84,11 @@ _stop_http() {
 trap '_stop_http' EXIT
 
 _ensure_fixture_inputs() {
-    local version src="$MQL_PROJECT_ROOT/SOURCES/$PROBE_NAME" tmp spec_file=""
-    if declare -F mql_spec_file >/dev/null 2>&1; then
-        spec_file="$(mql_spec_file "$PROBE_NAME" "$MQL_PROJECT_ROOT")" || spec_file=""
-    fi
-    if [[ -z "$spec_file" ]]; then
-        spec_file="$MQL_PROJECT_ROOT/packages/$PROBE_NAME/$PROBE_NAME.spec"
-        _run_cmd mkdir -p "$MQL_PROJECT_ROOT/packages/$PROBE_NAME" "$MQL_PROJECT_ROOT/SPECS"
+    local version tmp package_dir="$MQL_PROJECT_ROOT/packages/$PROBE_NAME"
+    local src="$package_dir/sources/$PROBE_NAME" spec_file="$package_dir/$PROBE_NAME.spec"
+    _run_cmd mkdir -p "$package_dir/sources"
+    if [[ ! -f "$spec_file" ]]; then
         _run_cmd cp "$MQL_PROJECT_ROOT/tests/fixtures/specs/$PROBE_NAME.spec" "$spec_file"
-        _run_cmd ln -sfn "../packages/$PROBE_NAME/$PROBE_NAME.spec" "$MQL_PROJECT_ROOT/SPECS/$PROBE_NAME.spec"
     fi
     for version in 1 2; do
         [[ ! -f "$src-$version.tar.gz" ]] || continue
@@ -246,7 +242,7 @@ cmd_run() {
     [[ -r "$ISO" ]] || _die "no such iso: $ISO"
     [[ -f "$ANSWERS_DIR/install.conf" ]] || _die "answers dir needs install.conf: $ANSWERS_DIR"
     [[ "$FIRMWARE" == "bios" || "$FIRMWARE" == "uefi" ]] || _die "--firmware must be bios or uefi"
-    [[ -n "$ARCH" ]] || ARCH="$(arch_list | head -n1)"
+    [[ -n "$ARCH" ]] || ARCH="$(arch_list | sed -n '1p')"
     arch_is_known "$ARCH" || _die "unknown architecture: $ARCH"
     if ((!DRY_RUN)); then
         command -v createrepo_c > /dev/null || _die "createrepo_c not found"

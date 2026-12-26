@@ -102,7 +102,7 @@
             echo "  nix run .#runner-status       Check runner status"
             echo ""
             echo "Build flow:"
-            echo "  sudo ./scripts/enter-chroot-build.sh -c \"cd /workspace && rpmbuild -ba SPECS/<pkg>.spec --define '_topdir /workspace'\""
+            echo "  ./mql build <pkg>"
             echo ""
             echo "=========================================="
           '';

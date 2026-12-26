@@ -227,11 +227,11 @@ mql_list_spec_files() {
     shopt -u nullglob
 }
 
-# Source directory for one package; fall back to the legacy cache.
+# Resolve the destination even before the first source download.
 mql_package_sources_dir() {
     local source="$1"
     local root="${2:-${MQL_PROJECT_ROOT:-$(get_project_root)}}"
-    if [[ -d "$root/packages/$source/sources" ]]; then
+    if [[ -f "$root/packages/$source/$source.spec" ]]; then
         printf '%s\n' "$root/packages/$source/sources"
     else
         printf '%s\n' "$root/SOURCES"

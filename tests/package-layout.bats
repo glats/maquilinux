@@ -52,11 +52,16 @@ helper() {
     [ "${#lines[@]}" -eq 3 ]
 }
 
-@test "mql_package_sources_dir prefers package sources and falls back to SOURCES" {
+@test "only legacy specs use the shared cache as their source directory" {
     helper mql_package_sources_dir alpha "$W"
     [ "$status" -eq 0 ]
     [ "$output" = "$W/packages/alpha/sources" ]
+    helper mql_package_sources_dir gamma "$W"
+    [ "$output" = "$W/SOURCES" ]
+    rm -r "$W/SPECS" "$W/SOURCES"
     helper mql_package_sources_dir beta "$W"
     [ "$status" -eq 0 ]
-    [ "$output" = "$W/SOURCES" ]
+    [ "$output" = "$W/packages/beta/sources" ]
+    helper mql_list_spec_files "$W"
+    [ "${#lines[@]}" -eq 2 ]
 }
