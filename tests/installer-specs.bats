@@ -21,8 +21,14 @@ spec_of() { echo "$PACKAGES/$1/$1.spec"; }
     for n in $SPEC_NAMES; do
         grep -qE "^Name:[[:space:]]+$n\$" "$(spec_of "$n")" || { echo "$n: wrong Name"; return 1; }
         case "$n" in
-            sudo|openssh)
+            sudo)
                 grep -qE '^Release:[[:space:]]+2\.m264%\{\?dist\}$' "$(spec_of "$n")" || { echo "$n: Release is not 2.m264"; return 1; }
+                ;;
+            openssh)
+                grep -qE '^Release:[[:space:]]+4\.m264%\{\?dist\}$' "$(spec_of "$n")" || { echo "$n: Release is not 4.m264"; return 1; }
+                ;;
+            chrony)
+                grep -qE '^Release:[[:space:]]+3\.m264%\{\?dist\}$' "$(spec_of "$n")" || { echo "$n: Release is not 3.m264"; return 1; }
                 ;;
             *)
                 grep -qE '^Release:[[:space:]]+1\.m264%\{\?dist\}$' "$(spec_of "$n")" || { echo "$n: Release is not 1.m264"; return 1; }
