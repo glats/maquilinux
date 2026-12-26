@@ -4,15 +4,15 @@
 Common failure modes when building packages for Maqui Linux, with diagnostic
 and recovery commands. Append new failures as they are discovered.
 
+Start with `mql config`. Confirm the effective `MQL_ROOTFS`, its owner and
+any active jobs. Obtain authorization before changing shared state.
+
 ## Overlay Not Mounted
 
-**Diagnosis:** `mql chroot --exec "echo ok"` fails with "not mounted".
+**Diagnosis:** Inspect the mount tree under the configured `merged/` path
+with `findmnt`. A directory alone does not establish a working overlay.
 
-**Fix:**
-```bash
-mql chroot              # This mounts the overlay before entering
-# Or manually: mount -t overlay overlay -o lowerdir=$MQL_LFS/base,upperdir=$MQL_LFS/layers/upper,workdir=$MQL_LFS/layers/work $MQL_LFS/merged
-```
+**Fix:** If authorized, run `mql chroot --mount`, then retry the failed check.
 
 ## Sources Not Found
 
@@ -33,35 +33,35 @@ first, and `mql repo update` must have been run. See `dependency-resolution.md`.
 
 ## Stale Mounts After Crash
 
-**Diagnosis:** `mount | grep merged` shows leftover mounts.
+**Diagnosis:** Confirm that mounts under the selected `merged/` path are idle.
 
-**Fix:** Lazy unmount in exact order (see `chroot-lifecycle.md`).
+**Fix:** Follow [stale mount recovery](chroot-lifecycle.md#stale-mount-recovery)
+only after explicit unmount approval.
 
 ## Promote Confirmation
 
 **Diagnosis:** `mql chroot --promote` hangs or fails in CI.
 
-**Fix:** Use the manual rsync alternative:
-```bash
-sudo rsync -a $MQL_LFS/layers/upper/ $MQL_LFS/base/ && sudo rm -rf $MQL_LFS/layers/upper/*
-```
+**Fix:** Stop the unattended step and preserve the overlay. Ask the authorized
+operator to review the target and confirm `mql chroot --promote` interactively.
 
 ## GPG Signature Errors
 
 **Diagnosis:** dnf install fails with "GPG check FAILED".
 
-**Fix:** For local development builds (unsigned), add `--nogpgcheck`:
-```bash
-mql chroot --exec "dnf install --nogpgcheck /mnt/repo/<package>-*.rpm"
-```
+**Fix:** Identify the exact RPM and its source. In the authorized target,
+inspect the signature with `rpmkeys --checksig --verbose <rpm>` and compare
+the signing key fingerprint with the trusted release record. Report a missing
+key, unsigned package or invalid signature separately. Keep verification enabled
+and retry only after the trust or artifact issue is resolved.
 
 ## Workspace Not Bind-Mounted
 
 **Diagnosis:** `ls /mnt/workspace` inside chroot is empty.
 
-**Fix:** Exit chroot and re-enter. `mql chroot` handles bind mounts
-automatically. If persistent, check that `$MQL_LFS/merged/mnt/workspace`
-exists.
+**Fix:** Check the bind source and target under the configured
+`$MQL_ROOTFS/merged/mnt/workspace`. If missing, follow the authorized mount
+procedure above and verify that the expected project files are visible.
 
 ## 32-bit Build Missing
 

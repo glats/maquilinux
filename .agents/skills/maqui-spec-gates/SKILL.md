@@ -4,7 +4,7 @@ description: "Trigger: Maqui RPM spec changes, package lint, multiarch packaging
 license: Apache-2.0
 metadata:
   author: "Maqui Linux contributors"
-  version: "1.1"
+  version: "1.2"
 ---
 
 ## Activation Contract
@@ -24,14 +24,14 @@ Use when editing or checking Maqui RPM specs. Keep the existing orchestration ro
 | Changed surface | Required evidence |
 |---|---|
 | Spec | Scoped spec lint |
-| Source or repository URL | Scoped endpoint lint; report network limitations |
+| Source or repository URL | Run scoped endpoint lint for text policy. Report connectivity separately as tested or unverified |
 | Built RPM payload | FHS lint on the selected artifacts |
 | Architecture conditionals | Verify intended architecture outputs; do not infer i686 from x86_64 |
 | Pipeline success claimed | Inspect failure propagation; warnings and unconditional publication steps are not acceptance gates |
 
 ## Execution Steps
 
-1. Identify changed specs, intended architectures and affected dependency edges.
+1. Locate `packages/<source>/<source>.spec` using the [package layout](../../../docs/PACKAGE-LAYOUT.md). Identify affected architectures and dependency edges.
 2. Run `./mql lint spec <spec>` and applicable `./mql lint endpoints <files>` checks using actual paths.
 3. Match built RPMs to the intended spec version, release and architecture before running `./mql lint fhs <rpm>`; otherwise mark payload verification pending. Do not substitute a stale artifact's result.
 4. Report failures before proposing changes. For authorized corrections, rerun affected checks and preserve surrounding behavior.

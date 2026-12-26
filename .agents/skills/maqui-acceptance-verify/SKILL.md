@@ -4,7 +4,7 @@ description: "Trigger: Maqui post-build checks, RPM acceptance, package runtime 
 license: Apache-2.0
 metadata:
   author: "Maqui Linux contributors"
-  version: "1.1"
+  version: "1.2"
 ---
 
 ## Activation Contract
@@ -32,7 +32,7 @@ Use to verify a selected Maqui package after building or installation. Do not in
 ## Execution Steps
 
 1. Load the acceptance reference and inspect the selected artifact's expected payload.
-2. Run applicable package registration, integrity, executable and linkage checks in the intended environment. Use concrete paths, not blindly copied placeholders.
+2. Check registration, integrity, execution and linkage in the target. When using [acceptance-test.sh](../../../scripts/acceptance-test.sh), verify the selected `mql` and inspect each JSON result, including skips.
 3. Check architecture-specific files inside that same target; record version and architecture for every result.
 4. Report failures and missing prerequisites without promoting, publishing or changing the accepted scope. Do not remove bootstrap/local bypasses indiscriminately; map their consumers and authorization boundaries before proposing a separate correction.
 

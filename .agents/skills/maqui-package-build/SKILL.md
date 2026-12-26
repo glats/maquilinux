@@ -4,7 +4,7 @@ description: "Trigger: build Maqui RPM, resolve BuildRequires, prepare multiarch
 license: Apache-2.0
 metadata:
   author: "Maqui Linux contributors"
-  version: "1.0"
+  version: "1.1"
 ---
 
 ## Activation Contract
@@ -22,7 +22,7 @@ Use for a Maqui package build or build plan. Planning remains read-only; a reque
 
 | Prerequisite | Action |
 |---|---|
-| Sources missing | Resolve declared inputs; fetch only within authorized network/write scope |
+| Sources missing | Match `packages/<source>/sources/` to the adjacent spec using the [package layout](../../../docs/PACKAGE-LAYOUT.md). Fetch only within authorized network/write scope |
 | Dependency missing | Map installed providers, matching RPMs and existing specs before expanding work |
 | New package or bootstrap cycle | Report the missing contract; do not silently invent a bootstrap sequence |
 | Multiarch requested | Verify both dependency sets and spec support; x86_64 success is not i686 proof |

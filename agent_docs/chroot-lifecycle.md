@@ -8,7 +8,7 @@ and safe experimentation.
 ## Overlay Model
 
 ```
-$MQL_LFS/
+$MQL_ROOTFS/
   base/          Immutable rootfs (lower layer)
   layers/
     upper/       Writable changes
@@ -17,8 +17,7 @@ $MQL_LFS/
   repo/          Local RPM repository
 ```
 
-`$MQL_LFS` defaults to `/mnt/maquilinux` (set via `MQL_ROOTFS` in `mql.conf`
-or `mql.local`).
+`MQL_ROOTFS` defaults to `/mnt/maquilinux`. Check the effective path with `mql config`.
 
 ## Bind Mounts
 
@@ -26,8 +25,8 @@ Inside the chroot, the workspace and RPM repo are bind-mounted:
 
 | Host path | Chroot path |
 |-----------|-------------|
-| Project root | `/mnt/workspace` |
-| `$MQL_LFS/repo/` | `/mnt/repo` |
+| Project root | `/workspace` and `/mnt/workspace` |
+| `$MQL_ROOTFS/repo/` | `/mnt/repo` |
 
 Virtual filesystems are automatically mounted: `proc`, `dev`, `dev/pts`,
 `dev/shm`, `sys`, `run`.
@@ -44,30 +43,20 @@ mql chroot --promote           # Merge overlay into base (interactive)
 
 ## Promote Gotcha
 
-`mql chroot --promote` requires interactive confirmation. It cannot be
-scripted silently. Manual alternative:
-
-```bash
-sudo rsync -a $MQL_LFS/layers/upper/ $MQL_LFS/base/ &&
-sudo rm -rf $MQL_LFS/layers/upper/*
-```
+Promotion changes the base for every user of this rootfs. Obtain explicit
+approval, review the overlay and confirm `mql chroot --promote` interactively.
+If confirmation is unavailable, leave the overlay intact for the operator.
 
 ## Stale Mount Recovery
 
-After a crash, overlay mounts may remain. Lazy unmount in this exact order:
+Check `mql config` and inspect the mount tree under the selected rootfs's
+`merged/` directory with `findmnt`. Confirm ownership and check for active
+builds and shells. If the target is shared or busy, coordinate with its owner
+before proceeding.
 
-```bash
-sudo umount -l $MQL_LFS/merged/mnt/repo
-sudo umount -l $MQL_LFS/merged/dev/shm
-sudo umount -l $MQL_LFS/merged/dev/pts
-sudo umount -l $MQL_LFS/merged/dev
-sudo umount -l $MQL_LFS/merged/run
-sudo umount -l $MQL_LFS/merged/sys
-sudo umount -l $MQL_LFS/merged/proc
-sudo umount -l $MQL_LFS/merged
-```
-
-Then re-enter with `mql chroot` to remount cleanly.
+Once idle and explicitly authorized, run `mql chroot --umount` against that
+configuration. Inspect the mount tree again. If mounts persist, record their
+paths and the error before proposing further recovery.
 
 ## Related Docs
 

@@ -36,13 +36,13 @@ For the full CLI reference, see `agent_docs/mql-cli-reference.md`.
 1. **`dnf install` for package installs.** Use DNF5 inside the chroot:
    `mql chroot --exec "dnf install /mnt/repo/<pkg>-*.rpm"`
 
-2. **`mql chroot --promote` requires interactive confirmation.** Cannot be
-   scripted silently. Manual alternative:
-   `sudo rsync -a $MQL_ROOTFS/layers/upper/ $MQL_ROOTFS/base/ && sudo rm -rf $MQL_ROOTFS/layers/upper/*`
+2. **Promotion requires explicit authorization and interactive confirmation.**
+   Review the target and overlay before running `mql chroot --promote`.
+   In unattended jobs, preserve the overlay for operator review.
 
-3. **Stale overlay mounts after crash.** Lazy unmount:
-   `sudo umount -l $MQL_ROOTFS/merged/{mnt/repo,dev/shm,dev/pts,dev,run,sys,proc}`
-   then `sudo umount -l $MQL_ROOTFS/merged`
+3. **Stale overlay mounts after a crash.** Verify the active rootfs, owner and
+   mount tree before requesting unmount approval. See
+   [Chroot lifecycle](agent_docs/chroot-lifecycle.md#stale-mount-recovery).
 
 4. **Populate `packages/<source>/sources/` before building.** Use
    `scripts/fetch-spec-sources.sh packages/<source>/<source>.spec` or place tarballs manually.

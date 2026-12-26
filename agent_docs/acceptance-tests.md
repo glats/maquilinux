@@ -70,9 +70,10 @@ ls /usr/lib/i386-linux-gnu/<lib>*.so
 
 ## CI Integration
 
-In the CI pipeline, these tests run after step 5 (Install the RPM) and before
-step 6 (Regenerate repo metadata). The `acceptance-test.sh` script (Phase 2)
-collects all results into a structured JSON report:
+After installation and before repository metadata regeneration, run
+[the acceptance script](../scripts/acceptance-test.sh) with `mql` on `PATH`
+and the intended chroot available. Record the exit code and inspect each
+check in the JSON report. Example excerpt:
 
 ```json
 {

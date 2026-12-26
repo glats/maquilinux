@@ -4,7 +4,7 @@ description: "Trigger: Maqui rootfs or ISO verification, VM boot acceptance. Sep
 license: Apache-2.0
 metadata:
   author: "Maqui Linux contributors"
-  version: "1.0"
+  version: "1.1"
 ---
 
 ## Activation Contract
@@ -32,7 +32,7 @@ Use to plan or verify rootfs/ISO artifacts and VM behavior. Use [package accepta
 
 1. Load the references and delivery criteria. Identify the artifact, source/build evidence and intended target without copying transient roadmap state into this skill.
 2. Check available integrity and structure evidence. Report missing artifact or tooling; do not regenerate anything silently.
-3. For authorized guest tests, define bounded timeouts and expected observations before launch. Capture guest console or equivalent evidence tied to the image and VM configuration.
+3. Define timeouts and expected guest observations before authorized launch. For marker-enabled guests, use [vm-probe.sh](../../../scripts/vm-probe.sh) (`plan` or `parse` offline, `run` only on a trusted qualifier host). Tie console evidence to the image and VM configuration.
 4. Test requested guest networking, package installation or persistence separately, only within scope. A host HTTP response does not prove guest connectivity; a checksum alone does not prove signature trust.
 5. Report missing harness capabilities rather than treating interactive launch as an automated passing test. Leave publication and wider hardware/container qualification pending unless separately verified.
 
