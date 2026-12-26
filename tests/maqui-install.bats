@@ -369,6 +369,23 @@ dry() {
     [ ! -e "$T2/etc/maqui-live.files" ]
 }
 
+@test "packaged dracut defaults allow a host-only initramfs after UEFI ext4 install" {
+    local spec="$ROOT/packages/dracut/dracut.spec"
+    export STUB_DRACUT_CONF="$T/maquilinux.conf"
+    awk '
+        /\/etc\/dracut\.conf\.d\/maquilinux\.conf << / { copying=1; next }
+        copying && /^EOF$/ { exit }
+        copying { print }
+    ' "$spec" >"$STUB_DRACUT_CONF"
+    [ -s "$STUB_DRACUT_CONF" ]
+
+    mkdir -p "$MAQUI_SYSFS_ROOT/firmware/efi"
+    cfg_disk /dev/sda
+    run bash "$INSTALL" --config "$CFG"
+    [ "$status" -eq 0 ]
+    grep -q 'dracut .*--hostonly' "$STUB_LOG"
+}
+
 @test "full stubbed LUKS+btrfs install writes crypttab, subvol fstab and luks cmdline" {
     : >"$T/pass"
     cfg_disk /dev/sda "ENCRYPT=yes" "LUKS_PASSPHRASE_FILE=$T/pass" "FS=btrfs"

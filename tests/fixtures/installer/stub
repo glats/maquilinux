@@ -24,6 +24,22 @@ case "$name" in
         while [ $# -gt 0 ]; do [ "$1" = -d ] && dest=$2; shift; done
         mkdir -p "$dest/usr/lib/modules/6.12.1" "$dest/etc"
         printf '%s\n' "${STUB_LIVE_FILES:-rm /etc/maqui-live.files}" > "$dest/etc/maqui-live.files"
+        if [[ -n ${STUB_DRACUT_CONF:-} ]]; then
+            install -Dm644 "$STUB_DRACUT_CONF" "$dest/etc/dracut.conf.d/maquilinux.conf" || exit 1
+        fi
+        ;;
+    chroot)
+        if [[ $2 == dracut && -n ${STUB_DRACUT_CONF:-} ]]; then
+            target=$1
+            shift 2
+            # Model the live module's check(): it rejects host-only generation.
+            add_dracutmodules=
+            source "$target/etc/dracut.conf.d/maquilinux.conf" || exit 1
+            if [[ " $* " == *' --hostonly '* && " $add_dracutmodules " == *' dmsquash-live '* ]]; then
+                echo "dracut[E]: Module 'dmsquash-live' cannot be installed." >&2
+                exit 1
+            fi
+        fi
         ;;
 esac
 exit 0

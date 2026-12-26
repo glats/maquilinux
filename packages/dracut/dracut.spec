@@ -10,7 +10,7 @@
 Summary:        Initramfs generator for live ISO and installed systems
 Name:           dracut
 Version:        110
-Release:        2.m264%{?dist}
+Release:        3.m264%{?dist}
 License:        GPL-2.0-or-later AND LGPL-2.1-or-later
 Group:          System/Base
 URL:            https://dracut-ng.github.io
@@ -80,15 +80,15 @@ make install DESTDIR=%{buildroot} \
 # Create dracut.conf.d directory
 mkdir -p %{buildroot}/etc/dracut.conf.d
 
-# Maqui Linux OpenRC live ISO configuration
+# Shared Maqui Linux OpenRC configuration
 cat > %{buildroot}/etc/dracut.conf.d/maquilinux.conf << 'EOF'
 # Maqui Linux dracut-ng configuration
 # OpenRC system: systemd modules omitted
 hostonly="no"
 hostonly_cmdline="no"
 
-# Modules for live ISO boot
-add_dracutmodules+=" dmsquash-live rootfs-block "
+# The ISO composer requests dmsquash-live only for the live initramfs.
+add_dracutmodules+=" rootfs-block "
 
 # Omit systemd — Maqui Linux uses OpenRC
 omit_dracutmodules+=" systemd systemd-initrd "
@@ -122,13 +122,17 @@ rm -rf %{buildroot}/etc/systemd
 ldconfig || true
 if [ -d /lib/modules/$(uname -r 2>/dev/null) ] 2>/dev/null; then
     echo "> dracut-ng installed. Generate initramfs with:"
-    echo ">   dracut --no-hostonly --add 'dmsquash-live' /boot/initramfs-$(uname -r).img"
+    echo ">   dracut --force --hostonly --kver $(uname -r) /boot/initramfs-$(uname -r).img"
 fi
 
 %postun
 ldconfig || true
 
 %changelog
+* Sat Dec 26 2026 Maqui Linux <info@maquilinux.org> - 110-3.m264
+- Request dmsquash-live only when composing the live initramfs so the shared
+  configuration can also generate host-only initramfs images after installation.
+
 * Mon Dec 14 2026 Maqui Linux <info@maquilinux.org> - 110-2.m264
 - Stop forcing the livenet module in maquilinux.conf: livenet requires the
   network module, whose only backend here would be network-legacy (not
