@@ -1,8 +1,6 @@
 # Package layout contract
 
-This document defines the package path contract for the core repository pilot.
-It does not change RPM spec semantics, installed package contents or the build
-environment.
+Use one directory per source package in the core repository.
 
 ## Per-package layout
 
@@ -18,22 +16,21 @@ packages/<source>/sources/<file>
 - External and community repositories use the same relative package layout, so
   consumers do not depend on whether a package lives in the core monorepo.
 
-## Legacy compatibility window
+## Resolving inputs
 
-The current `SPECS/<source>.spec` and flat `SOURCES/` paths remain readable while
-packages migrate. The migration leaves them as compatibility symlinks to the
-canonical files in `packages/<source>/`, so existing `mql` commands and tests
-continue to work. `internal/pkgfs` accepts these aliases as the package layout
-and rejects a source that has two independent spec files, preventing drift.
+Use the helpers in `lib/common.sh` for shell scripts and `internal/pkgfs` for Go.
+Resolve specs by source package name and look up each local input relative to
+that package. Different packages can supply files with the same basename.
 
-Shell consumers resolve `packages/<source>/<source>.spec` first and fall back to
-`SPECS/` through `lib/common.sh` helpers. Local source lookups check
-`packages/<source>/sources/` before `SOURCES/`; new downloads go to the package
-directory and add a compatibility symlink under `SOURCES/`.
+To fetch the sources for a package, run:
 
-Migration moves a spec and its local sources together. The resulting RPM must
-keep the same files, metadata and dependencies; the compatibility symlinks are
-removed only after the inventory and graph checks pass on the package layout.
+```sh
+scripts/fetch-spec-sources.sh packages/bash/bash.spec
+```
+
+Place downloads in the package's `sources/` directory. The top-level `SOURCES/`
+directory is a legacy cache. The conventional directories inside an RPM build
+tree are separate from the repository layout.
 
 ## Resolver commands
 
@@ -42,6 +39,4 @@ maqui-build locate <source> [root]
 maqui-build packages [root]
 ```
 
-Both commands print JSON. `<root>` defaults to the current directory, and
-the legacy and package layouts may coexist for different source packages
-until the migration is complete.
+Both commands print JSON. `<root>` defaults to the current directory.

@@ -20,8 +20,8 @@ mql chroot              # This mounts the overlay before entering
 
 **Fix:**
 ```bash
-scripts/fetch-spec-sources.sh SPECS/<package>.spec
-# Or download the tarball manually to SOURCES/
+scripts/fetch-spec-sources.sh packages/<package>/<package>.spec
+# Or download the tarball manually to packages/<package>/sources/
 ```
 
 ## BuildRequires Unresolved

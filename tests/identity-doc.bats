@@ -16,7 +16,7 @@ canonical_hosts() {
 # The host the shipped repository file points at today. It is read from the
 # file itself so the test never has to hardcode a legacy domain.
 shipped_repo_host() {
-    sed -nE 's|.*baseurl=https?://([^/]+)/.*|\1|p' "$ROOT/SOURCES/maquilinux.repo" | head -1
+    sed -nE 's|.*baseurl=https?://([^/]+)/.*|\1|p' "$ROOT/packages/maquilinux-release/sources/maquilinux.repo" | head -1
 }
 
 # The body of one section of the document.
@@ -34,29 +34,29 @@ section() {
     [ -f "$ROOT/odd/roadmap.md" ] || { echo "odd/roadmap.md does not exist"; return 1; }
 }
 
-@test "the compiler version stated in the document matches SPECS/gcc.spec" {
-    spec_ver="$(sed -nE 's/^Version:[[:space:]]*//p' "$ROOT/SPECS/gcc.spec" | head -1 | tr -d '[:space:]')"
-    [ -n "$spec_ver" ] || { echo "SPECS/gcc.spec has no Version field"; return 1; }
+@test "the compiler version stated in the document matches packages/gcc/gcc.spec" {
+    spec_ver="$(sed -nE 's/^Version:[[:space:]]*//p' "$ROOT/packages/gcc/gcc.spec" | head -1 | tr -d '[:space:]')"
+    [ -n "$spec_ver" ] || { echo "gcc.spec has no Version field"; return 1; }
     row="$(grep -m1 '^| Compiler' "$DOC" || true)"
     [ -n "$row" ] || { echo "no Compiler row in the characteristics table"; return 1; }
     doc_ver="$(printf '%s\n' "$row" | grep -oE '[0-9]+\.[0-9]+(\.[0-9]+)*' | head -1)"
     [ "$doc_ver" = "$spec_ver" ] || {
-        echo "document states compiler $doc_ver, SPECS/gcc.spec declares $spec_ver"; return 1; }
+        echo "document states compiler $doc_ver, gcc.spec declares $spec_ver"; return 1; }
 }
 
-@test "the kernel version stated in the document matches SPECS/linux.spec" {
-    spec_ver="$(sed -nE 's/^Version:[[:space:]]*//p' "$ROOT/SPECS/linux.spec" | head -1 | tr -d '[:space:]')"
-    [ -n "$spec_ver" ] || { echo "SPECS/linux.spec has no Version field"; return 1; }
+@test "the kernel version stated in the document matches packages/linux/linux.spec" {
+    spec_ver="$(sed -nE 's/^Version:[[:space:]]*//p' "$ROOT/packages/linux/linux.spec" | head -1 | tr -d '[:space:]')"
+    [ -n "$spec_ver" ] || { echo "linux.spec has no Version field"; return 1; }
     row="$(grep -m1 '^| Kernel' "$DOC" || true)"
     [ -n "$row" ] || { echo "no Kernel row in the characteristics table"; return 1; }
     doc_ver="$(printf '%s\n' "$row" | grep -oE '[0-9]+\.[0-9]+(\.[0-9]+)*' | head -1)"
     [ "$doc_ver" = "$spec_ver" ] || {
-        echo "document states kernel $doc_ver, SPECS/linux.spec declares $spec_ver"; return 1; }
+        echo "document states kernel $doc_ver, linux.spec declares $spec_ver"; return 1; }
 }
 
 @test "the shipped repository host is a canonical public project name" {
     host="$(shipped_repo_host)"
-    [ -n "$host" ] || { echo "no baseurl in SOURCES/maquilinux.repo"; return 1; }
+    [ -n "$host" ] || { echo "no baseurl in maquilinux.repo"; return 1; }
     canonical_hosts | grep -qxF "$host" || {
         echo "the shipped repository names a non-canonical host: $host"; return 1; }
 }

@@ -55,7 +55,7 @@ A fork that targets a different init system:
 
 ## Relationship to package scriptlets
 
-The `%maqui_service_*` macros in `SOURCES/macros.maquilinux-service` cover
+The `%maqui_service_*` macros in `packages/maquilinux-macros/sources/macros.maquilinux-service` cover
 installs on live systems, where RPM scriptlets enable and disable services.
 This list covers images, where the release tooling composes the rootfs directly
 and no scriptlet runs at the right time.

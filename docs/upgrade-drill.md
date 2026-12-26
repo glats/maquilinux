@@ -35,7 +35,7 @@ The fixtures are not checked and the guest repositories use `gpgcheck=0`.
 
 | Step | Action |
 |------|--------|
-| 1 | Copy `tests/fixtures/specs/maqui-upgrade-probe.spec` to `SPECS/` and generate `SOURCES/maqui-upgrade-probe-{1,2}.tar.gz` when absent |
+| 1 | Copy `tests/fixtures/specs/maqui-upgrade-probe.spec` into `packages/<probe>/` (where `<probe>` is `maqui-upgrade-probe`) and generate missing tarballs under its `sources/` directory |
 | 2 | `mql build maqui-upgrade-probe --define "probe_version N"` for N=1 (snapshot A) and N=2 (snapshot B); the noarch RPM is copied to `RPMS/upgrade-snapshots/<A\|B>/noarch/testing/` |
 | 3 | `scripts/verify-repo-signatures.sh` on both snapshots (`--expect "$MQL_SIGN_FINGERPRINT"` when set); unsigned means exit `3` |
 | 4 | `createrepo_c --update` on both snapshots; `sha256sum` of the fixture RPMs into `<evidence>/fixture-sha256.txt` |

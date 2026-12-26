@@ -63,7 +63,7 @@ step_body() {
     step_body 5 | grep -qF 'scripts/batch-sign-rpms.sh --channel stable'
     step_body 6 | grep -qF -- "--expect $SUBKEY"
     step_body 7 | grep -qF 'createrepo_c --update'
-    step_body 8 | grep -qF 'SOURCES/RPM-GPG-KEY-maquilinux'
+    step_body 8 | grep -qF 'packages/maquilinux-release/sources/RPM-GPG-KEY-maquilinux'
 }
 
 @test "testing is re-signed before stable and the public key is published after the metadata refresh" {
@@ -107,7 +107,7 @@ is_repo_path() {
         *[\*\?\[\]\<\>\$\{\}]*) return 1 ;;
     esac
     case "$token" in
-        mql|mql.conf|lib/*|scripts/*|docs/*|agent_docs/*|.github/*|tests/*|SPECS/*|SOURCES/*|odd/*) return 0 ;;
+        mql|mql.conf|lib/*|scripts/*|docs/*|agent_docs/*|.github/*|tests/*|packages/*|odd/*) return 0 ;;
         *) return 1 ;;
     esac
 }

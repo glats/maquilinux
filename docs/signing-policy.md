@@ -151,7 +151,7 @@ not authorize their revocation now.
 maquilinux-release keeps **both legacy public keys** next to the new release
 key so existing installations keep verifying during the transition:
 
-- `D8B34636E6A25C8C`: shipped today in `SOURCES/RPM-GPG-KEY-maquilinux`;
+- `D8B34636E6A25C8C`: shipped in `packages/maquilinux-release/sources/RPM-GPG-KEY-maquilinux-2026-06-legacy`;
   signs 31 published RPMs.
 - `F2008A80753F302A`: identity `security@maqui-linux.org`;
   signs 138 published RPMs.
@@ -163,7 +163,7 @@ The decision to revoke the old keys is separate and remains OPEN.
 
 Snapshot as of 2026-11-14: the repository has 269 RPMs, of which 138 are signed
 with `F2008A80753F302A`, 31 with `D8B34636E6A25C8C`, and 100 are unsigned.
-`SOURCES/maquilinux.repo` sets `gpgcheck=1` and lists the public certificates
+`packages/maquilinux-release/sources/maquilinux.repo` sets `gpgcheck=1` and lists the public certificates
 DNF can import when verifying repository packages. The release RPM installs
 the certificates without opening a second RPM transaction from a scriptlet.
 

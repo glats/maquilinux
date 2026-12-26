@@ -63,7 +63,7 @@ is_repo_path() {
         *[\*\?\[\]\<\>\$\{\}]*) return 1 ;;
     esac
     case "$token" in
-        mql|mql.conf|lib/*|scripts/*|docs/*|agent_docs/*|.github/*|tests/*|SPECS/*|SOURCES/*|odd/*) return 0 ;;
+        mql|mql.conf|lib/*|scripts/*|docs/*|agent_docs/*|.github/*|tests/*|packages/*|odd/*) return 0 ;;
         *) return 1 ;;
     esac
 }

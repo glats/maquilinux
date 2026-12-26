@@ -35,11 +35,11 @@ bootstrap is still open work in the roadmap (EP01).
 | Architectures | x86_64 with i686 multiarch |
 | Multiarch layout | `/usr/lib/x86_64-linux-gnu` and `/usr/lib/i386-linux-gnu` |
 | C library | glibc |
-| Compiler | GCC 15.2.0 (declared in `SPECS/gcc.spec`) |
-| Kernel | Linux 6.17.9 (declared in `SPECS/linux.spec`) |
+| Compiler | GCC 15.2.0 (declared in `packages/gcc/gcc.spec`) |
+| Kernel | Linux 6.17.9 (declared in `packages/linux/linux.spec`) |
 | Release model | Point releases |
 
-The compiler and kernel versions above are the ones declared in `SPECS/`; they
+The compiler and kernel versions above are the ones declared in `packages/`; they
 follow the specs and are not frozen for a release.
 
 ## Multiarch
@@ -50,7 +50,7 @@ filesystem: 64-bit libraries live at `/usr/lib/x86_64-linux-gnu` and 32-bit
 libraries at `/usr/lib/i386-linux-gnu`. This layout keeps the filesystem
 clean and predictable, avoiding separate `/usr/lib64` or `/usr/lib32`
 directories. The result is seamless 32-bit compatibility on a 64-bit base,
-reproduced across a subset of the packaging specifications in `SPECS/`.
+reproduced across a subset of the packaging specifications in `packages/`.
 
 ## How Packages Work
 
@@ -93,12 +93,9 @@ the roadmap.
 | Version format | YY.MM |
 | Current release | 26.4 (April 2026) |
 | RPM release tag | `1.m264` |
-| Update mechanism | `dnf` against the repository in `SOURCES/maquilinux.repo`; the legacy host keeps serving during the transition to the planned name `repo.maquilinux.org` |
+| Update mechanism | `dnf` against `repo.maquilinux.org`, configured in `packages/maquilinux-release/sources/maquilinux.repo`. Older installations may reference the legacy host during the transition. |
 
-The shipped repository file still points at the legacy host. The move to
-`repo.maquilinux.org` for packages and `download.maquilinux.org` for rootfs
-and ISO artifacts is planned (roadmap task T17) and is not deployed yet; the
-legacy URLs keep serving during the transition window.
+Download rootfs and ISO artifacts from `download.maquilinux.org`.
 
 ## Branding
 

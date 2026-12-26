@@ -31,7 +31,7 @@ build from.
    ```
 4. If no RPM, check if a spec exists:
    ```bash
-   ls SPECS/<package>.spec
+   ls packages/<package>/<package>.spec
    ```
 5. If no spec exists: **create it first.** Follow
    [spec-conventions.md](spec-conventions.md). Then recursively resolve
@@ -39,7 +39,7 @@ build from.
    and install the dependency before returning to the target package.
 
    Example: `package-a` needs `library-b`. No spec for `library-b`.
-   Create `SPECS/<library-b>.spec`. `library-b` needs `library-c`.
+   Create `packages/<library-b>/<library-b>.spec`. `library-b` needs `library-c`.
    `library-c` already has spec + RPM -- installed. Build `library-b`.
    Now `package-a`'s `library-b` dep is satisfied. Repeat for each
    missing dependency.

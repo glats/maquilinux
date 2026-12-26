@@ -20,7 +20,7 @@ and revocation are in `docs/signing-policy.md`.
 `maquilinux-release` installs all three public key files in
 `/etc/pki/rpm-gpg` and lists all three in `gpgkey=` of
 `/etc/yum.repos.d/maquilinux.repo` (source:
-`SOURCES/maquilinux.repo`), so packages signed by any of them keep
+`packages/maquilinux-release/sources/maquilinux.repo`), so packages signed by any of them keep
 verifying. Compare the full 40-hex fingerprint, never only a short key ID.
 The fingerprint is published on the verification page of maquilinux.org and
 in this document; both must match what you import.

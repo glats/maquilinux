@@ -6,8 +6,8 @@ in an RPM spec file, giving us repeatable builds, a consistent filesystem
 ownership model, and a place to encode distribution-specific policy. The result
 is a 64-bit x86_64 system with i686 multilib support, managed entirely by
 RPM + DNF5, and initialized by OpenRC.
-Package definitions live in `packages/` with local sources beside each spec;
-`SPECS/` and `SOURCES/` remain compatibility symlinks during the migration.
+Edit `packages/<source>/<source>.spec` and place local sources and patches in
+`packages/<source>/sources/`.
 
 Rebuilding Maqui Linux from its own repository, and producing a bootable live
 ISO without relying on any external distribution, is a goal and not a proven

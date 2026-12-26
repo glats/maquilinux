@@ -106,12 +106,10 @@ a fork that wires them into a script is free to do so.
 `agent_docs/spec-conventions.md` is the reference for the architecture macros
 a spec may use:
 
-- `%{_target_cpu}` in `%if` conditionals for the 32-bit side. As of this
-  commit 51 of the 132 specs in `SPECS/` use it; recount with
-  `grep -l '%{_target_cpu}' SPECS/*.spec`.
-- `%{_libdir}` for the packages that follow the Fedora-style layout. Six
-  specs use it.
-- `%{_arch}` is available but no spec in `SPECS/` uses it today.
+- `%{_target_cpu}` in `%if` conditionals for the 32-bit side. List users with
+  `grep -l '%{_target_cpu}' packages/*/*.spec`.
+- `%{_libdir}` for the packages that follow the Fedora-style layout.
+- `%{_arch}` is also available.
 
 The library directories in the specs are triplet paths
 (`/usr/lib/x86_64-linux-gnu`, `/usr/lib/i386-linux-gnu`), never `/usr/lib64`
@@ -121,7 +119,7 @@ or `/usr/lib32`; `mql lint fhs` enforces that on built packages.
 
 The published repository is `<YY.MM>/<basearch>/stable`: the release version
 (`MQL_RELEASEVER` in `mql.conf`), the base architecture, and the channel.
-`SOURCES/maquilinux.repo` is the file DNF5 reads, and `lib/audit.sh`
+DNF5 uses `packages/maquilinux-release/sources/maquilinux.repo`, and `lib/audit.sh`
 resolves the same path on the publisher, using the repository directory of
 the first architecture of the table.
 
@@ -154,8 +152,8 @@ the first architecture of the table.
 
 ### The service macros
 
-`SOURCES/macros.maquilinux-service` is the only file in the tree that knows
-the init system is OpenRC. It defines three RPM scriptlet macros:
+In `packages/maquilinux-macros/sources/macros.maquilinux-service`,
+three RPM scriptlet macros implement OpenRC service management:
 
 | Macro | Used in | Effect |
 |-------|---------|--------|
@@ -163,7 +161,7 @@ the init system is OpenRC. It defines three RPM scriptlet macros:
 | `%maqui_service_disable` | `%preun` | stops the service and removes it from the runlevel on final erase |
 | `%maqui_service_restart` | `%postun` | restarts the service on upgrade, if it is running |
 
-`SPECS/maquilinux-macros.spec` packages the file as
+`packages/maquilinux-macros/maquilinux-macros.spec` packages the file as
 `%{_rpmconfigdir}/macros.d/macros.maquilinux-service`, so every spec of the
 distribution can call the macros without depending on OpenRC itself. Each
 expansion is guarded by `command -v` and ends in `|| :`, so a macro is a
@@ -202,11 +200,11 @@ detail.
 ### Steps to add another init system
 
 1. **Write another macro backend.** A file in the same format as
-   `SOURCES/macros.maquilinux-service`, shipping the same three macro names
+   `packages/maquilinux-macros/sources/macros.maquilinux-service`, shipping the same three macro names
    with the same arguments, calling the new init system instead of
    `rc-update` and `rc-service`. Keep the `command -v` guard and the `|| :`
    ending, so the macros stay harmless when the init tools are absent.
-2. **Point the macros package at it.** `SPECS/maquilinux-macros.spec` names
+2. **Point the macros package at it.** `packages/maquilinux-macros/maquilinux-macros.spec` names
    the file in `Source0` and installs it under `%{_rpmconfigdir}/macros.d/`.
 3. **Add the service list.** `images/services/<init>.list`, in the format of
    `images/services/openrc.list`.
@@ -215,7 +213,7 @@ detail.
    the link layout of the new init system.
 5. **Select it.** Set `MQL_INIT=<init>` in `mql.conf`.
 6. **Add the init-specific package.** The specs ship the init system itself
-   (for OpenRC, `SPECS/openrc.spec`); a fork adds its own and keeps the
+   (for OpenRC, `packages/openrc/openrc.spec`); a fork adds its own and keeps the
    service files the new init needs in the specs that own them.
 
 ## Unsupported and out of scope
@@ -228,7 +226,7 @@ The team does not support, build, test or ship:
   tree and the build runs natively inside the chroot.
   `docs/go-builder.md` cross-compiles the future Go builder binary for
   `linux/arm64`; that is a target for the tool, not for the packages.
-- **Another packaging format.** `SPECS/` is the single source of truth of
+- **Another packaging format.** `packages/` is the single source of truth of
   the packages and DNF5 is the installer. A fork that wants another format
   is building another distribution, not porting this one.
 - **Another init system or architecture.** A fork may add them, and the
@@ -249,9 +247,8 @@ literally.
    `SPEC-RELEASE`, `SPEC-DEBUG`, `SPEC-LICENSE`, `SPEC-CHANGELOG` and
    `SPEC-SERVICE` only. The `ExclusiveArch` restriction of
    `agent_docs/spec-conventions.md` is documented but not enforced, and most
-   of the specs in `SPECS/` carry no `ExclusiveArch` line: 118 of the 132
-   as of this commit, recomputable with
-   `grep -L ExclusiveArch SPECS/*.spec`.
+   of the specs in `packages/` carry no `ExclusiveArch` line. List them with
+   `grep -L ExclusiveArch packages/*/*.spec`.
 2. **`scripts/build-spec.sh` names x86_64 and i686.** The RPM tree it
    creates, the default build it runs and the i686 detection it uses are all
    literal.

@@ -7,7 +7,7 @@ setup() {
 }
 
 @test "cited existing paths pass, globs and placeholders are ignored" {
-    printf 'See `agent_docs/spec-conventions.md`, `lib/lint.sh`, `SPECS/*.spec`, `SOURCES/<pkg>.tar.xz`.\n' > "$W/ok.md"
+    printf 'See `agent_docs/spec-conventions.md`, `lib/lint.sh`, `packages/*/*.spec`, `packages/<pkg>/sources/<pkg>.tar.xz`.\n' > "$W/ok.md"
     run "$ROOT/mql" lint docs "$W/ok.md"
     [ "$status" -eq 0 ]
     [[ "$output" == *"0 violation(s)"* ]]
@@ -33,7 +33,7 @@ setup() {
 }
 
 @test "question-mark and bracket globs are skipped" {
-    printf '%s\n' '`SPECS/zli?.spec`' '`SPECS/[z]lib.spec`' > "$W/globs.md"
+    printf '%s\n' '`packages/zlib/zli?.spec`' '`packages/zlib/[z]lib.spec`' > "$W/globs.md"
     run "$ROOT/mql" lint docs "$W/globs.md"
     [ "$status" -eq 0 ]
     [ "$output" = 'lint docs: 1 file(s), 0 violation(s)' ]

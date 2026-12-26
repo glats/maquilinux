@@ -22,7 +22,7 @@
         {
           "id": "git-repo",
           "type": "store",
-          "label": "Git Repository\n(SPECS/, SOURCES/)",
+          "label": "Git Repository\n(packages/)",
           "shape": "cylinder",
           "description": "Source of truth for specs and sources"
         },
@@ -126,7 +126,7 @@
           "name": "BuildRequest",
           "fields": [
             { "name": "id", "type": "ULID", "pk": true, "desc": "Globally unique, sortable, time-ordered" },
-            { "name": "spec_name", "type": "string", "desc": "Package name from SPECS/<name>.spec" },
+            { "name": "spec_name", "type": "string", "desc": "Package name from packages/<name>/<name>.spec" },
             { "name": "spec_version", "type": "string", "desc": "Version from spec at enqueue time" },
             { "name": "spec_release", "type": "string", "desc": "Release from spec at enqueue time" },
             { "name": "git_revision", "type": "string", "desc": "Git commit SHA of spec/sources" },
@@ -224,7 +224,7 @@
         { "from": "chroot", "to": "worker", "label": "READY: chroot mounted at /mnt/workspace", "type": "response" },
         { "from": "worker", "to": "chroot", "label": "INSTALL DEPS: dnf install BuildRequires\nfrom local repo /mnt/repo", "type": "request" },
         { "from": "chroot", "to": "worker", "label": "DEPS INSTALLED", "type": "response" },
-        { "from": "worker", "to": "chroot", "label": "BUILD: rpmbuild -bb SPECS/<spec>.spec\n(captures stdout/stderr to log)", "type": "request" },
+        { "from": "worker", "to": "chroot", "label": "BUILD: rpmbuild -bb packages/<spec>/<spec>.spec\n(captures stdout/stderr to log)", "type": "request" },
         { "from": "chroot", "to": "worker", "label": "RPMs PRODUCED in RPMS/<arch>/", "type": "response" },
         { "from": "worker", "to": "chroot", "label": "UNMOUNT: cleanup overlay", "type": "request" },
         { "from": "worker", "to": "artifacts", "label": "STAGE: write RPMs, log, manifest\nto private work area", "type": "request" },
@@ -241,11 +241,11 @@
       "description": "Topological sort of BuildRequires with RPM Provides matching",
       "nodes": [
         { "id": "start", "type": "start", "label": "Enqueue BuildRequest\nfor spec X" },
-        { "id": "parse-spec", "type": "process", "label": "Parse SPECS/X.spec\nExtract BuildRequires:" },
+        { "id": "parse-spec", "type": "process", "label": "Parse packages/X/X.spec\nExtract BuildRequires:" },
         { "id": "check-installed", "type": "decision", "label": "For each BuildRequire:\nInstalled in chroot?" },
         { "id": "check-rpm", "type": "decision", "label": "RPM exists in\nlocal repo (RPMS/)?" },
-        { "id": "check-spec", "type": "decision", "label": "SPEC exists in\nSPECS/<dep>.spec?" },
-        { "id": "create-spec", "type": "process", "label": "MISSING CONTRACT:\nCreate SPECS/<dep>.spec\n(requires human)" },
+        { "id": "check-spec", "type": "decision", "label": "SPEC exists in\npackages/<dep>/<dep>.spec?" },
+        { "id": "create-spec", "type": "process", "label": "MISSING CONTRACT:\nCreate packages/<dep>/<dep>.spec\n(requires human)" },
         { "id": "enqueue-dep", "type": "process", "label": "Enqueue BuildRequest\nfor dependency" },
         { "id": "recursive", "type": "process", "label": "RECURSE: Resolve\ndependency's deps first" },
         { "id": "build-dep", "type": "process", "label": "BUILD dependency\n(worker pulls & builds)" },

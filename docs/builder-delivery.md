@@ -15,7 +15,7 @@ Beads owns execution; the specification/evidence links are
   together only after parity tests are green, not subcommand by subcommand.
 - **Toolchain (decisions 2/6):** Go 1.26 is the floor. go1.26.10 is available
   on the gate, rog and thinkcentre, but absent from the Maqui chroot. There is
-  no Go spec in `SPECS/` yet. A host-built tool is not proof of distro
+  no Go spec in `packages/` yet. A host-built tool is not proof of distro
   self-hosting; RPM package builds still happen inside the overlay chroot.
 - **Execution (decisions 7, 8, 12):** the builder runs directly on
   thinkcentre.lan, by hand, systemd or ssh. GitHub is not the build path and
@@ -100,7 +100,7 @@ merely because the host has them.
 
 ### (c) A maquilinux-builder RPM after a golang spec and bootstrap
 
-First add a reviewed golang spec in `SPECS/`, bootstrap its compiler from an
+First add a reviewed golang spec in `packages/`, bootstrap its compiler from an
 explicitly pinned, verified seed toolchain, then build and test Go in the
 overlay chroot. Use that packaged compiler to build a maquilinux-builder RPM;
 record seed provenance, compiler chain and RPM evidence. Until this chain

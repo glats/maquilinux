@@ -56,7 +56,7 @@ is_repo_path() {
     esac
     case "$token" in
         mql|mql.conf) return 0 ;;
-        lib/*|scripts/*|docs/*|agent_docs/*|.github/*|tests/*|SPECS/*|SOURCES/*|odd/*|openspec/*) return 0 ;;
+        lib/*|scripts/*|docs/*|agent_docs/*|.github/*|tests/*|packages/*|odd/*|openspec/*) return 0 ;;
         *) return 1 ;;
     esac
 }

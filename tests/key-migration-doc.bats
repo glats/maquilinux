@@ -59,10 +59,12 @@ REQUIRED_HEADINGS=(
 }
 
 @test "the key files the document names are the ones the repo file lists" {
-    local url
+    local url release="$ROOT/packages/maquilinux-release" keys
+    keys="$(grep -oE 'file:///etc/pki/rpm-gpg/[A-Za-z0-9._-]+' "$release/sources/maquilinux.repo")"
     while IFS= read -r url; do
-        grep -qF "$(basename "$url")" "$ROOT/SPECS/maquilinux-release.spec"
-    done < <(grep -oE 'file:///etc/pki/rpm-gpg/[A-Za-z0-9._-]+' "$ROOT/SOURCES/maquilinux.repo")
+        [ -f "$release/sources/${url##*/}" ]
+        grep -qF "${url##*/}" "$release/maquilinux-release.spec"
+    done <<< "$keys"
 }
 
 is_repo_path() {
@@ -71,7 +73,7 @@ is_repo_path() {
         *[\*\?\[\]\<\>\$\{\}]*) return 1 ;;
     esac
     case "$token" in
-        mql|mql.conf|lib/*|scripts/*|docs/*|agent_docs/*|.github/*|tests/*|SPECS/*|SOURCES/*|odd/*) return 0 ;;
+        mql|mql.conf|lib/*|scripts/*|docs/*|agent_docs/*|.github/*|tests/*|packages/*|odd/*) return 0 ;;
         *) return 1 ;;
     esac
 }

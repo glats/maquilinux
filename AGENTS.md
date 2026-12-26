@@ -1,5 +1,5 @@
 # AGENTS.md -- Maqui Linux
-<!-- agent-context-version: "6" -->
+<!-- agent-context-version: "7" -->
 
 ## Project
 
@@ -12,7 +12,7 @@ support, and self-hosting as of April 2026. See `docs/DISTRO-IDENTITY.md`.
 - All code, comments, commit messages, and documentation in English.
 - No emojis in code or output.
 - RPM spec files are the single source of truth for package definitions.
-- Core package specs live in `packages/` with local sources beside them; `SPECS/` and `SOURCES/` remain compatibility symlinks during the migration.
+- Edit `packages/<source>/<source>.spec` and keep local inputs in `packages/<source>/sources/`.
 - Builds happen inside the overlay chroot, not on the host.
 
 ## Quick Commands
@@ -44,9 +44,8 @@ For the full CLI reference, see `agent_docs/mql-cli-reference.md`.
    `sudo umount -l $MQL_ROOTFS/merged/{mnt/repo,dev/shm,dev/pts,dev,run,sys,proc}`
    then `sudo umount -l $MQL_ROOTFS/merged`
 
-4. **Sources must be in the package sources directory before building
-   (legacy `SOURCES/` aliases remain readable).** Use
-   `scripts/fetch-spec-sources.sh <spec>` or place tarballs manually.
+4. **Populate `packages/<source>/sources/` before building.** Use
+   `scripts/fetch-spec-sources.sh packages/<source>/<source>.spec` or place tarballs manually.
 
 ## Agent Documentation Index
 
@@ -69,7 +68,7 @@ For the full CLI reference, see `agent_docs/mql-cli-reference.md`.
 Additional context:
 | `docs/DISTRO-IDENTITY.md` | Canonical distro definition (human reference) |
 | `docs/DISTRO-ARCHITECTURE.md` | Accepted and open distribution platform decisions |
-| `docs/PACKAGE-LAYOUT.md` | Per-package spec and source layout, compatibility symlinks |
+| `docs/PACKAGE-LAYOUT.md` | Per-package spec and source layout, resolver commands |
 | `scripts/setup-runner.sh` | Self-hosted GitHub Actions runner setup |
 | `agent_docs/backup-flow.md` | Rootfs backup strategy |
 | `docs/agents/standalone-developer.md` | Download rootfs, local development |
@@ -93,8 +92,7 @@ Show active config: `mql config`
 | Path | What |
 |------|------|
 | `packages/` | Package directories with the canonical spec and local sources |
-| `SPECS/` | Compatibility symlinks to package specs |
-| `SOURCES/` | Compatibility source symlinks and legacy source cache |
+| `SOURCES/` | Legacy download cache |
 | `RPMS/` | Built RPMs (gitignored) |
 | `scripts/` | Build scripts |
 | `lib/` | `mql` CLI library (bash) |

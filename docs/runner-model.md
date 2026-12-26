@@ -111,7 +111,7 @@ blanket root.
 
 | Step | What it needs | Why |
 |------|---------------|-----|
-| Fetch sources | network egress, write access to `SOURCES/` | download and cache source tarballs; no privilege escalation |
+| Fetch sources | network egress, write access to `packages/<source>/sources/` | download and cache source tarballs; no privilege escalation |
 | `rpmbuild` in the overlay chroot | overlayfs and bind mounts: `CAP_SYS_ADMIN` in the initial namespace, **or** a user namespace on a kernel >= 5.11 for unprivileged overlayfs; also the ability to create device nodes and root-owned files inside packages | `lib/chroot.sh` mounts overlay, proc, devpts, sysfs, tmpfs and bind mounts; `rpmbuild` installs files that are root-owned and may create device nodes, which `mknod` and ownership changes require |
 | `createrepo_c` | write access to the repository directory | regenerate repository metadata for the built RPMs |
 | Image composition (ISO, rootfs, OCI) | read access to the overlay/base plus write access to the output image | assemble `squashfs`/ISO/OCI layers; no mount privilege strictly required beyond what the chroot already uses |

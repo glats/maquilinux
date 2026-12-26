@@ -87,14 +87,14 @@ while true:
 mql chroot mount
 
 # 2. Install BuildRequires from local repo
-mql chroot exec "dnf install -y $(parse_buildrequires SPECS/<spec>.spec)"
+mql chroot --exec "dnf install -y $(parse_buildrequires packages/<spec>/<spec>.spec)"
 
 # 3. Build RPM
 mql build <spec> --arch=x86_64 [--both]  # captures stdout/stderr to log file
 
 # 4. Generate evidence manifest
 scripts/evidence-manifest.sh init ...
-scripts/evidence-manifest.sh add-input ... SPECS/<spec>.spec
+scripts/evidence-manifest.sh add-input ... packages/<spec>/<spec>.spec
 scripts/evidence-manifest.sh add-artifact ... RPMS/<arch>/<pkg>.rpm
 scripts/evidence-manifest.sh add-check ... build 0 --command "rpmbuild ..."
 scripts/evidence-manifest.sh finalize ...
@@ -112,7 +112,7 @@ mql chroot umount
 
 ```
 resolve_deps(request_id, spec_name):
-  parse SPECS/<spec>.spec → BuildRequires[]
+  parse packages/<spec>/<spec>.spec → BuildRequires[]
   
   for each dep in BuildRequires:
     # 1. Check if already installed in chroot (cached)
@@ -124,7 +124,7 @@ resolve_deps(request_id, spec_name):
       continue
     
     # 3. Check for spec
-    if exists SPECS/<dep>.spec:
+    if exists packages/<dep>/<dep>.spec:
       # 3a. Enqueue or find existing request for dep
       dep_request = find_or_enqueue(dep)
       # 3b. RECURSE: resolve dep's deps first

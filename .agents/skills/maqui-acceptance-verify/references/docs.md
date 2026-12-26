@@ -8,5 +8,5 @@
 For claims beyond package acceptance, inspect only the relevant current path:
 
 - [VM launcher](../../../../lib/vm.sh): distinguish launch from observed guest behavior.
-- [Consumer repository configuration](../../../../SOURCES/maquilinux.repo): verify the actual consumer trust settings.
+- [Consumer repository configuration](../../../../packages/maquilinux-release/sources/maquilinux.repo): verify the actual consumer trust settings.
 - [Rootfs provisioning](../../../../scripts/provision-rootfs.sh) and [local install path](../../../../scripts/install-spec.sh): distinguish bootstrap/local behavior from signed consumer installation.

@@ -3,7 +3,7 @@
 
 Maqui supports x86_64 with i686 multilib via Debian-style library layout.
 Specs that build for both architectures include i686 conditionals following
-a consistent pattern (`grep -l '_target_cpu.*i686' SPECS/*.spec` lists them).
+a consistent pattern (`grep -l '_target_cpu.*i686' packages/*/*.spec` lists them).
 
 ## Library Layout
 
@@ -67,7 +67,7 @@ rm -rf %{buildroot}%{_libdir}/pkgconfig
 ## Architecture Restriction
 
 Specs that build for i686 should declare the restriction below. It is not yet
-enforced and many i686 specs still lack it (`grep -L ExclusiveArch SPECS/*.spec`):
+enforced and many i686 specs still lack it (`grep -L ExclusiveArch packages/*/*.spec`):
 
 ```spec
 ExclusiveArch: x86_64 i686

@@ -90,7 +90,7 @@ For the snapshot DNF plugin actions to work, libdnf5 must be rebuilt with the `W
 cmake -DWITH_PLUGIN_ACTIONS=ON ...
 ```
 
-**Note**: The `libdnf5.spec` file is owned by another worker. If `SPECS/libdnf5.spec` exists in this repository, do NOT edit it. Instead, record the required flag here and in the build documentation.
+**Note**: Coordinate changes to `packages/libdnf5/libdnf5.spec` with its owner. Record the required flag here and in the build documentation.
 
 ## Verification
 

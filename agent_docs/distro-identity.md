@@ -22,13 +22,13 @@ bootstrap is still open work in the roadmap (EP01, see `odd/roadmap.md`).
 | Architectures | x86_64 with i686 multiarch |
 | Multiarch layout | `/usr/lib/x86_64-linux-gnu` and `/usr/lib/i386-linux-gnu` |
 | C library | glibc |
-| Compiler | GCC 15.2.0 (declared in `SPECS/gcc.spec`) |
-| Kernel | Linux 6.17.9 (declared in `SPECS/linux.spec`) |
+| Compiler | GCC 15.2.0 (declared in `packages/gcc/gcc.spec`) |
+| Kernel | Linux 6.17.9 (declared in `packages/linux/linux.spec`) |
 | Release model | Point releases |
 | Version format | YY.MM (26.4 = April 2026) |
 | RPM release tag | `1.m264` on all packages |
 
-The compiler and kernel versions above are the ones declared in `SPECS/`; they
+The compiler and kernel versions above are the ones declared in `packages/`; they
 follow the specs and are not frozen for a release.
 
 ## Branding

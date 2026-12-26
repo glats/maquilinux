@@ -49,7 +49,7 @@ The top-level object has this shape (the validator enforces it):
   "started_at": "2026-11-11T19:00:00Z",
   "finished_at": "2026-11-11T19:05:00Z",
   "inputs": [
-    { "name": "SPECS/bash.spec", "sha256": "<64 lowercase hex>" }
+    { "name": "packages/bash/bash.spec", "sha256": "<64 lowercase hex>" }
   ],
   "artifacts": [
     { "name": "bash-5.2-1.m264.x86_64.rpm", "sha256": "<64 lowercase hex>", "size": 1234 }
@@ -111,7 +111,7 @@ to an RFC 3339 UTC timestamp to override "now" for deterministic tests.
 ```bash
 scripts/evidence-manifest.sh init ev.json --kind test --stage R1 \
     --role builder --arch x86_64 --odd-task cli-mvp/T4
-scripts/evidence-manifest.sh add-input ev.json SPECS/bash.spec
+scripts/evidence-manifest.sh add-input ev.json packages/bash/bash.spec
 scripts/evidence-manifest.sh add-artifact ev.json bash-5.2-1.m264.x86_64.rpm
 scripts/evidence-manifest.sh add-check ev.json boot 0 --command "true"
 scripts/evidence-manifest.sh finalize ev.json

@@ -63,7 +63,7 @@ Tests: `nix shell nixpkgs#bats -c bats tests/`.
 ```
 mql lint spec [--report] [spec...]
                                  Check specs against spec-conventions.md
-                                 (default: SPECS/*.spec)
+                                 (default: packages/*/*.spec)
 ```
 
 Rules: `SPEC-RELEASE` Release is `N.m<tag>` with optional `%{?dist}`, where the
@@ -79,7 +79,7 @@ mql lint docs [--report] [file...]
 ```
 
 Rule: `DOC-PATH` a backticked path under `agent_docs/`, `docs/`, `lib/`,
-`scripts/`, `SPECS/`, `SOURCES/`, `tests/`, `odd/`, or `.github/` that does not
+`scripts/`, `packages/`, `tests/`, `odd/`, or `.github/` that does not
 exist. Globs and `<placeholders>` are skipped. Blocking in CI.
 
 ```

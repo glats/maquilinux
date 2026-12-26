@@ -65,7 +65,7 @@ nix shell nixpkgs#rpm -c rpmsign --addsign RPMS/x86_64/<package>-*.rpm
 ### 7. Push and trigger CI
 
 ```bash
-git add SPECS/<spec>.spec
+git add packages/<spec>/<spec>.spec
 git commit -m "feat: update <package> to new version"
 git push origin main
 ```
@@ -81,8 +81,7 @@ gh run watch $(gh run list --limit 1 --json databaseId -q '.[0].databaseId')
 
 ```
 maquilinux/
-├── SPECS/          # RPM spec files (131+ specs)
-├── SOURCES/        # Source tarballs
+├── packages/       # <source>/<source>.spec and <source>/sources/
 ├── RPMS/           # Built RPM packages
 │   ├── x86_64/     # 64-bit packages
 │   └── i686/       # 32-bit packages
@@ -133,7 +132,7 @@ sudo umount -l /mnt/maquilinux/merged
 
 ## CI/CD Pipeline
 
-Every push to `main` that changes `SPECS/*.spec` or `SOURCES/*` triggers:
+Every push to `main` that changes `packages/*/*.spec` or `packages/*/sources/**` triggers:
 
 1. **Backup** — Pre-build snapshot of rootfs
 2. **Build** — Build changed specs inside chroot

@@ -96,11 +96,11 @@ directory and `i686`) on the publisher. Evidence: `07-createrepo.txt`.
 
 Only after step 7 succeeds:
 
-1. Build `SPECS/maquilinux-release.spec` once the three key files of
-   `docs/key-migration.md` are in `SOURCES/`, put the RPM in the testing
+1. Build `packages/maquilinux-release/maquilinux-release.spec` once the three key files of
+   `docs/key-migration.md` are in `packages/maquilinux-release/sources/`, put the RPM in the testing
    directory, run step 5 and step 6 again, and run step 7 so it is signed
    with the new key like every other RPM.
-2. Publish the public key file `SOURCES/RPM-GPG-KEY-maquilinux` at the root of
+2. Publish `packages/maquilinux-release/sources/RPM-GPG-KEY-maquilinux` at the root of
    the repository on repo.maquilinux.org, next to the release directories.
 3. Publish the fingerprint on the verification page of maquilinux.org.
 

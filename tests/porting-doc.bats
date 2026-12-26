@@ -49,8 +49,8 @@ REQUIRED_HEADINGS=(
 @test "the document names the architecture table and the service macros file" {
     grep -qF 'lib/arch.sh' "$DOC" || {
         echo "the document does not name lib/arch.sh"; return 1; }
-    grep -qF 'SOURCES/macros.maquilinux-service' "$DOC" || {
-        echo "the document does not name SOURCES/macros.maquilinux-service"; return 1; }
+    grep -qF 'packages/maquilinux-macros/sources/macros.maquilinux-service' "$DOC" || {
+        echo "the document does not name the service macro source"; return 1; }
 }
 
 # is_repo_path <token> -- exit 0 when a backticked token names a repository
@@ -62,7 +62,7 @@ is_repo_path() {
     esac
     case "$token" in
         mql|mql.conf) return 0 ;;
-        lib/*|scripts/*|docs/*|agent_docs/*|.github/*|tests/*|SPECS/*|SOURCES/*|odd/*|images/*) return 0 ;;
+        lib/*|scripts/*|docs/*|agent_docs/*|.github/*|tests/*|packages/*|odd/*|images/*) return 0 ;;
         *) return 1 ;;
     esac
 }

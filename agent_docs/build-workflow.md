@@ -8,16 +8,16 @@ inside the overlay chroot, never on the host.
 
 ### 1. Write or update the spec
 
-Create or edit a `.spec` file in `SPECS/`. Follow conventions in
+Create or edit `packages/<package>/<package>.spec`. Follow conventions in
 `spec-conventions.md`.
 
 ### 2. Fetch sources
 
 ```bash
-scripts/fetch-spec-sources.sh <package>
+scripts/fetch-spec-sources.sh packages/<package>/<package>.spec
 ```
 
-Downloads tarballs to `SOURCES/`. Alternatively, place sources manually.
+Check `packages/<package>/sources/` for the tarballs. Place local inputs there too.
 
 ### 3. Enter the overlay chroot
 
