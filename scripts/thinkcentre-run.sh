@@ -11,7 +11,11 @@ ORDER_FILE="${MQL_BOOTSTRAP_ORDER:-$STAGE_DIR/scripts/data/mate-bootstrap-order.
 STAGE_SPECS="${MQL_STAGE_SPECS:-$STAGE_DIR/SPECS}"
 STAGE_PACKAGES="${MQL_STAGE_PACKAGES:-$STAGE_DIR/packages}"
 STAGE_SOURCES="${MQL_STAGE_SOURCES:-$STAGE_DIR/SOURCES}"
-CERT_DIR="${MQL_CERT_DIR:-$STAGE_SOURCES}"
+CERT_DIR="${MQL_CERT_DIR:-$STAGE_PACKAGES/maquilinux-release/sources}"
+if [[ -z "${MQL_CERT_DIR:-}" && ! -f "$CERT_DIR/RPM-GPG-KEY-maquilinux" ]]; then
+    CERT_DIR="$STAGE_SOURCES"
+fi
+CERT_FILE="${MQL_CERT_FILE:-$CERT_DIR/RPM-GPG-KEY-maquilinux}"
 EXT_MNT="${MQL_EXT_MNT:-/run/media/glats/maquilinux}"
 EXT_LABEL="${MQL_EXT_LABEL:-maquilinux}"
 PRIVATE_DIR="${MQL_PRIVATE_DIR:-$SESSION_ROOT/evidence/private-mate-ohswI2}"
@@ -27,7 +31,6 @@ LOG_DIR="${MQL_RUN_LOG_DIR:-$WORK_DIR/logs}"
 STATE_FILE="${MQL_RUN_STATE:-$WORK_DIR/run-state.txt}"
 RPM_STAGE="${MQL_RPM_STAGE:-$WORK_DIR/rpms-out}"
 
-CERT_GLOB="RPM-GPG-KEY-maquilinux*"
 PRIMARY_FP="6CB659CAC733F22436B81DB25C5012D739130755"
 
 DRY_RUN=0
@@ -102,7 +105,7 @@ bootstrap() {
         "MQL_WORK_DIR=$WORK_DIR" \
         "MQL_CHECKOUT=$CHECKOUT_DIR" \
         "MQL_LOCK_FILE=$LOCK_FILE" \
-        "MQL_CERT_FILE=${MQL_CERT_FILE:-$CERT_DIR/RPM-GPG-KEY-maquilinux}" \
+        "MQL_CERT_FILE=$CERT_FILE" \
         "MQL_SEED_DIR=$SEED_DIR" \
         "MQL_PRIVATE_ROOTFS=$ROOTFS_DIR" \
         "MQL_PRIVATE_SNAPSHOTS=$SNAPSHOT_DIR" \
@@ -134,21 +137,11 @@ check_inputs() {
     [[ -f "$BOOTSTRAP" ]] || { log_warn "missing bootstrap script: $BOOTSTRAP"; missing=1; }
     [[ -f "$ORDER_FILE" ]] || { log_warn "missing order file: $ORDER_FILE"; missing=1; }
     if [[ ! -d "$STAGE_PACKAGES" && ! -d "$STAGE_SPECS" ]]; then
-        log_warn "missing SPECS directory: $STAGE_SPECS"
+        log_warn "missing staged packages or legacy specs: $STAGE_PACKAGES, $STAGE_SPECS"
         missing=1
     fi
-    [[ -d "$STAGE_SOURCES" ]] || { log_warn "missing SOURCES directory: $STAGE_SOURCES"; missing=1; }
     [[ -f "$TOOLCHAIN_SUMS" ]] || { log_warn "missing toolchain SHA256SUMS: $TOOLCHAIN_SUMS"; missing=1; }
-    if [[ -d "$STAGE_SOURCES" ]]; then
-        local certs=()
-        shopt -s nullglob
-        certs=("$STAGE_SOURCES"/$CERT_GLOB)
-        shopt -u nullglob
-        if ((${#certs[@]} == 0)); then
-            log_warn "no pinned certificate matching $STAGE_SOURCES/$CERT_GLOB"
-            missing=1
-        fi
-    fi
+    [[ -f "$CERT_FILE" ]] || { log_warn "no pinned certificate: $CERT_FILE"; missing=1; }
     if [[ -f "$ORDER_FILE" ]]; then
         while IFS= read -r f; do
             f="${f%%#*}"
@@ -236,7 +229,9 @@ check_workspace() {
     if [[ ! -d "$CHECKOUT_DIR/SPECS" && ! -d "$CHECKOUT_DIR/packages" ]]; then
         die "staged workspace has no SPECS or packages: $CHECKOUT_DIR"
     fi
-    [[ -d "$CHECKOUT_DIR/SOURCES" ]] || die "staged workspace has no SOURCES: $CHECKOUT_DIR/SOURCES"
+    if [[ ! -d "$CHECKOUT_DIR/packages" && ! -d "$CHECKOUT_DIR/SOURCES" ]]; then
+        die "legacy staged workspace has no SOURCES: $CHECKOUT_DIR/SOURCES"
+    fi
     [[ -f "$CHECKOUT_DIR/mql.conf" ]] || die "staged workspace has no mql.conf: $CHECKOUT_DIR/mql.conf"
     [[ -f "$CHECKOUT_DIR/mql.local" ]] || die "staged workspace has no mql.local: $CHECKOUT_DIR/mql.local"
     log_ok "staged workspace at $CHECKOUT_DIR"
@@ -483,7 +478,10 @@ show_status() {
         spec_count="$(find "$STAGE_SPECS" -maxdepth 1 -name '*.spec' 2>/dev/null | wc -l | tr -d ' ')"
     fi
     printf '  specs:      %s (%s files)\n' "$specs_label" "$spec_count"
-    printf '  sources:    %s\n' "$STAGE_SOURCES"
+    printf '  certificate: %s\n' "$CERT_FILE"
+    if [[ -d "$STAGE_SOURCES" ]]; then
+        printf '  source cache: %s\n' "$STAGE_SOURCES"
+    fi
     log_step "disk usage"
     df -h -- "$WORK_DIR" 2>/dev/null || df -h -- "$SESSION_ROOT" 2>/dev/null || log_warn "cannot read disk usage"
     log_step "next action"

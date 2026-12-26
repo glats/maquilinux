@@ -840,3 +840,30 @@ EOF
     [[ "$output" == *"bootstrap progress"* ]]
     [[ "$output" != *"no-spec"* ]]
 }
+
+@test "headers reuse a verified kernel cache in the package source directory" {
+    mkdir -p "$W/packages/linux/sources" "$MQL_CHECKOUT/packages/linux-api-headers"
+    local cached="$W/packages/linux/sources/linux-6.17.9.tar.xz"
+    printf 'stub archive\n' >"$cached"
+    export MQL_KERNEL_SHA256="$(sha256sum "$cached" | cut -d' ' -f1)"
+    run bash -c 'source "$1"; DRY_RUN=0; kernel_source_apply' bash "$SCRIPT"
+    [ "$status" -eq 0 ]
+    cmp "$cached" "$MQL_CHECKOUT/packages/linux-api-headers/sources/${cached##*/}"
+}
+
+@test "chroot import uses the exact external certificate" {
+    printf 'external pin\n' >"$MQL_CERT_FILE"
+    cat >"$W/bin/cat_stub" <<'EOF'
+#!/usr/bin/env bash
+[[ "$1" == --import ]] || exit 1
+cat "$2"
+EOF
+    chmod +x "$W/bin/cat_stub"
+    run bash -c '
+        source "$1"
+        chroot_run() { "$@"; }
+        import_chroot_certificate cat_stub
+    ' bash "$SCRIPT"
+    [ "$status" -eq 0 ]
+    [ "$output" = "external pin" ]
+}

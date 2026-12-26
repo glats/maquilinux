@@ -11,6 +11,9 @@ WORK_DIR="${MQL_WORK_DIR:-$EXT_MNT/dev-private-mate}"
 CHECKOUT_DIR="${MQL_CHECKOUT:-$PRIVATE_DIR/checkout}"
 LOCK_FILE="${MQL_LOCK_FILE:-$SESSION_ROOT/chain.lock}"
 CERT_FILE="${MQL_CERT_FILE:-$PRIVATE_DIR/repo/SOURCES/RPM-GPG-KEY-maquilinux}"
+if [[ -z "${MQL_CERT_FILE:-}" && ! -f "$CERT_FILE" ]]; then
+    CERT_FILE="$CHECKOUT_DIR/packages/maquilinux-release/sources/RPM-GPG-KEY-maquilinux"
+fi
 SEED_DIR="${MQL_SEED_DIR:-$WORK_DIR/rootfs/base}"
 ROOTFS_DIR="${MQL_PRIVATE_ROOTFS:-$WORK_DIR/rootfs}"
 SNAPSHOT_DIR="${MQL_PRIVATE_SNAPSHOTS:-$WORK_DIR/snapshots}"
@@ -818,10 +821,12 @@ report_sums_signature() {
 }
 
 find_kernel_tarball() {
-    local candidate
-    for candidate in "$CHECKOUT_DIR/packages/linux/sources/$KERNEL_TARBALL" "$CHECKOUT_DIR/SOURCES/$KERNEL_TARBALL" \
-        "$PROJECT_ROOT/packages/linux/sources/$KERNEL_TARBALL" "$PROJECT_ROOT/SOURCES/$KERNEL_TARBALL"; do
-        [[ -f "$candidate" ]] && { printf '%s\n' "$candidate"; return 0; }
+    local root candidate
+    for root in "$CHECKOUT_DIR" "$PROJECT_ROOT"; do
+        for candidate in "$root/packages/linux-api-headers/sources/$KERNEL_TARBALL" \
+            "$root/packages/linux/sources/$KERNEL_TARBALL" "$root/SOURCES/$KERNEL_TARBALL"; do
+            [[ -f "$candidate" ]] && { printf '%s\n' "$candidate"; return 0; }
+        done
     done
     return 1
 }
@@ -866,6 +871,11 @@ sync_headers_spec() {
 
 kernel_source_apply() {
     local tarball expected dest part
+    dest="$CHECKOUT_DIR/SOURCES/$KERNEL_TARBALL"
+    if [[ -d "$CHECKOUT_DIR/packages/linux-api-headers" ]]; then
+        dest="$CHECKOUT_DIR/packages/linux-api-headers/sources/$KERNEL_TARBALL"
+        mkdir -p -- "${dest%/*}"
+    fi
     expected="$(kernel_expected_sha)" || die "no kernel.org checksum source available; set MQL_KERNEL_SHA256 to the published digest"
     log_info "kernel.org sha256 for $KERNEL_TARBALL: $expected"
     if tarball="$(find_kernel_tarball)"; then
@@ -882,12 +892,12 @@ kernel_source_apply() {
         else
             log_warn "no .tar.sign beside $tarball; digest came from $KERNEL_SUMS_URL"
         fi
+        sync_file "$tarball" "$dest" "$KERNEL_TARBALL"
         log_ok "kernel tarball verified"
         return 0
     fi
-    dest="$CHECKOUT_DIR/SOURCES/$KERNEL_TARBALL"
     part="$dest.part"
-    [[ -d "$CHECKOUT_DIR/SOURCES" ]] || die "private checkout SOURCES missing: $CHECKOUT_DIR/SOURCES"
+    [[ -d "${dest%/*}" ]] || die "private checkout source directory missing: ${dest%/*}"
     curl -fL --proto '=https' --tlsv1.2 -o "$part" "$KERNEL_BASE_URL/$KERNEL_TARBALL" || die "kernel tarball download failed"
     if [[ "$(sha256_of "$part")" != "$expected" ]]; then
         rm -f -- "$part"
@@ -1103,13 +1113,21 @@ verify_signed_rpms_on_host() {
     rm -rf -- "$tmpdb"
 }
 
+# The pinned certificate may be outside the shared checkout.
+import_chroot_certificate() {
+    chroot_run sh -ec '
+        cert=$(mktemp)
+        trap "rm -f -- \"$cert\"" EXIT
+        cat >"$cert"
+        "$@" --import "$cert"
+    ' sh "$@" <"$CERT_FILE"
+}
 verify_signed_rpms_in_chroot() {
     local f relative out keyring
     prepare_build_chroot
     keyring="/tmp/mql-verify-$TIMESTAMP"
     chroot_run mkdir -p "$keyring" || die "cannot prepare an isolated keyring in the chroot"
-    relative="/workspace/SOURCES/$(basename -- "$CERT_FILE")"
-    chroot_run rpmkeys --dbpath "$keyring" --define '_keyring rpmdb' --import "$relative" >/dev/null 2>&1 \
+    import_chroot_certificate rpmkeys --dbpath "$keyring" --define '_keyring rpmdb' >/dev/null 2>&1 \
         || die "could not import pinned certificate inside the chroot"
     for f in "${RPMS[@]}"; do
         if [[ "$f" != "$CHECKOUT_DIR"/* ]]; then
@@ -1162,11 +1180,10 @@ republish_rpm() {
 }
 
 install_into_chroot() {
-    local f relative cert_relative
+    local f relative
     RPMS_STAGED=()
     prepare_build_chroot
-    cert_relative="/workspace/SOURCES/$(basename -- "$CERT_FILE")"
-    chroot_run rpm --import "$cert_relative" || die "could not import the pinned certificate into the chroot rpmdb"
+    import_chroot_certificate rpm || die "could not import the pinned certificate into the chroot rpmdb"
     for f in "${RPMS[@]}"; do
         republish_rpm "$f" || die "could not publish $f into the chroot repo"
         RPMS_STAGED+=("/mnt/repo/x86_64/$(basename -- "$f")")

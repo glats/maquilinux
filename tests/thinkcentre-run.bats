@@ -369,13 +369,23 @@ EOF
     ! grep -qE '(^|[^[:alnum:]_])(ssh|scp)([^[:alnum:]_]|$)' "$MQL_BOOTSTRAP"
 }
 
-@test "dry-run resolves specs from the package layout without SPECS" {
-    rm -f "$MQL_STAGE_SPECS/linux-api-headers.spec"
-    rmdir "$MQL_STAGE_SPECS"
-    mkdir -p "$W/stage/packages/linux-api-headers"
-    printf 'Name:           linux-api-headers\nVersion:        6.17.9\n' \
-        >"$W/stage/packages/linux-api-headers/linux-api-headers.spec"
+@test "dry-run uses package specs and certificate without flat staging directories" {
+    mkdir -p "$W/stage/packages/"{linux-api-headers,maquilinux-release}/sources
+    mv "$MQL_STAGE_SPECS/linux-api-headers.spec" "$W/stage/packages/linux-api-headers/"
+    mv "$MQL_STAGE_SOURCES/linux-6.17.9.tar.xz" "$W/stage/packages/linux-api-headers/sources/"
+    mv "$MQL_STAGE_SOURCES/RPM-GPG-KEY-maquilinux" "$W/stage/packages/maquilinux-release/sources/"
+    rmdir "$MQL_STAGE_SPECS" "$MQL_STAGE_SOURCES"
     run_script --dry-run
     [ "$status" -eq 0 ]
     [[ "$output" == *"dry run complete"* ]]
+}
+
+@test "dry-run checks the explicit external certificate rather than a legacy key" {
+    export MQL_CERT_FILE="$W/private/pinned.asc"
+    run_script --dry-run
+    [ "$status" -ne 0 ]
+    [[ "$output" == *"$MQL_CERT_FILE"* ]]
+    : >"$MQL_CERT_FILE"
+    run_script --dry-run
+    [ "$status" -eq 0 ]
 }
