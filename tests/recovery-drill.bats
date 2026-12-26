@@ -126,7 +126,7 @@ EOF
     echo "8" > "$MQL_PROJECT_ROOT/tests/fixtures/answers/bios-ext4-plain/expect"
 
     # Copy the actual script
-    cp "/home/glats/Project/maquilinux/scripts/vm-recovery-drill.sh" "$MQL_PROJECT_ROOT/scripts/vm-recovery-drill.sh"
+    cp "$BATS_TEST_DIRNAME/../scripts/vm-recovery-drill.sh" "$MQL_PROJECT_ROOT/scripts/vm-recovery-drill.sh"
     chmod +x "$MQL_PROJECT_ROOT/scripts/vm-recovery-drill.sh"
 }
 
