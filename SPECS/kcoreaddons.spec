@@ -1,1 +1,0 @@
-../packages/kcoreaddons/kcoreaddons.spec

@@ -1,1 +1,0 @@
-../packages/rpm/rpm.spec

@@ -1,1 +1,0 @@
-../packages/libnvme/libnvme.spec

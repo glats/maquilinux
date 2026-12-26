@@ -1,1 +1,0 @@
-../packages/bc/bc.spec

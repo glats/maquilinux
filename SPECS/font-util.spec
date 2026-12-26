@@ -1,1 +1,0 @@
-../packages/font-util/font-util.spec

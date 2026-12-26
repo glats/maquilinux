@@ -1,1 +1,0 @@
-../packages/fwupd/fwupd.spec

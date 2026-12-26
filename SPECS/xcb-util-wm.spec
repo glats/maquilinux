@@ -1,1 +1,0 @@
-../packages/xcb-util-wm/xcb-util-wm.spec

@@ -1,1 +1,0 @@
-../packages/libXrandr/libXrandr.spec

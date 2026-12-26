@@ -1,1 +1,0 @@
-../packages/enchant2/enchant2.spec

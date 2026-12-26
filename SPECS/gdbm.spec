@@ -1,1 +1,0 @@
-../packages/gdbm/gdbm.spec

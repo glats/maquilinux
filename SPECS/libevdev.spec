@@ -1,1 +1,0 @@
-../packages/libevdev/libevdev.spec

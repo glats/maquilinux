@@ -1,1 +1,0 @@
-../packages/at-spi2-atk/at-spi2-atk.spec

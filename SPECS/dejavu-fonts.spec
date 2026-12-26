@@ -1,1 +1,0 @@
-../packages/dejavu-fonts/dejavu-fonts.spec

@@ -1,1 +1,0 @@
-../packages/spirv-tools/spirv-tools.spec

@@ -1,1 +1,0 @@
-../packages/xorg-server/xorg-server.spec

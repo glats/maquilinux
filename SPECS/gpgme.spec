@@ -1,1 +1,0 @@
-../packages/gpgme/gpgme.spec

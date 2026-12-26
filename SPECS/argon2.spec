@@ -1,1 +1,0 @@
-../packages/argon2/argon2.spec

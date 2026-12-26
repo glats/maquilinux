@@ -1,1 +1,0 @@
-../packages/kbd/kbd.spec

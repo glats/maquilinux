@@ -1,1 +1,0 @@
-../packages/libpipeline/libpipeline.spec

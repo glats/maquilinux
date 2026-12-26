@@ -1,1 +1,0 @@
-../packages/libnftnl/libnftnl.spec

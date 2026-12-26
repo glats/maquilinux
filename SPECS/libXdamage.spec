@@ -1,1 +1,0 @@
-../packages/libXdamage/libXdamage.spec

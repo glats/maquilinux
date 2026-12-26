@@ -1,1 +1,0 @@
-../packages/libbytesize/libbytesize.spec

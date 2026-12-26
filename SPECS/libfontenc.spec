@@ -1,1 +1,0 @@
-../packages/libfontenc/libfontenc.spec

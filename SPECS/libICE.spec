@@ -1,1 +1,0 @@
-../packages/libICE/libICE.spec

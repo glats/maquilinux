@@ -1,1 +1,0 @@
-../packages/rsync/rsync.spec

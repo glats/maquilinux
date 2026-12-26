@@ -1,1 +1,0 @@
-../packages/libepoxy/libepoxy.spec

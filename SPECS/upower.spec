@@ -1,1 +1,0 @@
-../packages/upower/upower.spec

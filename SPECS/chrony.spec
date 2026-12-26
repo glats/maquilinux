@@ -1,1 +1,0 @@
-../packages/chrony/chrony.spec

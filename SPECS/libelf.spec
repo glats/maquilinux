@@ -1,1 +1,0 @@
-../packages/libelf/libelf.spec

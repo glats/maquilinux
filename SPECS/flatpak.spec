@@ -1,1 +1,0 @@
-../packages/flatpak/flatpak.spec

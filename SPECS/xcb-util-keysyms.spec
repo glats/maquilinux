@@ -1,1 +1,0 @@
-../packages/xcb-util-keysyms/xcb-util-keysyms.spec

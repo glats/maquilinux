@@ -1,1 +1,0 @@
-../packages/xorgproto/xorgproto.spec

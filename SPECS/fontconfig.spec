@@ -1,1 +1,0 @@
-../packages/fontconfig/fontconfig.spec

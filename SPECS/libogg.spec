@@ -1,1 +1,0 @@
-../packages/libogg/libogg.spec

@@ -1,1 +1,0 @@
-../packages/libcap/libcap.spec

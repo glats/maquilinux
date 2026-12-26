@@ -1,1 +1,0 @@
-../packages/tzdata/tzdata.spec

@@ -1,1 +1,0 @@
-../packages/glibc-locales/glibc-locales.spec

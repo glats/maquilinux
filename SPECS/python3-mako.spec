@@ -1,1 +1,0 @@
-../packages/python3-mako/python3-mako.spec

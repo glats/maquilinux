@@ -1,1 +1,0 @@
-../packages/qt6-wayland/qt6-wayland.spec

@@ -1,1 +1,0 @@
-../packages/libxkbcommon/libxkbcommon.spec

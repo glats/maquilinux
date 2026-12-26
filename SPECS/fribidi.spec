@@ -1,1 +1,0 @@
-../packages/fribidi/fribidi.spec

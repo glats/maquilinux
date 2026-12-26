@@ -1,1 +1,0 @@
-../packages/libgtop/libgtop.spec

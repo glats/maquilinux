@@ -1,1 +1,0 @@
-../packages/libpng/libpng.spec

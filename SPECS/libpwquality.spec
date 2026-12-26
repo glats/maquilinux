@@ -1,1 +1,0 @@
-../packages/libpwquality/libpwquality.spec

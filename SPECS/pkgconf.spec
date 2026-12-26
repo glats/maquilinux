@@ -1,1 +1,0 @@
-../packages/pkgconf/pkgconf.spec

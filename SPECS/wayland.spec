@@ -1,1 +1,0 @@
-../packages/wayland/wayland.spec

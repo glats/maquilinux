@@ -1,1 +1,0 @@
-../packages/dnf5/dnf5.spec

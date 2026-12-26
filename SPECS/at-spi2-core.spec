@@ -1,1 +1,0 @@
-../packages/at-spi2-core/at-spi2-core.spec

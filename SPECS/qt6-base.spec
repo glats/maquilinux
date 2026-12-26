@@ -1,1 +1,0 @@
-../packages/qt6-base/qt6-base.spec

@@ -1,1 +1,0 @@
-../packages/libXdmcp/libXdmcp.spec

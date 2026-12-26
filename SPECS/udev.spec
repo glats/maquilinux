@@ -1,1 +1,0 @@
-../packages/udev/udev.spec

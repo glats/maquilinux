@@ -1,1 +1,0 @@
-../packages/m4/m4.spec

@@ -1,1 +1,0 @@
-../packages/openssh/openssh.spec

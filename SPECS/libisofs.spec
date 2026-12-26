@@ -1,1 +1,0 @@
-../packages/libisofs/libisofs.spec

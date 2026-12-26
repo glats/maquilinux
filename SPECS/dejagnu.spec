@@ -1,1 +1,0 @@
-../packages/dejagnu/dejagnu.spec

@@ -1,1 +1,0 @@
-../packages/kwidgetsaddons/kwidgetsaddons.spec

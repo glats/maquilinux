@@ -1,1 +1,0 @@
-../packages/libXt/libXt.spec

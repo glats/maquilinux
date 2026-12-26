@@ -1,1 +1,0 @@
-../packages/engrampa/engrampa.spec

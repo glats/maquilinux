@@ -1,1 +1,0 @@
-../packages/jinja2/jinja2.spec

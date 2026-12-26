@@ -1,1 +1,0 @@
-../packages/ca-certificates/ca-certificates.spec

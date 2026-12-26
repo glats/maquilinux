@@ -1,1 +1,0 @@
-../packages/json-glib/json-glib.spec

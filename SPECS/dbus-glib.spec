@@ -1,1 +1,0 @@
-../packages/dbus-glib/dbus-glib.spec

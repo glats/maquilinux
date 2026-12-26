@@ -1,1 +1,0 @@
-../packages/p11-kit/p11-kit.spec

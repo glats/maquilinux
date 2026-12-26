@@ -1,1 +1,0 @@
-../packages/psmisc/psmisc.spec

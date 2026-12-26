@@ -1,1 +1,0 @@
-../packages/libinput/libinput.spec

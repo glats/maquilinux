@@ -1,1 +1,0 @@
-../packages/alsa-utils/alsa-utils.spec

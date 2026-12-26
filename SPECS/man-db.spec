@@ -1,1 +1,0 @@
-../packages/man-db/man-db.spec

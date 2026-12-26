@@ -1,1 +1,0 @@
-../packages/xorg-util-macros/xorg-util-macros.spec

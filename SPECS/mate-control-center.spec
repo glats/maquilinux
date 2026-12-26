@@ -1,1 +1,0 @@
-../packages/mate-control-center/mate-control-center.spec

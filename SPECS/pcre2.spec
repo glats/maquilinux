@@ -1,1 +1,0 @@
-../packages/pcre2/pcre2.spec

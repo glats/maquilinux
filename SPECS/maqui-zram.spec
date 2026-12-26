@@ -1,1 +1,0 @@
-../packages/maqui-zram/maqui-zram.spec

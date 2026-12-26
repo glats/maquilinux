@@ -1,1 +1,0 @@
-../packages/libXinerama/libXinerama.spec

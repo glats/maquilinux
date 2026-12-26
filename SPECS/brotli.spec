@@ -1,1 +1,0 @@
-../packages/brotli/brotli.spec

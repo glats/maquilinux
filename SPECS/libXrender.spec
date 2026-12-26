@@ -1,1 +1,0 @@
-../packages/libXrender/libXrender.spec

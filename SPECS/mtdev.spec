@@ -1,1 +1,0 @@
-../packages/mtdev/mtdev.spec

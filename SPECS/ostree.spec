@@ -1,1 +1,0 @@
-../packages/ostree/ostree.spec

@@ -1,1 +1,0 @@
-../packages/packaging/packaging.spec

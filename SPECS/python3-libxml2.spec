@@ -1,1 +1,0 @@
-../packages/python3-libxml2/python3-libxml2.spec

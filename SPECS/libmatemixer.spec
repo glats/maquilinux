@@ -1,1 +1,0 @@
-../packages/libmatemixer/libmatemixer.spec

@@ -1,1 +1,0 @@
-../packages/libXcomposite/libXcomposite.spec

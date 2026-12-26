@@ -1,1 +1,0 @@
-../packages/cryptsetup/cryptsetup.spec

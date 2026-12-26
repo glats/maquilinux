@@ -1,1 +1,0 @@
-../packages/marco/marco.spec

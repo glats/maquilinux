@@ -1,1 +1,0 @@
-../packages/glib2/glib2.spec

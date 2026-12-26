@@ -1,1 +1,0 @@
-../packages/grub-btrfs/grub-btrfs.spec

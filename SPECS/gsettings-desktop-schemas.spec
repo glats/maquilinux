@@ -1,1 +1,0 @@
-../packages/gsettings-desktop-schemas/gsettings-desktop-schemas.spec

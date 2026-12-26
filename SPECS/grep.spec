@@ -1,1 +1,0 @@
-../packages/grep/grep.spec

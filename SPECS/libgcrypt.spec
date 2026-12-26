@@ -1,1 +1,0 @@
-../packages/libgcrypt/libgcrypt.spec

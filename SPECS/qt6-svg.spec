@@ -1,1 +1,0 @@
-../packages/qt6-svg/qt6-svg.spec

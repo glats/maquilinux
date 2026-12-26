@@ -1,1 +1,0 @@
-../packages/libdrm/libdrm.spec

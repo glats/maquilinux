@@ -1,1 +1,0 @@
-../packages/qt6-declarative/qt6-declarative.spec

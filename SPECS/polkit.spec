@@ -1,1 +1,0 @@
-../packages/polkit/polkit.spec

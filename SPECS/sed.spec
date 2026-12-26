@@ -1,1 +1,0 @@
-../packages/sed/sed.spec

@@ -1,1 +1,0 @@
-../packages/libXxf86vm/libXxf86vm.spec

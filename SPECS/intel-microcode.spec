@@ -1,1 +1,0 @@
-../packages/intel-microcode/intel-microcode.spec

@@ -1,1 +1,0 @@
-../packages/libxcrypt/libxcrypt.spec

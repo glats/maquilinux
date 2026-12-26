@@ -1,1 +1,0 @@
-../packages/yelp-tools/yelp-tools.spec

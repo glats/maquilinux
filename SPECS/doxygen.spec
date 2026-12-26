@@ -1,1 +1,0 @@
-../packages/doxygen/doxygen.spec

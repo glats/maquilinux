@@ -1,1 +1,0 @@
-../packages/desktop-file-utils/desktop-file-utils.spec

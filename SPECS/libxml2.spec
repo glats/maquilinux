@@ -1,1 +1,0 @@
-../packages/libxml2/libxml2.spec

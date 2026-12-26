@@ -1,1 +1,0 @@
-../packages/shared-mime-info/shared-mime-info.spec

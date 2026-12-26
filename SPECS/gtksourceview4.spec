@@ -1,1 +1,0 @@
-../packages/gtksourceview4/gtksourceview4.spec

@@ -1,1 +1,0 @@
-../packages/pluma/pluma.spec

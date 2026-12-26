@@ -1,1 +1,0 @@
-../packages/libjpeg-turbo/libjpeg-turbo.spec

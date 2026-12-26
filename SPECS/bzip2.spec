@@ -1,1 +1,0 @@
-../packages/bzip2/bzip2.spec

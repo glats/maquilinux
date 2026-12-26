@@ -1,1 +1,0 @@
-../packages/hicolor-icon-theme/hicolor-icon-theme.spec

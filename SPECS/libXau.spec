@@ -1,1 +1,0 @@
-../packages/libXau/libXau.spec

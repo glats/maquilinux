@@ -1,1 +1,0 @@
-../packages/busybox/busybox.spec

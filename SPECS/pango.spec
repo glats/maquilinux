@@ -1,1 +1,0 @@
-../packages/pango/pango.spec

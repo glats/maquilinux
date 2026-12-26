@@ -1,1 +1,0 @@
-../packages/noto-fonts/noto-fonts.spec

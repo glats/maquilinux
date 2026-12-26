@@ -1,1 +1,0 @@
-../packages/libarchive/libarchive.spec

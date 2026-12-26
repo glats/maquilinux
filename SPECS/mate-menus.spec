@@ -1,1 +1,0 @@
-../packages/mate-menus/mate-menus.spec

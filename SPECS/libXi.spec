@@ -1,1 +1,0 @@
-../packages/libXi/libXi.spec

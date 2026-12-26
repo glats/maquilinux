@@ -1,1 +1,0 @@
-../packages/gcc/gcc.spec

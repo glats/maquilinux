@@ -1,1 +1,0 @@
-../packages/maquilinux-release/maquilinux-release.spec

@@ -1,1 +1,0 @@
-../packages/sudo/sudo.spec

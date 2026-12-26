@@ -1,1 +1,0 @@
-../packages/glibc/glibc.spec

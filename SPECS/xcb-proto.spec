@@ -1,1 +1,0 @@
-../packages/xcb-proto/xcb-proto.spec

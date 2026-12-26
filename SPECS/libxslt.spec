@@ -1,1 +1,0 @@
-../packages/libxslt/libxslt.spec

@@ -1,1 +1,0 @@
-../packages/calamares/calamares.spec

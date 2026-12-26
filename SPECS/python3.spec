@@ -1,1 +1,0 @@
-../packages/python3/python3.spec

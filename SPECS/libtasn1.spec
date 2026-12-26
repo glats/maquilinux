@@ -1,1 +1,0 @@
-../packages/libtasn1/libtasn1.spec

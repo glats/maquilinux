@@ -1,1 +1,0 @@
-../packages/lvm2/lvm2.spec

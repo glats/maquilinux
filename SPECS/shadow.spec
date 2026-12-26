@@ -1,1 +1,0 @@
-../packages/shadow/shadow.spec

@@ -1,1 +1,0 @@
-../packages/lzo/lzo.spec

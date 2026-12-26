@@ -1,1 +1,0 @@
-../packages/maqui-flathub/maqui-flathub.spec

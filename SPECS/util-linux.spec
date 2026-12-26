@@ -1,1 +1,0 @@
-../packages/util-linux/util-linux.spec

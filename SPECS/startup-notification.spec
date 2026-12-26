@@ -1,1 +1,0 @@
-../packages/startup-notification/startup-notification.spec

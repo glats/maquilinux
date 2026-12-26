@@ -1,1 +1,0 @@
-../packages/procps-ng/procps-ng.spec

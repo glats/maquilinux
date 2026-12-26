@@ -1,1 +1,0 @@
-../packages/createrepo_c/createrepo_c.spec

@@ -1,1 +1,0 @@
-../packages/xwayland/xwayland.spec

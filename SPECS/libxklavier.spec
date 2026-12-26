@@ -1,1 +1,0 @@
-../packages/libxklavier/libxklavier.spec

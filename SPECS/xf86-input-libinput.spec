@@ -1,1 +1,0 @@
-../packages/xf86-input-libinput/xf86-input-libinput.spec

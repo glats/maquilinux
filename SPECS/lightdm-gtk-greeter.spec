@@ -1,1 +1,0 @@
-../packages/lightdm-gtk-greeter/lightdm-gtk-greeter.spec

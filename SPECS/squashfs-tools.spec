@@ -1,1 +1,0 @@
-../packages/squashfs-tools/squashfs-tools.spec

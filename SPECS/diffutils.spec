@@ -1,1 +1,0 @@
-../packages/diffutils/diffutils.spec

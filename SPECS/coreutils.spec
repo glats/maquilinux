@@ -1,1 +1,0 @@
-../packages/coreutils/coreutils.spec

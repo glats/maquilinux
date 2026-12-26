@@ -1,1 +1,0 @@
-../packages/libXScrnSaver/libXScrnSaver.spec

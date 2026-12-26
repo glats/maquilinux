@@ -1,1 +1,0 @@
-../packages/autoconf/autoconf.spec

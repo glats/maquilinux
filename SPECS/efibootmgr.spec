@@ -1,1 +1,0 @@
-../packages/efibootmgr/efibootmgr.spec

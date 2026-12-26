@@ -1,1 +1,0 @@
-../packages/mate-desktop/mate-desktop.spec

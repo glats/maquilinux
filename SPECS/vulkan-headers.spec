@@ -1,1 +1,0 @@
-../packages/vulkan-headers/vulkan-headers.spec

@@ -1,1 +1,0 @@
-../packages/itstool/itstool.spec

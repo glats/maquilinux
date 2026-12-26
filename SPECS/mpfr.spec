@@ -1,1 +1,0 @@
-../packages/mpfr/mpfr.spec

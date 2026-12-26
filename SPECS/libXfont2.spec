@@ -1,1 +1,0 @@
-../packages/libXfont2/libXfont2.spec

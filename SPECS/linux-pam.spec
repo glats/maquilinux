@@ -1,1 +1,0 @@
-../packages/linux-pam/linux-pam.spec

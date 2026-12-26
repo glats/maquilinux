@@ -1,1 +1,0 @@
-../packages/gzip/gzip.spec

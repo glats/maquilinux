@@ -1,1 +1,0 @@
-../packages/libblockdev/libblockdev.spec

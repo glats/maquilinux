@@ -1,1 +1,0 @@
-../packages/perl/perl.spec

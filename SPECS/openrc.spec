@@ -1,1 +1,0 @@
-../packages/openrc/openrc.spec

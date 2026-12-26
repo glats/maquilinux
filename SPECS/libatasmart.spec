@@ -1,1 +1,0 @@
-../packages/libatasmart/libatasmart.spec

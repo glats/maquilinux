@@ -1,1 +1,0 @@
-../packages/nettle/nettle.spec

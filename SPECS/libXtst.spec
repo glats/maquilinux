@@ -1,1 +1,0 @@
-../packages/libXtst/libXtst.spec

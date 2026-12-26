@@ -1,1 +1,0 @@
-../packages/mate-common/mate-common.spec

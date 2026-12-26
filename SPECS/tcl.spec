@@ -1,1 +1,0 @@
-../packages/tcl/tcl.spec

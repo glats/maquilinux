@@ -1,1 +1,0 @@
-../packages/libffi/libffi.spec

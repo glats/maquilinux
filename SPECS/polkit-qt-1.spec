@@ -1,1 +1,0 @@
-../packages/polkit-qt-1/polkit-qt-1.spec

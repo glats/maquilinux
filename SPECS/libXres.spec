@@ -1,1 +1,0 @@
-../packages/libXres/libXres.spec

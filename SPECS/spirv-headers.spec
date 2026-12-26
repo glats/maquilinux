@@ -1,1 +1,0 @@
-../packages/spirv-headers/spirv-headers.spec

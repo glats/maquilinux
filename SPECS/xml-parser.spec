@@ -1,1 +1,0 @@
-../packages/xml-parser/xml-parser.spec

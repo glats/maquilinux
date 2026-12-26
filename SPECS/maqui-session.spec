@@ -1,1 +1,0 @@
-../packages/maqui-session/maqui-session.spec

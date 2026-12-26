@@ -1,1 +1,0 @@
-../packages/fwupd-efi/fwupd-efi.spec

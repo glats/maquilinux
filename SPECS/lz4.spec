@@ -1,1 +1,0 @@
-../packages/lz4/lz4.spec

@@ -1,1 +1,0 @@
-../packages/gettext/gettext.spec

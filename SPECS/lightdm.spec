@@ -1,1 +1,0 @@
-../packages/lightdm/lightdm.spec

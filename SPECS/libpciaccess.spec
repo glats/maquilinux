@@ -1,1 +1,0 @@
-../packages/libpciaccess/libpciaccess.spec

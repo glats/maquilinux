@@ -1,1 +1,0 @@
-../packages/iso-codes/iso-codes.spec

@@ -1,1 +1,0 @@
-../packages/rpm-sequoia/rpm-sequoia.spec

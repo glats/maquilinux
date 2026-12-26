@@ -1,1 +1,0 @@
-../packages/mate-session-manager/mate-session-manager.spec

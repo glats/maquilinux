@@ -1,1 +1,0 @@
-../packages/xkeyboard-config/xkeyboard-config.spec

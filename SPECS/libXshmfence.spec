@@ -1,1 +1,0 @@
-../packages/libXshmfence/libXshmfence.spec

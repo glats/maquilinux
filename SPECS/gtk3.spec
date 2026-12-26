@@ -1,1 +1,0 @@
-../packages/gtk3/gtk3.spec

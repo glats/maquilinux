@@ -1,1 +1,0 @@
-../packages/yelp-xsl/yelp-xsl.spec

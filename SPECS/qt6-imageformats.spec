@@ -1,1 +1,0 @@
-../packages/qt6-imageformats/qt6-imageformats.spec

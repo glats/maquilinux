@@ -1,1 +1,0 @@
-../packages/ki18n/ki18n.spec

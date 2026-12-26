@@ -1,1 +1,0 @@
-../packages/libassuan/libassuan.spec

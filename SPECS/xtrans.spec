@@ -1,1 +1,0 @@
-../packages/xtrans/xtrans.spec

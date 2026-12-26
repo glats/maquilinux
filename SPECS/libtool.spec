@@ -1,1 +1,0 @@
-../packages/libtool/libtool.spec

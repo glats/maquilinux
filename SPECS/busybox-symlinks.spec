@@ -1,1 +1,0 @@
-../packages/busybox-symlinks/busybox-symlinks.spec

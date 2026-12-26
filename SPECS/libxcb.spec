@@ -1,1 +1,0 @@
-../packages/libxcb/libxcb.spec

@@ -1,1 +1,0 @@
-../packages/mate-settings-daemon/mate-settings-daemon.spec

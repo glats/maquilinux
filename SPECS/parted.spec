@@ -1,1 +1,0 @@
-../packages/parted/parted.spec

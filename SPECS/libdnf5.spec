@@ -1,1 +1,0 @@
-../packages/libdnf5/libdnf5.spec

@@ -1,1 +1,0 @@
-../packages/libX11/libX11.spec

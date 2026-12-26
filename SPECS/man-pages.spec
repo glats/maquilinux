@@ -1,1 +1,0 @@
-../packages/man-pages/man-pages.spec

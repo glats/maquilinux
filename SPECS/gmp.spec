@@ -1,1 +1,0 @@
-../packages/gmp/gmp.spec

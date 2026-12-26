@@ -1,1 +1,0 @@
-../packages/linux-firmware/linux-firmware.spec

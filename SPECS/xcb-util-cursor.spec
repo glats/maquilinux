@@ -1,1 +1,0 @@
-../packages/xcb-util-cursor/xcb-util-cursor.spec

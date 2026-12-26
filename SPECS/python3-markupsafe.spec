@@ -1,1 +1,0 @@
-../packages/python3-markupsafe/python3-markupsafe.spec

@@ -1,1 +1,0 @@
-../packages/libndp/libndp.spec

@@ -1,1 +1,0 @@
-../packages/grub/grub.spec

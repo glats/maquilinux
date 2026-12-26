@@ -1,1 +1,0 @@
-../packages/linux/linux.spec

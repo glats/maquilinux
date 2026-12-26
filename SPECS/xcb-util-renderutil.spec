@@ -1,1 +1,0 @@
-../packages/xcb-util-renderutil/xcb-util-renderutil.spec

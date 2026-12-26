@@ -1,1 +1,0 @@
-../packages/isl/isl.spec

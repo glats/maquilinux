@@ -1,1 +1,0 @@
-../packages/file/file.spec

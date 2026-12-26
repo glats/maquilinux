@@ -1,1 +1,0 @@
-../packages/xz/xz.spec

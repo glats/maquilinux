@@ -1,1 +1,0 @@
-../packages/dconf/dconf.spec

@@ -1,1 +1,0 @@
-../packages/ninja/ninja.spec

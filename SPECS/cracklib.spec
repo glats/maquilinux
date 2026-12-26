@@ -1,1 +1,0 @@
-../packages/cracklib/cracklib.spec

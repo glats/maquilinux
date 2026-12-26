@@ -1,1 +1,0 @@
-../packages/linux-api-headers/linux-api-headers.spec

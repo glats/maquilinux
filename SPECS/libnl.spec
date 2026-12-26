@@ -1,1 +1,0 @@
-../packages/libnl/libnl.spec

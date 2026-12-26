@@ -1,1 +1,0 @@
-../packages/ncurses/ncurses.spec

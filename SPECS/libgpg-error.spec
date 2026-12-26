@@ -1,1 +1,0 @@
-../packages/libgpg-error/libgpg-error.spec

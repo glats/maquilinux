@@ -1,1 +1,0 @@
-../packages/libglvnd/libglvnd.spec

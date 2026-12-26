@@ -1,1 +1,0 @@
-../packages/double-conversion/double-conversion.spec

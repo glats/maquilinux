@@ -1,1 +1,0 @@
-../packages/python3-pyyaml/python3-pyyaml.spec

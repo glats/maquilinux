@@ -1,1 +1,0 @@
-../packages/libvorbis/libvorbis.spec

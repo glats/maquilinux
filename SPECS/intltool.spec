@@ -1,1 +1,0 @@
-../packages/intltool/intltool.spec

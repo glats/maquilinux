@@ -1,1 +1,0 @@
-../packages/mate-polkit/mate-polkit.spec

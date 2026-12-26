@@ -1,1 +1,0 @@
-../packages/json-c/json-c.spec

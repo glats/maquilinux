@@ -1,1 +1,0 @@
-../packages/libXext/libXext.spec

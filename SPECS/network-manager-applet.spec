@@ -1,1 +1,0 @@
-../packages/network-manager-applet/network-manager-applet.spec

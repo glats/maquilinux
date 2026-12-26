@@ -1,1 +1,0 @@
-../packages/libXfixes/libXfixes.spec

@@ -1,1 +1,0 @@
-../packages/popt/popt.spec

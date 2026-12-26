@@ -1,1 +1,0 @@
-../packages/vte291/vte291.spec

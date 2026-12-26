@@ -1,1 +1,0 @@
-../packages/libnotify/libnotify.spec

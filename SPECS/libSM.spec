@@ -1,1 +1,0 @@
-../packages/libSM/libSM.spec

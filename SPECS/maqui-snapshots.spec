@@ -1,1 +1,0 @@
-../packages/maqui-snapshots/maqui-snapshots.spec

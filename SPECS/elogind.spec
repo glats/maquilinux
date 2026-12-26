@@ -1,1 +1,0 @@
-../packages/elogind/elogind.spec

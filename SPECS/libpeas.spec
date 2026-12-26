@@ -1,1 +1,0 @@
-../packages/libpeas/libpeas.spec

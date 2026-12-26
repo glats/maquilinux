@@ -1,1 +1,0 @@
-../packages/freetype/freetype.spec

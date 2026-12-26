@@ -1,1 +1,0 @@
-../packages/libmatekbd/libmatekbd.spec

@@ -1,1 +1,0 @@
-../packages/bash-completion/bash-completion.spec

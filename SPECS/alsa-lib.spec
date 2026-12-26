@@ -1,1 +1,0 @@
-../packages/alsa-lib/alsa-lib.spec

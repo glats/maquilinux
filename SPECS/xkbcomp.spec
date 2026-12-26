@@ -1,1 +1,0 @@
-../packages/xkbcomp/xkbcomp.spec

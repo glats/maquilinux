@@ -1,1 +1,0 @@
-../packages/markupsafe/markupsafe.spec

@@ -1,1 +1,0 @@
-../packages/iana-etc/iana-etc.spec

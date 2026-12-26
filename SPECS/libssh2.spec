@@ -1,1 +1,0 @@
-../packages/libssh2/libssh2.spec

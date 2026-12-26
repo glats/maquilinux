@@ -1,1 +1,0 @@
-../packages/xdg-dbus-proxy/xdg-dbus-proxy.spec

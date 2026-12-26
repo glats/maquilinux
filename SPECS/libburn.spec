@@ -1,1 +1,0 @@
-../packages/libburn/libburn.spec

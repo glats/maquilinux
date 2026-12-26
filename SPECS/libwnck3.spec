@@ -1,1 +1,0 @@
-../packages/libwnck3/libwnck3.spec

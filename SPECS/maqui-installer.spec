@@ -1,1 +1,0 @@
-../packages/maqui-installer/maqui-installer.spec

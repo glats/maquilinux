@@ -1,1 +1,0 @@
-../packages/bubblewrap/bubblewrap.spec

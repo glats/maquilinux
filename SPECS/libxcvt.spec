@@ -1,1 +1,0 @@
-../packages/libxcvt/libxcvt.spec

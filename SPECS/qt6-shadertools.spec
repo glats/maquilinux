@@ -1,1 +1,0 @@
-../packages/qt6-shadertools/qt6-shadertools.spec

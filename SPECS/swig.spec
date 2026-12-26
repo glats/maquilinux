@@ -1,1 +1,0 @@
-../packages/swig/swig.spec

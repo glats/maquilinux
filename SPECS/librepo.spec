@@ -1,1 +1,0 @@
-../packages/librepo/librepo.spec

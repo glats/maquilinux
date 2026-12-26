@@ -1,1 +1,0 @@
-../packages/slang/slang.spec

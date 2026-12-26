@@ -1,1 +1,0 @@
-../packages/libsoup2/libsoup2.spec

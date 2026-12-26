@@ -1,1 +1,0 @@
-../packages/gobject-introspection/gobject-introspection.spec

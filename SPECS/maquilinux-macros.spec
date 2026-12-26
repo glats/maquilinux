@@ -1,1 +1,0 @@
-../packages/maquilinux-macros/maquilinux-macros.spec

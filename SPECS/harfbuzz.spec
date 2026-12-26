@@ -1,1 +1,0 @@
-../packages/harfbuzz/harfbuzz.spec

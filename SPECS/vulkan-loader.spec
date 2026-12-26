@@ -1,1 +1,0 @@
-../packages/vulkan-loader/vulkan-loader.spec

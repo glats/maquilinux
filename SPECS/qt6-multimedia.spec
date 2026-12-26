@@ -1,1 +1,0 @@
-../packages/qt6-multimedia/qt6-multimedia.spec

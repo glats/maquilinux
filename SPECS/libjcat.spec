@@ -1,1 +1,0 @@
-../packages/libjcat/libjcat.spec

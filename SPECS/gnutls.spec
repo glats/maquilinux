@@ -1,1 +1,0 @@
-../packages/gnutls/gnutls.spec

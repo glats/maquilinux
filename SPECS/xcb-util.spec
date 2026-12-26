@@ -1,1 +1,0 @@
-../packages/xcb-util/xcb-util.spec

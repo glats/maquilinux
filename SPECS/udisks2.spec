@@ -1,1 +1,0 @@
-../packages/udisks2/udisks2.spec

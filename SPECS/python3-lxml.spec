@@ -1,1 +1,0 @@
-../packages/python3-lxml/python3-lxml.spec

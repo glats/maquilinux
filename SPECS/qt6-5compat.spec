@@ -1,1 +1,0 @@
-../packages/qt6-5compat/qt6-5compat.spec

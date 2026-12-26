@@ -1,1 +1,0 @@
-../packages/gtk-doc/gtk-doc.spec

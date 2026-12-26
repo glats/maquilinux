@@ -1,1 +1,0 @@
-../packages/gdk-pixbuf/gdk-pixbuf.spec
