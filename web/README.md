@@ -1,23 +1,17 @@
 # Maqui Linux website
 
-Hugo source for https://maquilinux.org/.
-
-## Build
-
-Run Hugo from the repository root:
+From the repository root, preview the English and Spanish site with Hugo 0.158 or later:
 
 ```sh
-hugo --source web
+hugo server --source web
 ```
 
-The generated site is written to `web/public/`.
+Build the static site with Nix:
 
-## Publish
+```sh
+nix build .#website --no-write-lock-file
+```
 
-Copy the generated files into the nginx site root for `maquilinux.org`. The site root also holds the download tree (`iso/`, `latest/`, `history/`, `index.json`, and the existing palette comparison page), so do not delete or replace those paths when publishing.
+Any web server can serve the static files in `result/`. The planned deployment on rog uses the `maquilinux-src` input of the NixOS repository.
 
-## Content
-
-The home page content lives in `web/content/_index.md`. It can be edited directly or through Sveltia CMS at `/admin/`.
-
-The CMS configuration is `web/static/admin/config.yml`. It uses the GitHub backend for `glats/maquilinux` on `main` and expects the Sveltia CMS Authenticator at `https://auth.maquilinux.org`. To enable production edits, register a GitHub App, deploy the authenticator, and point `base_url` at the deployed URL.
+For a new release, update `web/data/release.toml` and the file names in both Get started pages.
