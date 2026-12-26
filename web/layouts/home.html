@@ -1,0 +1,38 @@
+{{ define "main" }}
+{{- $release := hugo.Data.release }}
+{{- $main := index $release.files 0 }}
+<section class="wrap hero">
+  <div>
+    <h1>{{ .Title }}</h1>
+    <p class="lead">{{ .Description }}</p>
+    <p class="actions">
+      <a class="button" href="{{ $main.url }}">{{ T "download_release" (dict "version" $release.version) }}</a>
+      <a href="{{ "get-started/" | relLangURL }}">{{ T "try" }}</a>
+    </p>
+    <p class="note">{{ T "hero_note" (dict "size" ($main.gigabytes | lang.FormatNumber 1)) }}</p>
+  </div>
+  {{ partial "berries.svg" . }}
+</section>
+<section class="downloads">
+  <div class="wrap split">
+    <h2>{{ T "downloads" }}</h2>
+    <ul>
+      {{- range $release.files }}
+      <li>
+        <strong>{{ T .id }}</strong>
+        <span>{{ .gigabytes | lang.FormatNumber 1 }} GB</span>
+        <a href="{{ .url }}" aria-label="{{ T "download" }}: {{ T .id }}">{{ T "download" }}</a>
+        <a href="{{ .url }}.sha256" aria-label="SHA-256: {{ T .id }}">SHA-256</a>
+      </li>
+      {{- end }}
+    </ul>
+  </div>
+</section>
+<section class="wrap split about">
+  <h2>{{ .Params.about }}</h2>
+  <div class="prose">
+    {{ .Content }}
+    <p><a href="https://repo.maquilinux.org/linux/maquilinux/">{{ T "repository" }}</a></p>
+  </div>
+</section>
+{{ end }}

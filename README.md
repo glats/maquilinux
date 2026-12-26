@@ -138,7 +138,7 @@ See `SPECS/SPEC_TEMPLATE.md` for the full Gen3 spec template.
 | `docs/agents/standalone-developer.md` | **Start here**: tools (Nix or standalone), rootfs download, first chroot |
 | `AGENTS.md` | Agent entry point and index of `agent_docs/` |
 | `DESIGN.md` | Maqui Uva palette, typography, website, and desktop branding |
-| `web/README.md` | Hugo website and Sveltia CMS |
+| `web/README.md` | Hugo website, English and Spanish |
 | `agent_docs/build-workflow.md` | Spec to RPM pipeline |
 | `agent_docs/spec-conventions.md` | Spec format, release tag, multiarch, lint |
 | `agent_docs/chroot-lifecycle.md` | Overlay chroot layers and state |

@@ -39,20 +39,17 @@ Maqui Linux uses direction A: Maqui Uva in light mode and Maqui Uva Oscura in da
 
 ## Typography
 
-- Display: `"Iowan Old Style", "Palatino Linotype", Palatino, "DejaVu Serif", Georgia, serif`. Used for the wordmark and section headings.
-- Body: `"DejaVu Sans", Verdana, sans-serif`. Used for navigation, buttons, and prose.
-- The wordmark is set large and tight on two lines. Do not add an icon, badge, or emblem until a real logo exists.
+- Display and body: self-hosted Archivo (SIL Open Font License).
+- Commands: system monospace.
+- Set the “Maqui Linux” wordmark in Archivo at weight 750 on one line. Do not add an icon, badge, or emblem until a real logo exists.
 
 ## Website
 
-The website source lives in `web/` and is built with Hugo. It is a single home page served at `https://maquilinux.org/`.
+The Hugo site at `https://maquilinux.org/` has two pages per language: Home and Get started. English starts at `/` and Spanish at `/es/`.
 
-- The layout is an asymmetric poster: a large stacked wordmark on the left and one flat color panel on the right, anchored to the bottom of the hero.
-- Light mode uses a Primary panel with Paper text. Dark mode uses a Surface panel with Paper text, so both palettes are visible without introducing a second accent system.
-- The page follows `prefers-color-scheme`; light is the default and dark is selected by the visitor's system preference.
-- Links use Primary in light mode and Accent in dark mode. Focus rings use Accent on page surfaces and Paper inside the colored panel.
-- The home copy is intentionally short: tagline, release line, primary download, source link, and a quiet two-column directory of release and project links.
-- Content is stored in `web/content/_index.md` and edited through Sveltia CMS at `/admin/`. The CMS configuration is `web/static/admin/config.yml`.
+- On wide screens, the hero places the headline on the left and a decorative cluster of Primary, Accent, and Leaf circles on the right.
+- One full-width downloads band uses Primary in light mode and Surface in dark mode. The site follows `prefers-color-scheme`.
+- Edit page copy in `web/content/*.{en,es}.md` and downloads in `web/data/release.toml`.
 
 ## Desktop branding
 
