@@ -22,8 +22,6 @@
       runnerLibPath = pkgs.lib.makeLibraryPath runnerLibs;
     in
     {
-      packages.x86_64-linux.website = pkgs.callPackage ./web/package.nix { };
-
       devShells.x86_64-linux.default = pkgs.mkShell {
           buildInputs = with pkgs; [
             # Core utilities

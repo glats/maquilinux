@@ -142,7 +142,6 @@ See `SPECS/SPEC_TEMPLATE.md` for the full Gen3 spec template.
 | `DESIGN.md` | Maqui Uva palette, typography, website, and desktop branding |
 | `docs/DISTRO-ARCHITECTURE.md` | Accepted distro platform decisions, package layout, build queue and desktop order |
 | `docs/PACKAGE-LAYOUT.md` | Per-package spec and source layout, compatibility symlinks |
-| `web/README.md` | Hugo website, English and Spanish |
 | `agent_docs/build-workflow.md` | Spec to RPM pipeline |
 | `agent_docs/spec-conventions.md` | Spec format, release tag, multiarch, lint |
 | `agent_docs/chroot-lifecycle.md` | Overlay chroot layers and state |

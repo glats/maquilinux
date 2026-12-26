@@ -45,11 +45,7 @@ Maqui Linux uses direction A: Maqui Uva in light mode and Maqui Uva Oscura in da
 
 ## Website
 
-The Hugo site at `https://maquilinux.org/` has two pages per language: Home and Get started. English starts at `/` and Spanish at `/es/`.
-
-- On wide screens, the hero places the headline on the left and a decorative cluster of Primary, Accent, and Leaf circles on the right.
-- One full-width downloads band uses Primary in light mode and Surface in dark mode. The site follows `prefers-color-scheme`.
-- Edit page copy in `web/content/*.{en,es}.md` and downloads in `web/data/release.toml`.
+The source and design notes of `https://maquilinux.org/` live in [glats/maquilinux-site](https://github.com/glats/maquilinux-site). The site uses the palette and typography above.
 
 ## Desktop branding
 
