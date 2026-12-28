@@ -48,7 +48,7 @@ jobs:
   validate-and-publish:
     name: Validate and Publish ISO
     runs-on: [self-hosted, maquilinux]
-    timeout-minutes: 30
+    timeout-minutes: 60
 
     env:
       # The inputs of the job. They are plain values: lib/ci.sh never reads a

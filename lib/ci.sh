@@ -887,6 +887,7 @@ ci_publish_iso() {
         ci_plan "step=sync the ISO to the publisher"
         ci_plan "step=verify the published ISO"
         ci_plan "step=update the index of the publisher"
+        ci_plan "step=boot-test a console ISO and update the browser demo; never fails the job"
         return 0
     fi
 
@@ -929,6 +930,11 @@ ci_publish_iso() {
 
     if ci_is_true "$CI_DRY_RUN"; then
         ci_publish_iso_dry_run "$version" "$iso_file"
+        if ci_iso_is_console "$manifest_file"; then
+            log_info "Browser demo: a publish would boot-test this ISO and update console/manifest.json"
+        else
+            log_info "Browser demo: not a console ISO, console/manifest.json would not change"
+        fi
         return 0
     fi
 
@@ -937,6 +943,7 @@ ci_publish_iso() {
     ci_verify_published_iso || return 1
     ci_update_publisher_index
     ci_log_published_iso_urls "$version"
+    ci_update_console_demo "$version" "$iso_file" "$manifest_file"
 }
 
 # ci_validate_iso_size <iso>
@@ -1095,6 +1102,110 @@ ci_log_published_iso_urls() {
     log_info "  Latest:  https://download.maquilinux.org/iso/latest/maquilinux-latest.iso"
     log_info "  History: https://download.maquilinux.org/iso/history/maquilinux-${version}.iso"
     log_info "  SHA-256: https://download.maquilinux.org/iso/latest/maquilinux-latest.iso.sha256"
+}
+
+# ============================================================================
+# Browser console demo (part of publish-iso)
+# ============================================================================
+
+# ci_iso_is_console <evidence manifest>
+# True when the only image profile the ISO was composed from is live-console.
+ci_iso_is_console() {
+    jq -e '[.inputs[]?.name | select(startswith("images/profiles/"))] == ["images/profiles/live-console.list"]' \
+        "$1" > /dev/null
+}
+
+# ci_update_console_demo <version> <iso> <evidence manifest>
+# Update the browser demo after a console ISO was published. The ISO is already
+# out, so a failure here is a warning and never fails the job.
+ci_update_console_demo() {
+    if ! ci_iso_is_console "$3"; then
+        log_info "Not a console ISO, the browser demo is unchanged"
+        ci_output_set console_demo skipped
+    elif ci_publish_console_demo "$1" "$2"; then
+        log_ok "Browser demo updated"
+        ci_output_set console_demo updated
+    else
+        log_warn "DEMO NOT UPDATED: the ISO is published, console/manifest.json was not changed (cause above)"
+        ci_output_set console_demo failed
+    fi
+}
+
+# ci_publish_console_demo <version> <iso>
+# Boot-test the ISO on this runner with the published emulator, then send the
+# release to the publisher.
+ci_publish_console_demo() (
+    local version="$1" iso_path="$2" tool work
+    local -a missing=()
+    for tool in chromium curl jq node xorriso; do
+        command -v "$tool" > /dev/null 2>&1 || missing+=("$tool")
+    done
+    if (( ${#missing[@]} )); then
+        log_warn "Missing runner tools for the demo boot test: ${missing[*]}"
+        return 1
+    fi
+
+    work="$(mktemp -d -- "$(dirname -- "$iso_path")/.console-demo.XXXXXXXXXX")" || return 1
+    trap 'rm -rf -- "$work"' EXIT
+    mkdir -- "$work/assets" || return 1
+    ci_fetch_demo_assets "$work/assets" || return 1
+    "$MQL_PROJECT_ROOT/scripts/publish-console.sh" "$iso_path" "$work/console" "$work/assets" || return 1
+    ci_sync_console_demo "$version" "$work/console"
+)
+
+# ci_fetch_demo_assets <dir>
+# Download the emulator the website serves, so the boot test runs what visitors
+# run, and check it against the SHA256SUMS the website publishes.
+ci_fetch_demo_assets() {
+    local dir="$1" url="${MQL_DEMO_ASSETS_URL:-https://maquilinux.org/try-assets}" file
+    for file in SHA256SUMS libv86.js v86.wasm seabios.bin vgabios.bin; do
+        if ! curl -fsSL --max-time 120 -o "$dir/$file" "$url/$file"; then
+            log_warn "Cannot download the emulator asset $url/$file"
+            return 1
+        fi
+    done
+    for file in libv86.js v86.wasm seabios.bin vgabios.bin; do
+        if ! (cd "$dir" && grep -E "^[0-9a-f]{64}  ${file//./\\.}\$" SHA256SUMS | sha256sum --check --status); then
+            log_warn "Checksum mismatch of the emulator asset $file"
+            return 1
+        fi
+    done
+}
+
+# ci_sync_console_demo <version> <local console dir>
+# Upload the tested release, verify it on the publisher, and only then replace
+# the manifest.
+ci_sync_console_demo() {
+    local version="$1" local_console="$2"
+    local publisher release name target upload
+    publisher="$(ci_publisher_host)"
+    local remote_base="/srv/glats/nginx/maquiroot/iso"
+    local remote_console="$remote_base/console"
+
+    release="$(jq -er '.iso.path | split("/")[0]' "$local_console/manifest.json")" || return 1
+    name="$(jq -er '.iso.path | split("/")[1]' "$local_console/manifest.json")" || return 1
+    target="$remote_console/$release"
+    upload="$target"
+
+    if ! ssh "$publisher" "test -d $target"; then
+        upload="$remote_console/.incoming-$release"
+        log_info "Uploading the demo release $release..."
+        ssh "$publisher" "rm -rf $upload && mkdir -p $upload && \
+            cp --reflink=auto $remote_base/history/maquilinux-${version}.iso $upload/$name" || return 1
+        rsync -a "$local_console/$release/" "$publisher:$upload/" || return 1
+    fi
+
+    if ! (cd "$local_console/$release" && sha256sum -- *) |
+        ssh "$publisher" "cd $upload && sha256sum --check --status -"; then
+        log_warn "The release on the publisher does not match the tested one: $upload"
+        return 1
+    fi
+    if [[ "$upload" != "$target" ]]; then
+        ssh "$publisher" "mv -T $upload $target" || return 1
+    fi
+
+    rsync -a "$local_console/manifest.json" "$publisher:$remote_console/.manifest.json.new" || return 1
+    ssh "$publisher" "mv -fT $remote_console/.manifest.json.new $remote_console/manifest.json"
 }
 
 # ============================================================================

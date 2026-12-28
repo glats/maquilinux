@@ -87,6 +87,31 @@ A mastering failure leaves the previous ISO and its sidecars in place.
 The manifest records `packages-signed` as 0 for a signed compose and 1 for an
 unsigned one. `maqui-autorun` exists for disposable QEMU qualification only.
 
+## Browser Console Demo Publication
+
+The website demo boots whatever `console/manifest.json` names, so only a release
+that passed a boot test may be named there. `./mql ci publish-iso` does this
+after the ISO is published, for console ISOs only: the evidence manifest must
+list `images/profiles/live-console.list` as its only profile input.
+
+On the runner it downloads the emulator from the website
+(`MQL_DEMO_ASSETS_URL`, default `https://maquilinux.org/try-assets`) and checks
+it against the published `SHA256SUMS`, then calls
+`scripts/publish-console.sh <iso> <console-dir> <assets-dir>`, which extracts the
+kernel and initramfs, boots the release in headless Chromium and runs basic
+commands. The tested release is uploaded to
+`/srv/glats/nginx/maquiroot/iso/console/<version>-<sha8>/`, verified by SHA-256,
+and `manifest.json` is then replaced atomically.
+
+Any failure here prints `DEMO NOT UPDATED`, sets the output
+`console_demo=failed`, keeps the previous manifest and does not fail the ISO
+publication. A dry run writes nothing.
+
+The runner needs `chromium`, `node`, `xorriso`, `jq` and `curl` on `PATH`, HTTPS
+access to the website, and `rsync` and SSH access to the publisher. A boot takes
+several minutes (timeout `MQL_BOOT_TEST_TIMEOUT`, default 900 s). Old release
+directories are not removed.
+
 ## Related Docs
 
 - `agent_docs/build-workflow.md` -- Spec to RPM pipeline
