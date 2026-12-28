@@ -989,12 +989,11 @@ ci_validate_iso_checksum() {
     local sha_path="$2"
 
     log_info "Verifying the SHA-256 checksum..."
-    cd "$(dirname "$iso_path")"
-    if sha256sum -c "$sha_path" > /dev/null 2>&1; then
+    if (cd "$(dirname "$iso_path")" && sha256sum -c "$(basename "$sha_path")") > /dev/null 2>&1; then
         log_ok "Checksum validation passed"
     else
         log_error "SHA-256 checksum mismatch"
-        sha256sum "$(basename "$iso_path")"
+        sha256sum "$iso_path"
         cat "$sha_path"
         return 1
     fi
