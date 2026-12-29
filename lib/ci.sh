@@ -887,7 +887,7 @@ ci_publish_iso() {
         ci_plan "step=sync the ISO to the publisher"
         ci_plan "step=verify the published ISO"
         ci_plan "step=update the index of the publisher"
-        ci_plan "step=boot-test a console ISO and update the browser demo; never fails the job"
+        ci_plan "step=console ISO: boot-test and update the browser demo only, not latest/ or history/"
         return 0
     fi
 
@@ -929,16 +929,21 @@ ci_publish_iso() {
     fi
 
     if ci_is_true "$CI_DRY_RUN"; then
-        ci_publish_iso_dry_run "$version" "$iso_file"
         if ci_iso_is_console "$manifest_file"; then
-            log_info "Browser demo: a publish would boot-test this ISO and update console/manifest.json"
+            ci_publish_console_demo_dry_run "$version" "$iso_file"
         else
-            log_info "Browser demo: not a console ISO, console/manifest.json would not change"
+            ci_publish_iso_dry_run "$version" "$iso_file"
         fi
         return 0
     fi
 
     ci_setup_publisher_ssh || return 1
+    if ci_iso_is_console "$manifest_file"; then
+        log_info "Console ISO: only the browser demo release is published; latest/ and history/ are not touched"
+        ci_update_console_demo "$version" "$iso_file" "$manifest_file" || return 1
+        ci_log_console_demo_urls
+        return 0
+    fi
     ci_sync_iso "$version" "$iso_file" "$sha_file" || return 1
     ci_verify_published_iso || return 1
     ci_update_publisher_index
@@ -1004,6 +1009,21 @@ ci_validate_iso_checksum() {
         cat "$sha_path"
         return 1
     fi
+}
+
+# ci_publish_console_demo_dry_run <version> <iso>
+# Report what a console publish would do.
+ci_publish_console_demo_dry_run() {
+    local version="$1" iso_path="$2"
+    local publisher
+    publisher="$(ci_publisher_host)"
+
+    log_info "DRY RUN - Would publish the console release:"
+    log_info "  ISO:     $iso_path"
+    log_info "  Version: $version"
+    log_info "  Destination: ${publisher:-<publisher not set>}:/srv/glats/nginx/maquiroot/iso/console/"
+    log_info "  latest/ and history/ are not touched."
+    log_ok "Dry run complete. Run without dry_run to publish."
 }
 
 # ci_publish_iso_dry_run <version> <iso>
@@ -1116,19 +1136,21 @@ ci_iso_is_console() {
 }
 
 # ci_update_console_demo <version> <iso> <evidence manifest>
-# Update the browser demo after a console ISO was published. The ISO is already
-# out, so a failure here is a warning and never fails the job.
+# Publish the browser demo for a console ISO. Nothing else is published for a
+# console ISO, so a failure fails the job; other ISOs only report skipped.
 ci_update_console_demo() {
     if ! ci_iso_is_console "$3"; then
         log_info "Not a console ISO, the browser demo is unchanged"
         ci_output_set console_demo skipped
-    elif ci_publish_console_demo "$1" "$2"; then
-        log_ok "Browser demo updated"
-        ci_output_set console_demo updated
-    else
-        log_warn "DEMO NOT UPDATED: the ISO is published, console/manifest.json was not changed (cause above)"
-        ci_output_set console_demo failed
+        return 0
     fi
+    if ! ci_publish_console_demo "$1" "$2"; then
+        log_error "CONSOLE RELEASE NOT PUBLISHED: console/manifest.json was not changed"
+        ci_output_set console_demo failed
+        return 1
+    fi
+    log_ok "Console release published"
+    ci_output_set console_demo updated
 }
 
 # ci_publish_console_demo <version> <iso>
@@ -1176,28 +1198,27 @@ ci_fetch_demo_assets() {
 # Upload the tested release, verify it on the publisher, and only then replace
 # the manifest.
 ci_sync_console_demo() {
-    local version="$1" local_console="$2"
-    local publisher release name target upload
+    local local_console="$2"
+    local publisher release target upload
     publisher="$(ci_publisher_host)"
     local remote_base="/srv/glats/nginx/maquiroot/iso"
     local remote_console="$remote_base/console"
 
     release="$(jq -er '.iso.path | split("/")[0]' "$local_console/manifest.json")" || return 1
-    name="$(jq -er '.iso.path | split("/")[1]' "$local_console/manifest.json")" || return 1
     target="$remote_console/$release"
     upload="$target"
 
     if ! ssh "$publisher" "test -d $target"; then
         upload="$remote_console/.incoming-$release"
-        log_info "Uploading the demo release $release..."
-        ssh "$publisher" "rm -rf $upload && mkdir -p $upload && \
-            cp --reflink=auto $remote_base/history/maquilinux-${version}.iso $upload/$name" || return 1
+        log_info "Uploading the console release $release..."
+        ssh "$publisher" "rm -rf $upload && mkdir -p $upload" || return 1
         rsync -a "$local_console/$release/" "$publisher:$upload/" || return 1
     fi
 
     if ! (cd "$local_console/$release" && sha256sum -- *) |
         ssh "$publisher" "cd $upload && sha256sum --check --status -"; then
         log_warn "The release on the publisher does not match the tested one: $upload"
+        [[ "$upload" == "$target" ]] || ssh "$publisher" "rm -rf $upload" || true
         return 1
     fi
     if [[ "$upload" != "$target" ]]; then
@@ -1206,6 +1227,13 @@ ci_sync_console_demo() {
 
     rsync -a "$local_console/manifest.json" "$publisher:$remote_console/.manifest.json.new" || return 1
     ssh "$publisher" "mv -fT $remote_console/.manifest.json.new $remote_console/manifest.json"
+}
+
+# ci_log_console_demo_urls
+# Report where the console demo can be tried.
+ci_log_console_demo_urls() {
+    log_info ""
+    log_info "Console demo URL: https://maquilinux.org/try/"
 }
 
 # ============================================================================

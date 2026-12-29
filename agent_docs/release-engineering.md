@@ -90,22 +90,26 @@ unsigned one. `maqui-autorun` exists for disposable QEMU qualification only.
 ## Browser Console Demo Publication
 
 The website demo boots whatever `console/manifest.json` names, so only a release
-that passed a boot test may be named there. `./mql ci publish-iso` does this
-after the ISO is published, for console ISOs only: the evidence manifest must
-list `images/profiles/live-console.list` as its only profile input.
+that passed a boot test may be named there. `./mql ci publish-iso` publishes a
+console ISO only to the demo: the evidence manifest must list
+`images/profiles/live-console.list` as its only profile input. A console ISO
+never writes `latest/`, `history/maquilinux-<version>.iso`, the MATE checksum or
+the publisher index. Other ISOs keep the latest and history publication and
+leave the demo unchanged.
 
 On the runner it downloads the emulator from the website
 (`MQL_DEMO_ASSETS_URL`, default `https://maquilinux.org/try-assets`) and checks
 it against the published `SHA256SUMS`, then calls
 `scripts/publish-console.sh <iso> <console-dir> <assets-dir>`, which extracts the
 kernel and initramfs, boots the release in headless Chromium and runs basic
-commands. The tested release is uploaded to
+commands. The tested release, seeded from the local ISO, is uploaded to
 `/srv/glats/nginx/maquiroot/iso/console/<version>-<sha8>/`, verified by SHA-256,
 and `manifest.json` is then replaced atomically.
 
-Any failure here prints `DEMO NOT UPDATED`, sets the output
-`console_demo=failed`, keeps the previous manifest and does not fail the ISO
-publication. A dry run writes nothing.
+For a console ISO the demo release is the only output, so a failure sets the
+output `console_demo=failed`, prints `CONSOLE RELEASE NOT PUBLISHED`, keeps the
+previous manifest and fails the job. Other ISOs report `console_demo=skipped`.
+A dry run writes nothing.
 
 The runner needs `chromium`, `node`, `xorriso`, `jq` and `curl` on `PATH`, HTTPS
 access to the website, and `rsync` and SSH access to the publisher. A boot takes

@@ -84,20 +84,22 @@ publish() {
         bash "$W/publish.sh" "$ROOT" --version 1.0 --artifact-dir art --output "$W/out" "$@"
 }
 
-demo_unchanged() {
-    [ "$status" -eq 0 ]
-    [ -f "$W/publisher/iso/history/maquilinux-1.0.iso" ]
+console_untouched() {
     [ "$(cat "$W/publisher/iso/console/manifest.json")" = '{"version":"old"}' ]
+    [ "$(ls -A "$W/publisher/iso/console")" = manifest.json ]
+    [ ! -e "$W/publisher/iso/latest" ]
+    [ ! -e "$W/publisher/iso/history" ]
 }
 
-demo_failed() {
-    demo_unchanged
-    [[ "$output" == *"DEMO NOT UPDATED"* ]]
+console_failed() {
+    [ "$status" -ne 0 ]
+    console_untouched
     grep -qx console_demo=failed "$W/out"
+    [[ "$output" == *"CONSOLE RELEASE NOT PUBLISHED"* ]]
     [ -z "$(find "$W/art" -name '.console-demo.*')" ]
 }
 
-@test "a console ISO is boot-tested, uploaded and named by the manifest" {
+@test "a console ISO publishes only the console release and names it in the manifest" {
     artifact live-console
     publish
     [ "$status" -eq 0 ]
@@ -109,36 +111,53 @@ demo_failed() {
     [ -f "$console/$release/vmlinuz" ]
     [ -f "$console/$release/initramfs.img" ]
     [ "$(ls -A "$console" | wc -l)" -eq 2 ]
+    [ ! -e "$W/publisher/iso/latest" ]
+    [ ! -e "$W/publisher/iso/history" ]
+    ! grep -qE 'latest/|history/maquilinux-1\.0' "$W/ssh.log"
 }
 
-@test "a MATE ISO never touches the console manifest" {
+@test "a MATE ISO publishes latest and history and never touches the console manifest" {
     artifact live-mate
     publish
-    demo_unchanged
+    [ "$status" -eq 0 ]
     grep -qx console_demo=skipped "$W/out"
+    [ -f "$W/publisher/iso/latest/maquilinux-latest.iso" ]
+    [ -f "$W/publisher/iso/latest/maquilinux-latest.iso.sha256" ]
+    [ -f "$W/publisher/iso/history/maquilinux-1.0.iso" ]
+    [ "$(cat "$W/publisher/iso/console/manifest.json")" = '{"version":"old"}' ]
     [ ! -e "$W/boot.log" ]
 }
 
-@test "a dry run writes nothing on the publisher" {
+@test "a console dry run writes nothing on the publisher" {
     artifact live-console
     publish --dry-run
     [ "$status" -eq 0 ]
+    [[ "$output" == *"DRY RUN - Would publish the console release"* ]]
     [ ! -e "$W/ssh.log" ]
     [ ! -e "$W/boot.log" ]
-    [ ! -e "$W/publisher/iso/history" ]
+    console_untouched
 }
 
-@test "a failed boot test warns and keeps the ISO publication" {
+@test "a MATE dry run keeps its latest and history plan" {
+    artifact live-mate
+    publish --dry-run
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"latest/maquilinux-latest.iso"* ]]
+    [ ! -e "$W/ssh.log" ]
+    [ ! -e "$W/boot.log" ]
+    [ "$(cat "$W/publisher/iso/console/manifest.json")" = '{"version":"old"}' ]
+}
+
+@test "a failed console boot test fails the job and keeps the previous manifest" {
     artifact live-console
     STUB_BOOT=1 publish
-    demo_failed
-    [ "$(ls -A "$W/publisher/iso/console")" = manifest.json ]
+    console_failed
 }
 
-@test "a missing runner tool warns and keeps the ISO publication" {
+@test "a missing runner tool fails the console publish cleanly" {
     artifact live-console
     STUB_MISSING=chromium publish
-    demo_failed
+    console_failed
     [[ "$output" == *"Missing runner tools for the demo boot test: chromium"* ]]
 }
 
@@ -146,12 +165,13 @@ demo_failed() {
     artifact live-console
     echo tampered > "$W/assets/v86.wasm"
     publish
-    demo_failed
+    console_failed
     [ ! -e "$W/boot.log" ]
 }
 
-@test "an upload that does not match the tested release keeps the manifest" {
+@test "an upload that does not match the tested release is discarded and keeps the manifest" {
     artifact live-console
     STUB_CORRUPT=1 publish
-    demo_failed
+    console_failed
+    [ "$(find "$W/publisher/iso/console" -mindepth 1 -maxdepth 1 | wc -l)" -eq 1 ]
 }
