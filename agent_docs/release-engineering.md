@@ -91,11 +91,14 @@ unsigned one. `maqui-autorun` exists for disposable QEMU qualification only.
 
 The website demo boots whatever `console/manifest.json` names, so only a release
 that passed a boot test may be named there. `./mql ci publish-iso` publishes a
-console ISO only to the demo: the evidence manifest must list
-`images/profiles/live-console.list` as its only profile input. A console ISO
-never writes `latest/`, `history/maquilinux-<version>.iso`, the MATE checksum or
-the publisher index. Other ISOs keep the latest and history publication and
-leave the demo unchanged.
+console ISO only to the demo host: the evidence manifest must list
+`images/profiles/live-console.list` as its only profile input. The demo host
+comes from `MQL_DEMO_HOST` in `mql.local` or the `MQL_DEMO_HOST` repository
+variable (`MQL_CI_DEMO_HOST` in the job), with no fallback to the publisher.
+Without it, a console publish fails before contacting any host, without setting
+`console_demo` or changing the manifest. A console ISO never writes `latest/`,
+`history/maquilinux-<version>.iso`, the MATE checksum or the publisher index.
+Other ISOs keep the latest and history publication and leave the demo unchanged.
 
 On the runner it downloads the emulator from the website
 (`MQL_DEMO_ASSETS_URL`, default `https://maquilinux.org/try-assets`) and checks
@@ -106,14 +109,16 @@ commands. The tested release, seeded from the local ISO, is uploaded to
 `/srv/glats/nginx/maquiroot/iso/console/<version>-<sha8>/`, verified by SHA-256,
 and `manifest.json` is then replaced atomically.
 
-For a console ISO the demo release is the only output, so a failure sets the
-output `console_demo=failed`, prints `CONSOLE RELEASE NOT PUBLISHED`, keeps the
-previous manifest and fails the job. Other ISOs report `console_demo=skipped`.
-A dry run writes nothing.
+For a console ISO the demo release is the only output, so a boot or upload
+failure sets the output `console_demo=failed`, prints `CONSOLE RELEASE NOT
+PUBLISHED`, keeps the previous manifest and fails the job. A missing demo host
+fails earlier, before contacting any host. Other ISOs report
+`console_demo=skipped`. A dry run writes nothing.
 
-The runner needs `chromium`, `node`, `xorriso`, `jq` and `curl` on `PATH`, HTTPS
-access to the website, and `rsync` and SSH access to the publisher. A boot takes
-several minutes (timeout `MQL_BOOT_TEST_TIMEOUT`, default 900 s). Old release
+The runner needs `chromium`, `node`, `xorriso`, `jq` and `curl` on `PATH` and
+HTTPS access to the website. Console releases need `rsync` and SSH access to
+the demo host; other ISOs need them to the publisher. A boot takes several
+minutes (timeout `MQL_BOOT_TEST_TIMEOUT`, default 900 s). Old release
 directories are not removed.
 
 ## Related Docs

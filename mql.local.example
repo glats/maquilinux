@@ -22,6 +22,14 @@
 # MQL_ARCHIVE_DIR=/mnt/nas/maqui-archive
 
 # ============================================================================
+# Optional: Browser console demo host
+# ============================================================================
+# Host that receives `mql ci publish-iso` console releases. It does not fall
+# back to the publisher host. CI sets it through the MQL_DEMO_HOST repository
+# variable.
+# MQL_DEMO_HOST=
+
+# ============================================================================
 # Example configurations for common setups
 # ============================================================================
 

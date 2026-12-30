@@ -57,6 +57,7 @@ jobs:
       MQL_CI_DRY_RUN: ${{ inputs.dry_run }}
       MQL_CI_ARTIFACT_DIR: iso-artifact
       MQL_CI_PUBLISHER_HOST: ${{ vars.MQL_PUBLISHER_HOST }}
+      MQL_CI_DEMO_HOST: ${{ vars.MQL_DEMO_HOST }}
 
     steps:
       - name: Checkout repository

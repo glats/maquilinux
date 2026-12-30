@@ -114,7 +114,7 @@ the file of `--output`, and no variable of a CI vendor is read.
 | `build-rpms` | Build RPM candidates and require package acceptance tests; never publish |
 | `iso` | Build the bootable live ISO and its checksums |
 | `merge-overlay` | Promote the overlay chroot into the base rootfs |
-| `publish-iso` | Validate and publish the ISO to the publisher |
+| `publish-iso` | Validate and publish the ISO to the publisher or demo host |
 | `publish-rootfs` | Validate and promote a rootfs backup to the publisher |
 
 Common options: `--output <file>` writes the outputs of the step, `--plan`

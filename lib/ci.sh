@@ -84,6 +84,10 @@ ci_publisher_host() {
     printf '%s\n' "${MQL_REPO_SYNC_HOST:-${MQL_PUBLISHER_HOST:-${CI_PUBLISHER_HOST:-}}}"
 }
 
+ci_demo_host() {
+    printf '%s\n' "${MQL_DEMO_HOST:-${MQL_CI_DEMO_HOST:-}}"
+}
+
 # ci_rootfs_path
 # The rootfs disk of the runner.
 ci_rootfs_path() {
@@ -327,23 +331,29 @@ ci_setup_publisher_ssh() {
         return 1
     fi
 
+    ci_setup_ssh "$publisher"
+}
+
+ci_setup_ssh() {
+    local host="$1"
+
     mkdir -p ~/.ssh
     chmod 700 ~/.ssh
 
-    if ! grep -q "$publisher" ~/.ssh/known_hosts 2>/dev/null; then
-        ssh-keyscan -H "$publisher" >> ~/.ssh/known_hosts 2>/dev/null || \
-            log_warn "Could not get the publisher host key"
+    if ! grep -q "$host" ~/.ssh/known_hosts 2>/dev/null; then
+        ssh-keyscan -H "$host" >> ~/.ssh/known_hosts 2>/dev/null || \
+            log_warn "Could not get the host key of $host"
     fi
 
     if [[ -f ~/.ssh/id_ed25519 ]] || [[ -f ~/.ssh/id_rsa ]]; then
         log_info "SSH key found for sync"
-        if ssh -o BatchMode=yes -o ConnectTimeout=5 "$publisher" 'echo SSH OK' 2>/dev/null; then
-            log_ok "SSH to the publisher works"
+        if ssh -o BatchMode=yes -o ConnectTimeout=5 "$host" 'echo SSH OK' 2>/dev/null; then
+            log_ok "SSH to $host works"
         else
-            log_warn "SSH to the publisher not working yet. Run: ssh-copy-id -i ~/.ssh/id_ed25519 $publisher"
+            log_warn "SSH to $host not working yet. Run: ssh-copy-id -i ~/.ssh/id_ed25519 $host"
         fi
     else
-        log_warn "No SSH key found. The sync may fail. Run: ssh-keygen -t ed25519 && ssh-copy-id $publisher"
+        log_warn "No SSH key found. The sync may fail. Run: ssh-keygen -t ed25519 && ssh-copy-id $host"
     fi
 }
 
@@ -853,7 +863,7 @@ ci_verify_promote() {
 # ============================================================================
 
 # ci_publish_iso
-# Validate the ISO of the run and publish it to the publisher.
+# Validate the ISO of the run and publish it.
 # This is the job of .github/workflows/publish-iso.yml.
 ci_publish_iso() {
     ci_parse_args publish-iso "version dry-run artifact-dir publisher-host" "$@" || return $?
@@ -937,13 +947,20 @@ ci_publish_iso() {
         return 0
     fi
 
-    ci_setup_publisher_ssh || return 1
     if ci_iso_is_console "$manifest_file"; then
+        local demo_host
+        demo_host="$(ci_demo_host)"
+        if [[ -z "$demo_host" ]]; then
+            log_error "DEMO_HOST is empty - set MQL_DEMO_HOST in mql.local or as a CI variable"
+            return 1
+        fi
+        ci_setup_ssh "$demo_host" || return 1
         log_info "Console ISO: only the browser demo release is published; latest/ and history/ are not touched"
         ci_update_console_demo "$version" "$iso_file" "$manifest_file" || return 1
         ci_log_console_demo_urls
         return 0
     fi
+    ci_setup_publisher_ssh || return 1
     ci_sync_iso "$version" "$iso_file" "$sha_file" || return 1
     ci_verify_published_iso || return 1
     ci_update_publisher_index
@@ -1015,13 +1032,13 @@ ci_validate_iso_checksum() {
 # Report what a console publish would do.
 ci_publish_console_demo_dry_run() {
     local version="$1" iso_path="$2"
-    local publisher
-    publisher="$(ci_publisher_host)"
+    local demo
+    demo="$(ci_demo_host)"
 
     log_info "DRY RUN - Would publish the console release:"
     log_info "  ISO:     $iso_path"
     log_info "  Version: $version"
-    log_info "  Destination: ${publisher:-<publisher not set>}:/srv/glats/nginx/maquiroot/iso/console/"
+    log_info "  Destination: ${demo:-<demo host not set>}:/srv/glats/nginx/maquiroot/iso/console/"
     log_info "  latest/ and history/ are not touched."
     log_ok "Dry run complete. Run without dry_run to publish."
 }
@@ -1155,7 +1172,7 @@ ci_update_console_demo() {
 
 # ci_publish_console_demo <version> <iso>
 # Boot-test the ISO on this runner with the published emulator, then send the
-# release to the publisher.
+# release to the demo host.
 ci_publish_console_demo() (
     local version="$1" iso_path="$2" tool work
     local -a missing=()
@@ -1195,12 +1212,12 @@ ci_fetch_demo_assets() {
 }
 
 # ci_sync_console_demo <version> <local console dir>
-# Upload the tested release, verify it on the publisher, and only then replace
+# Upload the tested release, verify it on the demo host, and only then replace
 # the manifest.
 ci_sync_console_demo() {
     local local_console="$2"
-    local publisher release target upload
-    publisher="$(ci_publisher_host)"
+    local demo release target upload
+    demo="$(ci_demo_host)"
     local remote_base="/srv/glats/nginx/maquiroot/iso"
     local remote_console="$remote_base/console"
 
@@ -1208,25 +1225,25 @@ ci_sync_console_demo() {
     target="$remote_console/$release"
     upload="$target"
 
-    if ! ssh "$publisher" "test -d $target"; then
+    if ! ssh "$demo" "test -d $target"; then
         upload="$remote_console/.incoming-$release"
         log_info "Uploading the console release $release..."
-        ssh "$publisher" "rm -rf $upload && mkdir -p $upload" || return 1
-        rsync -a "$local_console/$release/" "$publisher:$upload/" || return 1
+        ssh "$demo" "rm -rf $upload && mkdir -p $upload" || return 1
+        rsync -a "$local_console/$release/" "$demo:$upload/" || return 1
     fi
 
     if ! (cd "$local_console/$release" && sha256sum -- *) |
-        ssh "$publisher" "cd $upload && sha256sum --check --status -"; then
-        log_warn "The release on the publisher does not match the tested one: $upload"
-        [[ "$upload" == "$target" ]] || ssh "$publisher" "rm -rf $upload" || true
+        ssh "$demo" "cd $upload && sha256sum --check --status -"; then
+        log_warn "The release on the demo host does not match the tested one: $upload"
+        [[ "$upload" == "$target" ]] || ssh "$demo" "rm -rf $upload" || true
         return 1
     fi
     if [[ "$upload" != "$target" ]]; then
-        ssh "$publisher" "mv -T $upload $target" || return 1
+        ssh "$demo" "mv -T $upload $target" || return 1
     fi
 
-    rsync -a "$local_console/manifest.json" "$publisher:$remote_console/.manifest.json.new" || return 1
-    ssh "$publisher" "mv -fT $remote_console/.manifest.json.new $remote_console/manifest.json"
+    rsync -a "$local_console/manifest.json" "$demo:$remote_console/.manifest.json.new" || return 1
+    ssh "$demo" "mv -fT $remote_console/.manifest.json.new $remote_console/manifest.json"
 }
 
 # ci_log_console_demo_urls
@@ -1458,7 +1475,7 @@ JOBS:
   build-rpms       Build the RPM packages and run the acceptance tests
   iso              Build the bootable live ISO and its checksums
   merge-overlay    Promote the overlay chroot into the base rootfs
-  publish-iso      Validate and publish the ISO to the publisher
+  publish-iso      Validate and publish the ISO to the publisher or demo host
   publish-rootfs   Validate and promote a rootfs backup to the publisher
 
 COMMON OPTIONS:
@@ -1477,7 +1494,7 @@ ENVIRONMENT:
   MQL_CI_SPECS, MQL_CI_TAG, MQL_CI_MODE, MQL_CI_EVENT, MQL_CI_VERSION,
   MQL_CI_DRY_RUN, MQL_CI_CONFIRM,
   MQL_CI_CREATE_BACKUP, MQL_CI_ARTIFACT_DIR, MQL_CI_PUBLISHER_HOST,
-  MQL_CI_OUTPUT
+  MQL_CI_DEMO_HOST, MQL_CI_OUTPUT
 
 EXIT CODES:
   0 success, 1 the job failed, 2 usage error
